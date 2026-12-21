@@ -1,0 +1,208 @@
+// Parse a bounded, UTF-8 CSV in memory. Never include source values in errors.
+function importRows(text, existing) {
+  const rows = [];
+  let row = [],
+    value = "",
+    quoted = false,
+    closed = false;
+  function endField() {
+    if (row.length >= 64) throw Error();
+    row.push(value);
+    value = "";
+    closed = false;
+  }
+  text = text.replace(/^\uFEFF/, "");
+  if (text.includes("\0")) throw Error();
+  for (let i = 0; i <= text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === undefined) throw Error();
+      if (ch !== '"') value += ch;
+      else if (text[i + 1] === '"') {
+        value += '"';
+        i++;
+      } else {
+        quoted = false;
+        closed = true;
+      }
+    } else if (ch === ",") endField();
+    else if (ch === "\n" || ch === "\r" || ch === undefined) {
+      endField();
+      if (row.some(Boolean)) rows.push(row);
+      if (rows.length > 501) throw Error();
+      row = [];
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+    } else if (closed) throw Error();
+    else if (ch === '"') {
+      if (value) throw Error();
+      quoted = true;
+    } else value += ch;
+  }
+  if (rows.length < 2) throw Error();
+  const header = rows.shift().map((x) => x.trim().toLowerCase());
+  if (!rows.length || new Set(header).size !== header.length) throw Error();
+  const formats = [
+    [
+      "Bitwarden",
+      [
+        "name",
+        "login_username",
+        "login_password",
+        "login_uri",
+        "notes",
+        "folder",
+        "favorite",
+        "type",
+      ],
+    ],
+    [
+      "1Password",
+      ["title", "username", "password", "url", "notes", "tags", "favorite"],
+    ],
+    [
+      "KeePass",
+      ["account", "login name", "password", "web site", "comments", "group"],
+    ],
+    ["KeePass", ["title", "user name", "password", "url", "notes", "group"]],
+    ["KeePassXC", ["title", "username", "password", "url", "notes", "group"]],
+  ];
+  const format = formats.find(
+    ([source, keys]) =>
+      keys.slice(0, 4).every((k) => header.includes(k)) &&
+      (source !== "1Password" ||
+        header.includes("tags") ||
+        header.includes("otpauth")),
+  );
+  if (!format) throw Error();
+  const [source, keys] = format;
+  const identity = (i) =>
+    JSON.stringify([i.title, i.username || "", i.site || ""]);
+  const seen = new Set(existing.map(identity));
+  const result = { source, ready: [], duplicates: 0, unsupported: 0 };
+  for (const fields of rows) {
+    if (fields.length !== header.length) throw Error();
+    const [title, username, password, site, notes, tag, favorite, type] =
+      keys.map((k) => fields[header.indexOf(k)] || "");
+    if (
+      !title.trim() ||
+      title.length > 100 ||
+      username.length > 180 ||
+      password.length > 256 ||
+      site.length > 500 ||
+      notes.length > 2000 ||
+      tag.length > 40 ||
+      (type && type !== "login") ||
+      (source === "Bitwarden" && site.includes(",")) ||
+      !/^(?:0|1|true|false|yes|no)?$/i.test(favorite || "") ||
+      [title, username, password, site, tag].some((x) => /[\r\n]/.test(x)) ||
+      fields.some(
+        (x, n) =>
+          x &&
+          !keys.includes(header[n]) &&
+          !(source === "Bitwarden" && header[n] === "reprompt" && x === "0") &&
+          !(
+            source === "1Password" &&
+            header[n] === "archived" &&
+            /^(0|false|no)$/i.test(x)
+          ),
+      )
+    ) {
+      result.unsupported++;
+      continue;
+    }
+    const item = {
+      kind: "login",
+      title,
+      username,
+      password,
+      site,
+      notes,
+      tag,
+      favorite: /^(?:1|true|yes)$/i.test(favorite || ""),
+      updated: new Date().toISOString(),
+    };
+    const id = identity(item);
+    if (seen.has(id)) {
+      result.duplicates++;
+      continue;
+    }
+    seen.add(id);
+    result.ready.push(item);
+  }
+  return result;
+}
+
+function openImport(run) {
+  conceal();
+  $("aside").classList.remove("open");
+  modal.setAttribute("aria-labelledby", "import-title");
+  modal.innerHTML = `<section class="migration">
+    <h2 id="import-title">Import logins</h2>
+    <p>Choose a UTF-8 CSV from 1Password, Bitwarden or KeePass. Up to 500 rows and 2 MiB.</p>
+    <p>Use invented data only. CSV files are readable by anyone with access to the file. Remove your test export afterwards.</p>
+    <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "Only encrypted vault entries are sent to your self-hosted server."}</p>
+    <label for="csv">Test export</label><input id="csv" type="file" accept=".csv,text/csv">
+    <p role="status"></p><p class="error" role="alert"></p>
+    <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import logins</button></div></section>`;
+  const input = $("#csv"),
+    status = $(".migration [role=status]"),
+    submit = $(".migration .primary"),
+    error = $(".migration .error");
+  let pending = [],
+    revision = 0;
+  input.onchange = async () => {
+    const current = ++revision,
+      file = input.files[0];
+    pending = [];
+    submit.disabled = true;
+    error.textContent = status.textContent = "";
+    if (!file) return;
+    try {
+      if (file.size > 2 * 1024 * 1024) throw Error();
+      const bytes = await file.arrayBuffer();
+      if (run !== generation || !input.isConnected || current !== revision)
+        return;
+      const result = importRows(
+        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+        items,
+      );
+      pending = result.ready;
+      status.textContent = `${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matching titles with the same username and website are skipped. Rows with unsupported fields such as one-time codes are skipped in full.`;
+      submit.disabled = !pending.length;
+    } catch {
+      error.textContent =
+        "Cannot read this export. Check the CSV format, headers, encoding and size.";
+    }
+  };
+  submit.onclick = async () => {
+    if (busy || !pending.length || run !== generation) return;
+    busy = input.disabled = submit.disabled = true;
+    let saved = 0;
+    try {
+      for (const entry of pending) {
+        if (run !== generation) return;
+        status.textContent = `Importing ${saved + 1} of ${pending.length}…`;
+        await vault.save(entry);
+        saved++;
+      }
+      if (run !== generation) return;
+      view = "vault";
+      query = "";
+      selected = null;
+      await refresh(run);
+      if (run !== generation) return;
+      closeEditor();
+      toast(`Imported ${saved} login${saved === 1 ? "" : "s"}`);
+    } catch {
+      if (run !== generation) return;
+      status.textContent = "";
+      error.textContent = `Import stopped. ${saved} saves confirmed. Close and refresh your vault before retrying to avoid duplicates.`;
+    } finally {
+      pending = [];
+      input.value = "";
+      busy = false;
+    }
+  };
+  modal.showModal();
+  input.focus();
+}

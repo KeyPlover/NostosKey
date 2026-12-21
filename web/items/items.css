@@ -740,3 +740,9 @@ aside button[data-view="untagged"] svg {
   #dialog .edit-foot { gap: 5px }
   .edit-foot .icon { padding-inline: 5px }
 }
+.migration { padding: clamp(18px, 5vw, 32px); line-height: 1.5 }
+.migration p { margin: 14px 0; color: #c5d5e5 }
+.migration input { display: block; width: 100%; margin-top: 6px }
+.migration .actions { justify-content: flex-end; flex-wrap: wrap }
+.migration .error { color: #ffb59e }
+.migration .primary:disabled { opacity: .55; cursor: default }

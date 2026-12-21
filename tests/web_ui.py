@@ -151,6 +151,21 @@ def stock(browser, alice, click_action):
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            click_action(frame, "import")
+            frame.locator("#csv").set_input_files({
+                "name": "sample.csv",
+                "mimeType": "text/csv",
+                "buffer": ("Account,Login Name,Password,Web Site,Comments\n"
+                           f"Imported,trial,{secret},https://example.test,Sample").encode(),
+            })
+            frame.locator(".migration .primary").click()
+            frame.get_by_role("heading", name="Imported").wait_for(timeout=6000)
+            click_action(frame, "reveal")
+            assert frame.locator(".password").inner_text() == secret
+            click_action(frame, "editItem")
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             frame.locator("#toast").wait_for(state="hidden")
             if Path("/shots").is_dir():
                 alice.screenshot(path="/shots/live-custom.png")

@@ -150,6 +150,7 @@ function shell() {
   <p class="navlabel">Tags</p>${tags.map((t) => nav("tag:" + t, "tag", t, items.filter((i) => i.tag === t).length)).join("")}
   ${untagged || view === "untagged" ? nav("untagged", "tag", "Untagged", untagged) : ""}</div>
   ${vault.preview ? '<div class="previewLabel"><b>Local preview</b>Synthetic items only. Reload to reset your changes.</div>' : ""}
+  <button data-a="import">${icon("plus")}Import logins</button>
   <button data-a="lock">${icon("lock")}Lock vault</button></aside>
   <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><button data-a="sort" class="muted" title="Change sort order">${icon("sort", 16)}${ordered ? "A–Z" : "Recent"}</button></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
   list();
@@ -486,6 +487,7 @@ document.addEventListener("click", async (e) => {
   if (action === "lock") return lock();
   if (busy) return;
   try {
+    if (action === "import") return openImport(run);
     if (action === "menu") return $("aside").classList.toggle("open");
     if (action === "nav") {
       view = button.dataset.view;
