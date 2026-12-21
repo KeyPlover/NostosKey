@@ -115,6 +115,8 @@ class Sessions(unittest.TestCase):
         editor = self.signin()
         reviewer = self.signin("casey")
         self.assertNotIn("reviewVersion", reviewer[1]["project"])
+        self.assertNotIn("eligibleReviewers", reviewer[1]["project"])
+        self.assertEqual(admin[1]["project"]["eligibleReviewers"], 2)
         original = editor[1]["project"]
         edited = self.send(editor, "edit", revision=original["revision"],
                            fields={**original["fields"], "LABEL": "Policy trial"})
@@ -142,6 +144,11 @@ class Sessions(unittest.TestCase):
         with self.assertRaisesRegex(Failure, "Refresh"):
             self.send(admin, "policy", revision=head, reviewVersion=current, required=2)
         self.assertEqual(self.send(admin, "state")["project"]["required"], 1)
+        self.send(admin, "revoke", member="casey")
+        self.assertEqual(self.send(admin, "state")["project"]["eligibleReviewers"], 1)
+        with transaction(self.db) as db:
+            db.execute("UPDATE members SET expires=0 WHERE name='drew'")
+        self.assertEqual(self.send(admin, "state")["project"]["eligibleReviewers"], 0)
 
     def test_isolated_rows_and_roles(self):
         a, b = self.signin(), self.signin("admin")

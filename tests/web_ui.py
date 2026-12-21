@@ -1134,20 +1134,23 @@ def run():
         reviewer.frame_locator("#personal").locator(
             "input[type=email]:visible"
         ).wait_for()
-        admin.once("dialog", lambda dialog: dialog.accept())
         click(admin, "policy")
+        admin.locator("#cast-vote").click()
         admin.get_by_text("Project or reviews changed.", exact=False).wait_for()
         click(admin, "refresh")
         admin.get_by_text("Approved", exact=True).wait_for()
         admin.set_viewport_size({"width": 360, "height": 850})
-        prompts = []
-        def confirm_policy(dialog):
-            prompts.append(dialog.message)
-            dialog.accept()
-        admin.once("dialog", confirm_policy)
         click(admin, "policy")
+        dialog = admin.locator("dialog")
+        assert "1 of 1 approvals recorded" in dialog.inner_text()
+        assert "2 active independent reviewers" in dialog.inner_text()
+        assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth")
+        assert dialog.locator('[data-a="close"]').evaluate("e => e === document.activeElement")
+        admin.keyboard.press("Escape")
+        admin.get_by_text("Approved", exact=True).wait_for()
+        click(admin, "policy")
+        admin.locator("#cast-vote").click()
         admin.get_by_text("Require 1 approval", exact=True).wait_for()
-        assert "1 vote on revision" in prompts[0]
         admin.get_by_text("No votes yet", exact=True).wait_for()
         admin.set_viewport_size({"width": 1350, "height": 850})
         click(admin, "revisionAudit")
@@ -1161,6 +1164,9 @@ def run():
         admin.on("dialog", lambda dialog: dialog.accept())
         click(admin, "revoke:casey")
         admin.get_by_text("Revoked", exact=True).wait_for()
+        click(admin, "nav:folder")
+        admin.get_by_text("Approval needs 1 more.", exact=False).wait_for()
+        click(admin, "nav:users")
         reviewer.locator("#login").wait_for(timeout=20000)
         assert not reviewer.locator("#personal").count()
         def refresh_filters():

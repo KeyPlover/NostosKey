@@ -262,15 +262,28 @@ const voteChoices = new Map([
   ["request-changes", ["Request changes", "Review stops until an editor saves a new revision."]],
   ["withdraw", ["Withdraw vote", "Your approval will no longer count toward the required total."]],
 ]);
-function confirmVote(action) {
+function reviewerCapacity(project, required) {
+  const count = project.eligibleReviewers;
+  if (!Number.isInteger(count)) return "";
+  const missing = required - count;
+  return `<p class="${missing > 0 ? "danger" : "muted"}">${count} active independent reviewer${count === 1 ? "" : "s"} at last refresh.${
+    missing > 0 ? " Approval needs " + missing + " more. Ask an owner to invite reviewers from Team." : ""
+  }</p>`;
+}
+function confirmReviewAction(action) {
   const project = data.project;
-  const [label, consequence] = voteChoices.get(action);
+  const policy = action === "policy";
+  const required = 3 - project.required;
+  const [label, consequence] = policy
+    ? ["Require " + required + (required === 1 ? " approval" : " approvals"),
+       "Changing the policy clears all reviews and votes on this revision. The new requirement also applies to future revisions."]
+    : voteChoices.get(action);
   const environment = project.environment === "dev" ? "Development" : cap(project.environment);
   modal.innerHTML = `<section class="vote-review">
     <h2 id="vote-title">${label} for revision ${esc(String(project.revision))}?</h2>
     <p>${esc(project.title || "Demo")} · ${esc(environment)} · By ${esc(cap(project.author))}</p>
     <p>${project.approvals.length} of ${project.required} approvals recorded. ${consequence}</p>
-    ${revisionChanges(project)}
+    ${policy ? reviewerCapacity(project, required) : revisionChanges(project)}
     <div class="row wrap"><button class="border" data-a="close">Cancel</button>
     <button class="primary" id="cast-vote">${label}</button></div></section>`;
   modal.setAttribute("aria-labelledby", "vote-title");
@@ -282,7 +295,9 @@ function confirmVote(action) {
     modal.close();
     if (data?.project !== project) return toast("Project changed. Review it again.");
     try {
-      await change(action, { revision: project.revision });
+      const payload = { revision: project.revision };
+      if (policy) Object.assign(payload, { required, reviewVersion: project.reviewVersion });
+      await change(action, payload);
     } catch (error) {
       toast(error.message);
     }
@@ -472,6 +487,7 @@ function page() {
    <div class="row"><span class="mark orbit">${icon("folder")}</span><div><h1>Projects</h1><p class="muted">${esc(p.title || "Demo")} · ${esc(environment)}</p></div></div>
    <div class="row wrap">${controls}</div></div>
    <p class="review-hint" role="status">${reviewHint(p)}</p>
+   ${reviewerCapacity(p, p.required)}
    <h2 class="eyebrow">Revision overview</h2>
    <div class="card">
    ${row("Revision " + p.revision, "Created by " + cap(p.author), `<span class="pill" data-status="${esc(p.status)}">${esc(cap(p.status))}</span>`)}
@@ -821,13 +837,7 @@ document.addEventListener("click", async (e) => {
         await change(a, { member: v });
       return;
     }
-    if (voteChoices.has(a)) return confirmVote(a);
-    if (a === "policy") {
-      const { revision, reviewVersion, approvals } = data.project;
-      const required = 3 - data.project.required;
-      if (!confirm(`Require ${required} approval${required === 1 ? "" : "s"}? This clears all reviews and ${approvals.length} vote${approvals.length === 1 ? "" : "s"} on revision ${revision}.`)) return;
-      return await change(a, { required, revision, reviewVersion });
-    }
+    if (voteChoices.has(a) || a === "policy") return confirmReviewAction(a);
     await change(a, { revision: data.project.revision });
   } catch (err) {
     toast(err.message);

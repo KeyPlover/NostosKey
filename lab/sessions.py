@@ -202,6 +202,12 @@ def state(db, who, team, sid):
     }
     if has_project and "policy" in permissions:
         result["project"]["reviewVersion"] = review_version(db, head)
+        # Advisory snapshot only. Votes still require active membership at decision time.
+        result["project"]["eligibleReviewers"] = db.execute(
+            "SELECT count(*) FROM members WHERE team='reviewers' AND name!=? "
+            "AND revoked=0 AND (expires IS NULL OR expires>?)",
+            (author, int(time.time())),
+        ).fetchone()[0]
     if has_project and "checkout" in permissions:
         result["project"]["fields"] = spec["environments"][env]["preview"]
         result["project"]["message"] = resolve(spec, env, "preview")[0]["MESSAGE"]

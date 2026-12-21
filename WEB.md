@@ -53,7 +53,8 @@ The automated test substitutes virtual USB devices. A future hardware trial need
 
 - As **alice**, edit the development preview under Projects and submit the revision.
 - Open a new profile as **casey**. Inspect the resolved message, mark the revision reviewed and approve it.
-- As **admin**, require a second approval or revoke Casey in Team. Changing the policy clears the votes. Revocation ends Casey's sessions and invalidates their vote.
+- As **admin**, open **Projects** and choose **Require 2 approvals**. Check the revision, existing vote count and number of independent reviewers. Press Escape to cancel or confirm to clear the current reviews and votes. If someone voted in another browser, refresh and check the new totals before retrying.
+- Revoke Casey in **Team** and return to **Projects**. Revocation ends Casey's sessions and invalidates their vote. With two approvals required, the page warns when only one reviewer remains. The count reflects membership at the last refresh. In a fresh installation, an owner can invite another reviewer from **Team**.
 - As **audit**, inspect the log without gaining access to anyone else's personal items.
 
 The [team rules](CONFIGURATION.md#synthetic-accounts-and-teams) are shared with the CLI. This lab creates a fresh dev workspace. Use the [service drills](README.md#try-it) for machine credentials and disaster recovery.
