@@ -861,7 +861,7 @@ aside button[data-view="untagged"] svg {
 #import-selection button { color: #93edda; padding: 6px 0; font-size: 13px }
 #import-selection button:disabled { color: #9da9b7; cursor: default }
 #csv-format { margin-top: 16px }
-#skip-filter:not([hidden]), #csv-dialect, #import-kind, #import-tag:not([hidden]) { display: block; width: 100%; margin: 6px 0; padding: 8px; background: #101b29; color: inherit; border: 1px solid #456077; border-radius: 6px }
+#skip-filter:not([hidden]), #csv-dialect, #import-scope, #import-kind, #import-tag:not([hidden]) { display: block; width: 100%; margin: 6px 0; padding: 8px; background: #101b29; color: inherit; border: 1px solid #456077; border-radius: 6px }
 
 #edit :is(.undo-generation, .undo-row) { color: #93edda; justify-self: start; padding: 6px; font-size: 13px }
 #edit :is(.undo-generation, .undo-row)[hidden] { display: none }

@@ -633,7 +633,12 @@ function openImport(run) {
       <ul></ul>
     </details>
     <details id="choose-import" hidden><summary>Choose items</summary>
-      <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false" maxlength="100">
+      <select id="import-scope" aria-label="Search ready items by">
+        <option value="title">Title</option>
+        <option value="username">Username</option>
+        <option value="hostname">Exact hostname</option>
+      </select>
+      <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false" maxlength="500">
       <select id="import-kind" aria-label="Filter items to import">
         <option value="">All ready items</option>
         <option value="login">Logins with passwords</option>
@@ -671,6 +676,7 @@ function openImport(run) {
     checks = $("#import-checks"),
     all = $("#select-import"),
     search = $("#import-search"),
+    scope = $("#import-scope"),
     kind = $("#import-kind"),
     tagFilter = $("#import-tag"),
     favorites = $("#import-favorites"),
@@ -716,13 +722,36 @@ function openImport(run) {
     renderCounts(coverage, pending.length ? Object.entries(selectionTotals(chosen)) : []);
     checks.hidden = !count;
     renderCounts(checks, count ? selectionChecks(chosen) : []);
+    all.checked = count > 0 && count === pending.length;
+    all.indeterminate = count > 0 && count < pending.length;
+    picker.querySelector("summary").textContent =
+      `Choose items · ${count} of ${pending.length} selected`;
+    submit.disabled = !count;
+    submit.textContent = count
+      ? `Import ${count} item${count === 1 ? "" : "s"}`
+      : "Import items";
+    filterRows();
+  }
+  function filterRows() {
+    const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL" };
+    search.placeholder = hint[scope.value];
+    search.setAttribute("aria-label", search.placeholder);
+    const count = options.querySelectorAll("input:checked").length;
+    const host = scope.value === "hostname" ? websiteHostname(search.value) : "";
+    function matchesTerm(entry, term) {
+      if (!term) return true;
+      if (scope.value === "hostname")
+        return !!host && websites(entry).some(site => site.match !== 4 && websiteHostname(site.url) === host);
+      if (scope.value === "username") return (entry.username || "").toLowerCase().includes(term);
+      return entry.title.toLowerCase().includes(term);
+    }
     const term = search.value.trim().toLowerCase();
     const filterTag = tagFilter.selectedIndex > 0;
     const filtered = !!(term || kind.value || filterTag || favorites.checked);
     let shown = 0, hiddenSelected = 0;
     for (const [index, label] of Array.from(options.children).entries()) {
       const entry = pending[index];
-      label.hidden = !entry.title.toLowerCase().includes(term) ||
+      label.hidden = !matchesTerm(entry, term) ||
         (favorites.checked && !entry.favorite) ||
         (filterTag && (entry.tag || "") !== tagFilter.value.slice(1)) ||
         (kind.value !== "" && category(entry) !== kind.value);
@@ -737,17 +766,10 @@ function openImport(run) {
     only.disabled = shown === 0;
     add.disabled = visibleSelected === shown;
     remove.disabled = visibleSelected === 0;
-    all.checked = count > 0 && count === pending.length;
-    all.indeterminate = count > 0 && count < pending.length;
-    picker.querySelector("summary").textContent =
-      `Choose items · ${count} of ${pending.length} selected`;
-    submit.disabled = !count;
-    submit.textContent = count
-      ? `Import ${count} item${count === 1 ? "" : "s"}`
-      : "Import items";
   }
   function clearFilters() {
     search.value = kind.value = "";
+    scope.value = "title";
     favorites.checked = false;
     tagFilter.selectedIndex = 0;
   }
@@ -770,7 +792,7 @@ function openImport(run) {
     updateSelection();
     search.focus();
   };
-  search.oninput = updateSelection;
+  search.oninput = filterRows;
   selection.onclick = ({ target }) => {
     if (![only, add, remove].includes(target) || target.disabled) return;
     for (const label of options.children) {
@@ -781,6 +803,7 @@ function openImport(run) {
     if (target.disabled) (target === add ? remove : add).focus();
   };
   picker.onchange = (event) => {
+    if (event.target !== all && !options.contains(event.target)) return filterRows();
     if (event.target === all)
       for (const box of options.querySelectorAll("input"))
         box.checked = all.checked;

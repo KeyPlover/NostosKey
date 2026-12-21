@@ -668,6 +668,20 @@ def preview(browser, base):
         page.locator("#import-kind").select_option("login")
         assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
         page.locator("#import-kind").select_option("")
+        scope = page.locator("#import-scope")
+        scope.select_option("hostname")
+        page.locator("#import-search").fill("other.example.test")
+        assert not page.locator("#import-options label:visible").count()
+        page.locator("#import-search").fill("https://EXAMPLE.test:8443/path")
+        assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
+        scope.select_option("username")
+        page.locator("#import-search").fill("TRIAL")
+        assert page.locator("#import-options label:visible").count() == 2
+        page.locator("#import-search").fill("short-example")
+        assert not page.locator("#import-options label:visible").count()
+        assert page.locator("#import-options input:checked").count() == 2
+        assert len(requests) == before_samples
+        scope.select_option("title")
         page.locator("#import-search").fill("changed")
         assert page.locator(".item").count() == 8
         assert page.locator("#only-matches").is_disabled()
