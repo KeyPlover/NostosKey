@@ -91,6 +91,22 @@ function importMatches(existing) {
   };
 }
 
+// Only fixed field labels and supported limits belong in the skip report.
+function importLimit({ title, username, password, site, notes, tag }) {
+  for (const [label, value, max] of [
+    ["Title", title, 100],
+    ["Username", username, 180],
+    ["Password", password, 256],
+    ["Website", site, 500],
+    ["Notes", notes, 2000],
+    ["Tag or folder", tag, 40],
+  ]) {
+    if (typeof value === "string" && value.length > max)
+      return label + " exceeds the limit of " + max + " characters";
+  }
+  return "";
+}
+
 // Accept plain personal exports only. Discard source IDs and report unsupported
 // records without disclosing any source values or user-defined field names.
 function bitwardenItems(text, existing) {
@@ -219,6 +235,11 @@ function bitwardenItems(text, existing) {
       notes = record.notes ?? "",
       tag = record.folderId == null ? "" : folders.get(record.folderId),
       uris = login.uris ?? [];
+    const limit = importLimit({ title, username, password, notes, tag });
+    if (limit) {
+      skip(limit);
+      continue;
+    }
     if (
       !valid(title, 100) ||
       !title.trim() ||
@@ -231,9 +252,16 @@ function bitwardenItems(text, existing) {
       skip("Unsupported field value, length or folder");
       continue;
     }
+    if (!Array.isArray(uris) || uris.length > 32) {
+      skip("Expected a list of up to 32 websites");
+      continue;
+    }
+    const websiteLimit = uris.map(u => importLimit({ site: u?.uri })).find(Boolean);
+    if (websiteLimit) {
+      skip(websiteLimit);
+      continue;
+    }
     if (
-      !Array.isArray(uris) ||
-      uris.length > 32 ||
       uris.some(
         (u) =>
           !valid(u?.uri, 500) ||
@@ -386,6 +414,7 @@ function importRows(text, existing, dialect = "") {
     const [title, username, password, site, notes, tag, favorite, type] =
       keys.map((k) => fields[header.indexOf(k)] || "");
     const get = (name) => fields[header.indexOf(name)];
+    const limit = importLimit({ title, username, password, site, notes, tag });
     let reason;
     const note = source === "Bitwarden" && type === "note";
     if (note && (username || password || site))
@@ -409,15 +438,7 @@ function importRows(text, existing, dialect = "") {
       reason = "Archived entry";
     else if (source === "Bitwarden" && site.includes(","))
       reason = "Website list cannot be separated safely";
-    else if (
-      title.length > 100 ||
-      username.length > 180 ||
-      password.length > 256 ||
-      site.length > 500 ||
-      notes.length > 2000 ||
-      tag.length > 40
-    )
-      reason = "Exceeds a field length limit";
+    else if (limit) reason = limit;
     else if (
       !/^(?:0|1|true|false|yes|no)?$/i.test(favorite || "") ||
       [title, username, password, site, tag].some((x) => /[\r\n]/.test(x))

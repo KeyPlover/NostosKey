@@ -466,11 +466,16 @@ def preview(browser, base):
                 b",Skip,trial,,,,,1,2025-01-02,2025-01-01\n"
                 b",Skip,trial,,,omitted-note,,1,2025-01-02,2025-01-01\n"
                 b",Skip,trial,changed,,,,1,2025-01-02,2025-01-01\n"
+                b"private" + b"x" * 40 + b",Long,trial,,,,,1,2025-01-02,2025-01-01\n"
                 b"Demo,Pick <trial>,trial,short-example,http://example.test,,,1,2025-01-02,2025-01-01"
             ),
         })
         page.get_by_text("Password differences found", exact=False).wait_for()
         page.get_by_text("Item details differ", exact=False).wait_for()
+        page.get_by_text("Review skipped records", exact=True).click()
+        page.get_by_text("Tag or folder exceeds the limit of 40 characters", exact=False).wait_for()
+        assert "private" not in page.locator(".migration").text_content()
+        page.get_by_text("Review skipped records", exact=True).click()
         assert "omitted-note" not in page.locator(".migration").text_content()
         assert "changed" not in page.locator(".migration").inner_text()
         assert len(requests) == before_samples

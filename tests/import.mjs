@@ -304,3 +304,29 @@ test("matching items flag different details without exposing source values", () 
   const existing = parse(source(note), []).ready;
   assert.match(parse(source({ ...note, favorite: true }), existing).skipped[0].reason, /different details/);
 });
+
+test("oversized fields report fixed limits without returning source data", () => {
+  for (const [index, label, size] of [
+    [0, "Title", 100], [1, "Username", 180], [2, "Password", 256],
+    [3, "Website", 500], [4, "Notes", 2000],
+  ]) {
+    const row = ["Demo", "", "", "", ""];
+    row[index] = "x".repeat(size);
+    assert.equal(parse(header + row.join(","), []).ready.length, 1);
+    row[index] += "private";
+    const result = parse(header + row.join(","), []);
+    assert.equal(result.skipped[0].reason, label + " exceeds the limit of " + size + " characters");
+    assert.doesNotMatch(JSON.stringify(result), /private/);
+  }
+  const input = {
+    encrypted: false, folders: [{ id: "one", name: "private".repeat(6) }],
+    items: [
+      { type: 1, name: "Trial", login: {}, folderId: "one" },
+      { type: 1, name: "Trial", login: { uris: [{ uri: "private".repeat(80) }] } },
+    ],
+  };
+  const result = parse(JSON.stringify(input), []);
+  assert.match(result.skipped[0].reason, /Tag or folder exceeds the limit of 40/);
+  assert.match(result.skipped[1].reason, /Website exceeds the limit of 500/);
+  assert.doesNotMatch(JSON.stringify(result), /private/);
+});
