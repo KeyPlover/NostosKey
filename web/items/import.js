@@ -1,3 +1,29 @@
+// Only fixed guidance reaches the UI. Never render parser or file-system errors.
+const importGuidance = new Map([
+  ["size", "File exceeds 2 MiB. Choose a smaller synthetic export."],
+  ["count", "Limit exceeded. Choose at most 500 records and 500 folders per export."],
+  ["empty", "No records found. Choose an export containing test items."],
+  ["encoding", "Choose a UTF-8 export. Check the encoding in the source application."],
+  ["archive", "Archives such as 1PUX, KDBX and ZIP are unsupported. Try a synthetic CSV sample instead."],
+  ["encrypted", "Encrypted JSON is unsupported. Try the Bitwarden sample without exporting your vault."],
+  ["shared", "Shared exports are unsupported. Choose a personal test vault."],
+  ["header", "Unrecognized CSV columns. Keep the original header row from a supported exporter."],
+  ["columns", "The number of CSV fields differs from the header. Check quoting and separators."],
+  ["json", "Cannot read this JSON. Choose an intact Bitwarden personal export."],
+]);
+
+class ImportProblem extends Error {
+  constructor(code) {
+    super();
+    this.code = code;
+  }
+}
+
+function importMessage(error) {
+  return (error instanceof ImportProblem && importGuidance.get(error.code)) ||
+    "Cannot read this export. Check the file format and CSV quoting.";
+}
+
 function importIdentity(i) {
   return i.kind === "note"
     ? JSON.stringify(["note", i.title, i.tag || "", i.notes || ""])
@@ -52,19 +78,20 @@ function bitwardenItems(text, existing) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw Error();
+    throw new ImportProblem("json");
   }
+  if (data?.encrypted === true) throw new ImportProblem("encrypted");
+  if (data?.organizationId || data?.collections?.length) throw new ImportProblem("shared");
+  if (data?.items?.length > 500 || data?.folders?.length > 500)
+    throw new ImportProblem("count");
+  if (Array.isArray(data?.items) && !data.items.length)
+    throw new ImportProblem("empty");
   if (
     data?.encrypted !== false ||
     !Array.isArray(data.items) ||
-    !data.items.length ||
-    data.items.length > 500 ||
-    !Array.isArray(data.folders) ||
-    data.folders.length > 500 ||
-    data.organizationId ||
-    data.collections?.length
+    !Array.isArray(data.folders)
   )
-    throw Error();
+    throw new ImportProblem("json");
   const valid = (s, max, multiline = false) =>
     typeof s === "string" &&
     s.length <= max &&
@@ -273,7 +300,7 @@ function importRows(text, existing, dialect = "") {
     } else if (ch === "\n" || ch === "\r" || ch === undefined) {
       endField();
       if (row.some(Boolean)) rows.push(row);
-      if (rows.length > 501) throw Error();
+      if (rows.length > 501) throw new ImportProblem("count");
       row = [];
       if (ch === "\r" && text[i + 1] === "\n") i++;
     } else if (closed) throw Error();
@@ -283,7 +310,7 @@ function importRows(text, existing, dialect = "") {
     } else if (classic) throw Error();
     else value += ch;
   }
-  if (rows.length < 2) throw Error();
+  if (rows.length < 2) throw new ImportProblem("empty");
   const header = rows.shift().map((x) => x.trim().toLowerCase());
   if (!rows.length || new Set(header).size !== header.length) throw Error();
   const formats = [
@@ -318,7 +345,8 @@ function importRows(text, existing, dialect = "") {
         header.includes("tags") ||
         header.includes("otpauth")),
   );
-  if (!format || header.includes("collections")) throw Error();
+  if (header.includes("collections")) throw new ImportProblem("shared");
+  if (!format) throw new ImportProblem("header");
   const [source, keys] = format;
   // KeePassXC exports these metadata columns by default. They do not map
   // to editable vault fields. Never exempt arbitrary extra columns.
@@ -334,7 +362,7 @@ function importRows(text, existing, dialect = "") {
     skipped: [],
   };
   for (const [index, fields] of rows.entries()) {
-    if (fields.length !== header.length) throw Error();
+    if (fields.length !== header.length) throw new ImportProblem("columns");
     const [title, username, password, site, notes, tag, favorite, type] =
       keys.map((k) => fields[header.indexOf(k)] || "");
     const get = (name) => fields[header.indexOf(name)];
@@ -564,11 +592,18 @@ function openImport(run) {
     error.textContent = status.textContent = "";
     if (!file) return;
     try {
-      if (file.size > 2 * 1024 * 1024) throw Error();
+      if (file.size > 2 * 1024 * 1024) throw new ImportProblem("size");
+      if (!file.size) throw new ImportProblem("empty");
+      if (/\.(1pux|kdbx?|zip)$/i.test(file.name || "")) throw new ImportProblem("archive");
       const bytes = await file.arrayBuffer();
       if (run !== generation || !input.isConnected || current !== revision)
         return;
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      let text;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        throw new ImportProblem("encoding");
+      }
       if (classicEscapes(text)) {
         format.hidden = false;
         if (!mode) {
@@ -612,9 +647,14 @@ function openImport(run) {
       }
       picker.hidden = !pending.length;
       updateSelection();
-    } catch {
-      error.textContent =
-        "Cannot read this export. Check the file format, encoding and size. Encrypted archives are unsupported.";
+    } catch (problem) {
+      if (run !== generation || !input.isConnected || current !== revision) return;
+      pending = [];
+      picker.hidden = true;
+      options.replaceChildren();
+      updateSelection();
+      if (format.hidden) input.value = "";
+      error.textContent = importMessage(problem);
     }
   }
   submit.onclick = async () => {

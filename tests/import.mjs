@@ -266,3 +266,17 @@ test("reordering a multi-site login does not create another import", () => {
   assert.equal(parse(source([a, c]), saved).duplicates, 1);
   assert.equal(saved[0].sites[0].url, a);
 });
+test("migration diagnostics distinguish limits without returning source values", () => {
+  for (const [text, code] of [
+    [header + "private,user,value,,\n".repeat(501), "count"],
+    [header + "private,user", "columns"],
+    ["private,user\na,b", "header"],
+    [JSON.stringify({ encrypted: true, data: "private" }), "encrypted"],
+    [JSON.stringify({ organizationId: "private" }), "shared"],
+    [JSON.stringify({ encrypted: false, items: [], folders: [] }), "empty"],
+    [JSON.stringify({ encrypted: false, items: Array(501).fill("private"), folders: [] }), "count"],
+  ]) {
+    assert.throws(() => parse(text, []), error => error.code === code && error.message === "");
+  }
+  assert.equal(parse(header + "private,user,value,,\n".repeat(500), []).duplicates, 499);
+});

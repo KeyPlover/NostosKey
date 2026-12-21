@@ -422,6 +422,22 @@ def preview(browser, base):
             page.locator('header [data-a="menu"]').click()
         page.locator('[data-a="import"]').click()
         before_samples = len(requests)
+        page.locator(".samples").get_by_role("button", name="KeePass").click()
+        page.locator(".migration .primary:enabled").wait_for()
+        for filename, payload, expected in [
+            ("private.1pux", b"private", "Archives"),
+            ("private.csv", b"\xff", "UTF-8"),
+            ("private.json", b'{"encrypted":true}', "Encrypted JSON"),
+            ("private.csv", b"Account,Login Name,Password,Web Site,Comments\n" +
+                b"private,user,value,,\n" * 501, "500 records"),
+        ]:
+            page.locator("#csv").set_input_files({
+                "name": filename, "mimeType": "application/octet-stream", "buffer": payload,
+            })
+            page.locator(".migration .error").filter(has_text=expected).wait_for()
+            assert "private" not in page.locator(".migration .error").inner_text()
+            assert page.locator(".migration .primary").is_disabled()
+            assert not page.locator("#import-options input").count()
         page.locator("#csv").set_input_files({
             "name": "classic.csv",
             "mimeType": "text/csv",
