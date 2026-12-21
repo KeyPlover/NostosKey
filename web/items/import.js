@@ -621,7 +621,11 @@ function openImport(run) {
       </select>
       <select id="import-tag" aria-label="Filter by source tag or folder" hidden></select>
       <div id="import-matches" aria-live="polite"></div>
-      <button id="only-matches" hidden>Select only matches</button>
+      <div id="import-selection" role="group" aria-label="Change matching items" hidden>
+        <button id="only-matches">Select only matches</button>
+        <button id="add-matches">Select matches</button>
+        <button id="remove-matches">Deselect matches</button>
+      </div>
       <label><input id="select-import" type="checkbox"> Select all items</label>
       <div id="import-options"></div></details>
     <details id="import-coverage" hidden><summary>What will transfer?</summary>
@@ -641,7 +645,10 @@ function openImport(run) {
     kind = $("#import-kind"),
     tagFilter = $("#import-tag"),
     matches = $("#import-matches"),
+    selection = $("#import-selection"),
     only = $("#only-matches"),
+    add = $("#add-matches"),
+    remove = $("#remove-matches"),
     options = $("#import-options"),
     submit = $(".migration .primary"),
     error = $(".migration .error");
@@ -680,8 +687,11 @@ function openImport(run) {
     matches.textContent = filtered
       ? `${shown} matching · ${hiddenSelected} selected outside this filter`
       : "";
-    only.hidden = !filtered;
+    selection.hidden = !filtered;
+    const visibleSelected = count - hiddenSelected;
     only.disabled = shown === 0;
+    add.disabled = visibleSelected === shown;
+    remove.disabled = visibleSelected === 0;
     all.checked = count > 0 && count === pending.length;
     all.indeterminate = count > 0 && count < pending.length;
     picker.querySelector("summary").textContent =
@@ -692,10 +702,14 @@ function openImport(run) {
       : "Import items";
   }
   search.oninput = updateSelection;
-  only.onclick = () => {
-    for (const label of options.children)
-      label.firstElementChild.checked = !label.hidden;
+  selection.onclick = ({ target }) => {
+    if (![only, add, remove].includes(target) || target.disabled) return;
+    for (const label of options.children) {
+      if (label.hidden && target !== only) continue;
+      label.firstElementChild.checked = !label.hidden && target !== remove;
+    }
     updateSelection();
+    if (target.disabled) (target === add ? remove : add).focus();
   };
   picker.onchange = (event) => {
     if (event.target === all)
