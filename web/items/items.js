@@ -110,14 +110,17 @@ function detail(i) {
    i.kind === "note"
      ? ""
      : `<div class="card">${field(user, i.username, "username")}
- <div class="data between"><div><small>${secret}</small><div class="value password">••••••••••••</div></div><div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div></div>
+ <div class="data between"><div><small>${secret}</small>${i.password
+   ? '<div class="value password">••••••••••••</div>'
+   : `<div class="value muted">${secret === "Password" ? "No password saved" : "No value saved"}</div>`}</div>
+   ${i.password ? `<div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div>` : ""}</div>
  </div>`
  }${websites(i).map(({url}, index) => field((index ? "Website " + (index + 1) : "Website") + (plainHttp(url) ? " · Unencrypted HTTP" : ""), url, "url-" + index)).join("")}
  ${(i.custom || []).map((f,n) => `<div class="data between custom-data">
    <div><small>${esc(f.name)}</small><div class="value">${f.type === 1 ? "••••••••" : esc(f.value || "—")}</div></div>
    <div class="actions">${f.type === 1 && f.value ? btn("customReveal:" + n, "eye", "Reveal hidden field") : ""}
    ${f.value ? btn("copy:custom-" + n, "copy", "Copy custom field") : ""}</div></div>`).join("")}
- ${i.notes ? `<div class="data"><small>Notes</small><div class="note">${esc(i.notes)}</div></div>` : ""}
+ ${i.notes ? `<div class="data between"><div><small>Notes</small><div class="note">${esc(i.notes)}</div></div>${btn("copy:notes", "copy", "Copy notes")}</div>` : ""}
  ${itemTags(i).length ? `<div class="data"><small>Tags</small><div class="item-tags">${itemTags(i).map(tag =>
   `<button class="pill" data-a="nav" data-view="tag:${esc(tag)}">${icon("tag",13)}${esc(tag)}</button>`).join("")}</div></div>` : ""}
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
@@ -887,8 +890,13 @@ document.addEventListener("click", async (e) => {
     }
     if (action === "copy") {
       const text = value.startsWith("custom-") ? item.custom[Number(value.slice(7))].value : value.startsWith("url-") ? websites(item)[Number(value.slice(4))].url : item[value];
-      await navigator.clipboard.writeText(text);
-      if (run === generation) toast("Copied to clipboard");
+      conceal();
+      try {
+        await navigator.clipboard.writeText(text);
+        if (run === generation) toast("Copied to clipboard");
+      } catch {
+        if (run === generation) toast("Clipboard blocked. Check browser permissions.");
+      }
       return;
     }
     busy = true;

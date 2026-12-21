@@ -360,6 +360,11 @@ def preview(browser, base):
         assert page.locator(".edit-body").evaluate("e=>e.scrollWidth<=e.clientWidth")
         page.locator("#edit .primary").click()
         page.get_by_text("Synthetic note body", exact=True).wait_for()
+        page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: async text => { window.testCopy = text } }
+        })""")
+        page.get_by_role("button", name="Copy notes").click()
+        assert page.evaluate("window.testCopy") == "Synthetic note body"
         page.reload()
         page.locator(".item").first.wait_for()
         search = page.locator("input[type=search]")
@@ -487,6 +492,18 @@ def preview(browser, base):
         assert page.locator(".item").count() == 1
         page.locator(".item").click()
         page.get_by_text("Website · Unencrypted HTTP", exact=True).wait_for()
+        page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: async () => { throw Error("denied") } }
+        })""")
+        page.locator('[data-a="reveal"]').click()
+        page.locator('[data-a="copy:password"]').click()
+        page.locator("#toast").filter(has_text="Clipboard blocked").wait_for()
+        assert "short-example" not in page.locator("body").inner_text()
+        page.locator('[data-a="editItem"]').click()
+        page.locator("#password").clear()
+        page.locator("#edit .primary").click()
+        page.get_by_text("No password saved", exact=True).wait_for()
+        assert not page.locator('[data-a="copy:password"],[data-a="reveal"]').count()
         assert all(req.startswith(base) for req in requests)
         page.close()
     print(

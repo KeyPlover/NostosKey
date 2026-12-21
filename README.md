@@ -67,6 +67,10 @@ Bitwarden secure notes match by title, tag and exact text. Login matches use tit
 
 The browser parses the file in memory and encrypts the login contents before saving to your own Vaultwarden server. The server still sees metadata such as item type and favorite status. This is self-hosted storage. It does not provide device-only offline storage. The disposable preview resets on reload.
 
+### Copy a field
+
+The copy button beside a login field or note writes its value to the system clipboard and masks any revealed secrets. Entries without a saved password have no password copy or reveal controls. A blocked write shows an error. The vault never reads or automatically clears your clipboard. Clipboard history and sync can retain copies after you lock the vault, so use invented values only.
+
 ### Undo a generated password
 
 Use **Undo password generation** to restore the value from before the first press of **Generate** in a series. The browser keeps this one value in the open editor. Typing a password, saving, discarding the draft or locking the vault ends the undo opportunity. This does not change the password at the original website.
