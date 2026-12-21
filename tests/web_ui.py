@@ -293,6 +293,8 @@ def stock(browser, alice, click_action):
             assert frame.locator(".custom-data .value").inner_text() == "Imported hidden marker"
             click_action(frame, "customReveal:0")
             assert "Imported hidden marker" not in frame.locator("body").inner_html()
+            frame.get_by_text("Website · Match rule · Base domain", exact=True).wait_for()
+            frame.get_by_text("Website 2 · Match rule · Never", exact=True).wait_for()
             click_action(frame, "sameHost:1")
             assert frame.locator(".search input").input_value() == "secondary.test"
             assert frame.locator(".item").count() == 1
@@ -322,6 +324,11 @@ def stock(browser, alice, click_action):
             assert "secondary.test" not in frame.locator("body").inner_text()
             click_action(frame, "restore")
             frame.get_by_text("https://secondary.test", exact=True).wait_for(timeout=6000)
+            click_action(frame, "editItem")
+            frame.get_by_role("button", name="Make website 2 primary").click()
+            frame.locator("#edit .primary").click()
+            frame.get_by_text("Website · Match rule · Never", exact=True).wait_for(timeout=6000)
+            frame.get_by_text("Website 2 · Match rule · Base domain", exact=True).wait_for()
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")

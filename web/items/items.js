@@ -11,6 +11,17 @@ function itemTags(i) {
 function websites(item) {
   return item?.sites ?? (item?.site ? [{ url: item.site }] : []);
 }
+// These are stored client preferences. Never interpret a saved expression here.
+function websiteLabel({ url, match }, index) {
+  const parts = [index ? "Website " + (index + 1) : "Website"];
+  if (plainHttp(url)) parts.push("Unencrypted HTTP");
+  if (match != null) {
+    const rules = ["Base domain", "Host", "Starts with", "Exact", "Regular expression", "Never"];
+    const label = Number.isInteger(match) && rules[match];
+    parts.push("Match rule · " + (label || "Unknown"));
+  }
+  return parts.join(" · ");
+}
 // Local lookup only. Never fetch the address or change saved matching rules.
 function websiteHostname(value) {
   const input = value.trim();
@@ -178,8 +189,8 @@ function detail(i) {
    : `<div class="value muted">${secret === "Password" ? "No password saved" : "No value saved"}</div>`}</div>
    ${i.password ? `<div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div>` : ""}</div>
  </div>`
- }${websites(i).map(({url}, index) => field((index ? "Website " + (index + 1) : "Website") + (plainHttp(url) ? " · Unencrypted HTTP" : ""), url, "url-" + index,
-   websiteHostname(url) ? btn("sameHost:" + index, "search", "Find items on the same hostname as website " + (index + 1)) : "")).join("")}
+ }${websites(i).map((site, index) => field(websiteLabel(site, index), site.url, "url-" + index,
+   websiteHostname(site.url) ? btn("sameHost:" + index, "search", "Find items on the same hostname as website " + (index + 1)) : "")).join("")}
  ${(i.custom || []).map((f,n) => `<div class="data between custom-data">
    <div><small>${esc(f.name)}</small><div class="value">${f.type === 1 ? "••••••••" : esc(f.value || "—")}</div></div>
    <div class="actions">${f.type === 1 && f.value ? btn("customReveal:" + n, "eye", "Reveal hidden field") : ""}
@@ -766,6 +777,7 @@ document.addEventListener("submit", async (e) => {
         setupOrigin = null;
       }
     } else {
+      const original = items.find(i => i.id === modal.dataset.id);
       fields.tags = [...new Set(Array.from(form.querySelectorAll("#tag, #extra-tags input"),
         input => input.value.trim()).filter(Boolean))];
       fields.tag = fields.tags[0] || "";
@@ -786,6 +798,7 @@ document.addEventListener("submit", async (e) => {
         fields.sites = Array.from(form.querySelectorAll(".website-row input"), input => ({
           index: input.dataset.source === "" ? undefined : Number(input.dataset.source),
           url: input.value,
+          match: original?.sites?.[input.dataset.source]?.match ?? null,
         })).filter(site => site.url || site.index !== undefined);
         if (fields.sites.some(site => !site.url.trim())) {
           form.querySelector(".error").textContent = "Use Remove website to delete an existing address.";
@@ -802,7 +815,7 @@ document.addEventListener("submit", async (e) => {
       }
       await save(
         {
-          ...items.find((i) => i.id === modal.dataset.id),
+          ...original,
           ...fields,
           kind: modal.dataset.kind,
         },

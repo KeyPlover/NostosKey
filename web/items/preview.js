@@ -84,6 +84,7 @@ const vault = (() => {
               await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, sealed),
             ),
           );
+          item.sites?.forEach((site, index) => { site.index = index; });
           return deleted ? {id:item.id, title:item.title, updated:deleted, deleted:true} : item;
         }),
       );

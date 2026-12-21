@@ -105,6 +105,8 @@ Each section offers an undo button after removing a website, custom field or add
 
 ### Choose the primary website
 
+For Bitwarden JSON imports, the website label shows any explicit [URI matching rule](https://bitwarden.com/help/uri-match-detection/). These rules describe how compatible clients match addresses. NostosKey displays them for review without running expressions or autofilling other sites.
+
 Edit a login and use the up arrow beside a secondary website to move it to the top. Save to keep the new order. The other addresses retain their relative order and matching rules. Reordering an unchanged set of addresses still counts as a match on repeat JSON import.
 
 ### Review saved logins locally
