@@ -751,6 +751,10 @@ aside button[data-view="untagged"] svg {
 .password-options label { display: flex; align-items: center; gap: 8px; margin: 10px 0 }
 #edit .password-options input { width: auto; height: 18px; margin: 0; accent-color: #83e4d4 }
 #edit .password-options input[type=range] { flex: 1; min-width: 0 }
+#edit .password-options #allowed-symbols { flex: 1; min-width: 0; width: 0; height: 34px; padding: 6px 8px; border: 1px solid #526079; border-radius: 6px; font-family: monospace }
+#allowed-symbols:disabled { opacity: .5 }
+#symbols-error { color: #ffb59e }
+#symbols-error:empty { display: none }
 .password-options small { font-size: 12px }
 .vault-filters {
   display: grid;

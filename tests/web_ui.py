@@ -419,10 +419,24 @@ def preview(browser, base):
         generated = page.locator("#password").input_value()
         assert old != generated and len(generated) == 24
         page.locator(".password-options summary").click()
+        allowed = page.locator("#allowed-symbols")
+        for invalid in ("", "a1", " !", "é"):
+            allowed.fill(invalid)
+            page.locator('[data-a="generate"]').click()
+            assert allowed.get_attribute("aria-invalid") == "true"
+            assert page.locator("#password").input_value() == generated
+        allowed.fill("+++")
+        page.locator("#size").press("Home")
+        page.locator('[data-a="generate"]').click()
+        limited = page.locator("#password").input_value()
+        assert len(limited) == 16 and "+" in limited
+        assert limited.replace("+", "").isalnum()
+        assert any(c.isdigit() for c in limited)
         page.locator("#size").press("End")
         page.locator("#symbols").uncheck()
+        assert allowed.is_disabled()
         page.locator("#numbers").uncheck()
-        assert page.locator("#password").input_value() == generated
+        assert page.locator("#password").input_value() == limited
         page.locator('[data-a="generate"]').click()
         letters = page.locator("#password").input_value()
         assert len(letters) == 128 and letters.isalpha()

@@ -168,10 +168,15 @@ function symbol(i) {
       : ix
   ];
 }
-function generate(length = 24, numbers = true, symbols = true, avoid = true) {
+const defaultSymbols = "!@#$%_-";
+// Printable ASCII punctuation only. Keep the symbol set separate from letters and digits.
+const validSymbols = value => /^[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]+$/.test(value);
+function generate(length = 24, numbers = true, symbols = true, avoid = true, allowed = defaultSymbols) {
+  if (!Number.isInteger(length) || length < 16 || length > 128) throw Error();
+  if (symbols && !validSymbols(allowed)) throw Error();
   const groups = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"];
   if (numbers) groups.push("0123456789");
-  if (symbols) groups.push("!@#$%_-");
+  if (symbols) groups.push([...new Set(allowed)].join(""));
   const alphabet = groups.join("");
   const chars = avoid ? alphabet.replace(/[IOlo01]/g, "") : alphabet;
   const limit = 256 - (256 % chars.length);
@@ -195,6 +200,8 @@ function generatorOptions() {
     <label>Length<input id="size" type="range" min="16" max="128" value="24"></label>
     <label><input id="numbers" type="checkbox" checked> Numbers</label>
     <label><input id="symbols" type="checkbox" checked> Symbols</label>
+    <label>Allowed symbols<input id="allowed-symbols" value="${defaultSymbols}" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="symbols-error"></label>
+    <div id="symbols-error" role="alert"></div>
     <label><input id="avoid" type="checkbox" checked> Avoid similar characters</label>
     <small>Includes upper and lowercase letters. Choose Generate to replace the password.</small>
   </details>`;
@@ -864,11 +871,18 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (action === "generate") {
-      offerPasswordUndo($("#password"));
-      $("#password").value = generate(
+      const allowed = $("#allowed-symbols");
+      if ($("#symbols").checked && !validSymbols(allowed.value)) {
+        $(".password-options").open = true;
+        allowed.focus();
+        return;
+      }
+      const password = generate(
         $("#size").valueAsNumber, $("#numbers").checked,
-        $("#symbols").checked, $("#avoid").checked,
+        $("#symbols").checked, $("#avoid").checked, allowed.value,
       );
+      offerPasswordUndo($("#password"));
+      $("#password").value = password;
       $("#edit").dataset.dirty = "true";
       toast("New password generated");
       conceal();
@@ -965,6 +979,13 @@ document.addEventListener("input", (e) => {
   resetTimer();
   if (e.target.closest(".password-options")) {
     $("#size-label").textContent = $("#size").value;
+    const allowed = $("#allowed-symbols");
+    allowed.disabled = !$("#symbols").checked;
+    const invalid = !allowed.disabled && !validSymbols(allowed.value);
+    allowed.setAttribute("aria-invalid", String(invalid));
+    $("#symbols-error").textContent = invalid
+      ? "Enter punctuation only, such as !#%, or turn off Symbols."
+      : "";
     return;
   }
   if (e.target.id === "type-search") return;
@@ -981,6 +1002,7 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   resetTimer();
+  if (e.target.id === "allowed-symbols" && e.key === "Enter") e.preventDefault();
   if (!account || modal.open) return;
   if (e.key === "/" && e.target.type !== "search") {
     e.preventDefault();
