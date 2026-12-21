@@ -456,6 +456,15 @@ def preview(browser, base):
         assert "changed" not in page.locator(".migration").inner_text()
         assert len(requests) == before_samples
         page.locator("#choose-import summary").click()
+        assert "No password in export for 1 ready login" in page.locator(".migration [role=status]").inner_text()
+        page.locator("#import-kind").select_option("empty")
+        assert "Skip · Login · No password" in page.locator("#import-options label:visible").inner_text()
+        assert page.locator("#import-options input:checked").count() == 2
+        page.locator("#import-kind").select_option("note")
+        assert page.locator("#only-matches").is_disabled()
+        page.locator("#import-kind").select_option("login")
+        assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
+        page.locator("#import-kind").select_option("")
         page.locator("#import-search").fill("changed")
         assert page.locator(".item").count() == 8
         assert page.locator("#only-matches").is_disabled()

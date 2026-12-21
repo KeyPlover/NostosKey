@@ -470,6 +470,12 @@ function openImport(run) {
     <details hidden><summary>Review skipped records</summary><ul></ul></details>
     <details id="choose-import" hidden><summary>Choose items</summary>
       <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false" maxlength="100">
+      <select id="import-kind" aria-label="Filter items to import">
+        <option value="">All ready items</option>
+        <option value="login">Logins with passwords</option>
+        <option value="empty">Logins without passwords</option>
+        <option value="note">Secure notes</option>
+      </select>
       <div id="import-matches" aria-live="polite"></div>
       <button id="only-matches" hidden>Select only matches</button>
       <label><input id="select-import" type="checkbox"> Select all items</label>
@@ -484,6 +490,7 @@ function openImport(run) {
     picker = $("#choose-import"),
     all = $("#select-import"),
     search = $("#import-search"),
+    kind = $("#import-kind"),
     matches = $("#import-matches"),
     only = $("#only-matches"),
     options = $("#import-options"),
@@ -491,19 +498,25 @@ function openImport(run) {
     error = $(".migration .error");
   let pending = [],
     revision = 0;
+  function category(entry) {
+    if (entry.kind === "note") return "note";
+    return entry.password ? "login" : "empty";
+  }
   function updateSelection() {
     const count = options.querySelectorAll(":checked").length;
     const term = search.value.trim().toLowerCase();
     let shown = 0, hiddenSelected = 0;
     for (const [index, label] of Array.from(options.children).entries()) {
-      label.hidden = !pending[index].title.toLowerCase().includes(term);
+      const entry = pending[index];
+      label.hidden = !entry.title.toLowerCase().includes(term) ||
+        (kind.value !== "" && category(entry) !== kind.value);
       if (!label.hidden) shown++;
       else if (label.firstElementChild.checked) hiddenSelected++;
     }
-    matches.textContent = term
+    matches.textContent = term || kind.value
       ? `${shown} matching · ${hiddenSelected} selected outside this filter`
       : "";
-    only.hidden = !term;
+    only.hidden = !term && !kind.value;
     only.disabled = shown === 0;
     all.checked = count > 0 && count === pending.length;
     all.indeterminate = count > 0 && count < pending.length;
@@ -541,7 +554,7 @@ function openImport(run) {
     pending = [];
     picker.hidden = true;
     picker.open = false;
-    search.value = "";
+    search.value = kind.value = "";
     options.replaceChildren();
     updateSelection();
     details.hidden = true;
@@ -576,6 +589,9 @@ function openImport(run) {
         status.textContent += " Groups become tags. Source icons and timestamps are omitted.";
       if (result.skipped.some((row) => row.reason === passwordConflict))
         status.textContent += " Password differences found. Review skipped records.";
+      const missing = pending.filter(entry => category(entry) === "empty").length;
+      if (missing)
+        status.textContent += ` No password in export for ${missing} ready login${missing === 1 ? "" : "s"}. Check the source before importing.`;
       const omitted = new Set(result.skipped.map((row) => row.record));
       let record = 0;
       for (const entry of pending) {
@@ -589,7 +605,7 @@ function openImport(run) {
         label.append(
           box,
           document.createTextNode(
-            `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : "Login"}`,
+            `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}`,
           ),
         );
         options.append(label);
