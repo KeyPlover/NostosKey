@@ -40,12 +40,22 @@ function searchableText(item, scope) {
   };
   return scope ? fields[scope] || "" : Object.values(fields).join(" ");
 }
+const importChecks = {
+  reuse: ["Reused password", item => reused.has(item.id)],
+  short: ["Under 16 characters", shortPassword],
+  missing: ["No password", missingPassword],
+  http: ["HTTP website", hasHttp],
+};
 function resetSearch() {
-  query = fieldFilter = typeFilter = "";
+  query = fieldFilter = typeFilter = importFilter = "";
 }
 function filters() {
   const options = (entries, current) => Object.entries(entries).map(([key, label]) =>
     `<option value="${key}" ${key === current ? "selected" : ""}>${label}</option>`).join("");
+  const batch = view === "imported" ? itemsInView() : null;
+  const checks = batch && Object.fromEntries(Object.entries(importChecks).map(
+    ([key, [label, matches]]) => [key, label + " · " + batch.filter(matches).length],
+  ));
   return `<div class="vault-filters">
     <select id="type-filter" aria-label="Filter by item type">
       <option value="">All types</option>
@@ -55,6 +65,10 @@ function filters() {
       <option value="">Basic fields</option>${options(searchFields, fieldFilter)}
     </select>
     ${btn("resetSearch", "close", "Clear search and filters")}
+    ${batch ? `<select id="import-filter" aria-label="Review last import">
+      <option value="">All imported items · ${batch.length}</option>
+      ${options(checks, importFilter)}
+    </select>` : ""}
   </div>`;
 }
 function list() {
@@ -62,6 +76,7 @@ function list() {
   const exactHost = fieldFilter === "hostname";
   const host = exactHost ? websiteHostname(query) : "";
   const items = itemsInView().filter((i) => {
+    if (view === "imported" && importFilter && !importChecks[importFilter][1](i)) return false;
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
     if (exactHost) return websites(i).some(({ url }) => {
       const candidate = websiteHostname(url);
@@ -71,7 +86,7 @@ function list() {
     const text = searchableText(i, fieldFilter).toLowerCase();
     return terms.every(term => text.includes(term));
   });
-  const active = query || typeFilter || fieldFilter;
+  const active = query || typeFilter || fieldFilter || importFilter;
   $('[data-a="resetSearch"]').disabled = !active;
   $("#results").textContent = active ? `${items.length} ${items.length === 1 ? "match" : "matches"}` : "";
   $("#field-filter").hidden = $("#type-filter").hidden = view === "trash";
@@ -117,8 +132,15 @@ function list() {
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
   if (exactHost)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across all websites. Ports and paths are ignored. Subdomains are separate.</p>');
-  if (view === "imported")
-    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Confirmed saves from your latest import, excluding trash. Locking clears this list. Your saved items stay in the vault.</p>');
+  if (view === "imported") {
+    const hint = {
+      reuse: "These imported passwords also appear elsewhere in the active vault. Open Reused passwords to see the groups.",
+      short: "These passwords have fewer than 16 characters. Length alone cannot establish strength.",
+      missing: "An empty password may be intentional. Compare it with the original vault.",
+      http: "At least one address uses HTTP. Verify the destination before signing in.",
+    }[importFilter] || "Confirmed saves from your latest import, excluding trash. Locking clears this list. Your saved items stay in the vault.";
+    $(".listbody").insertAdjacentHTML("afterbegin", `<p class="reuse-info">${esc(hint)}</p>`);
+  }
   if (view === "missing" && items.length)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">An empty password can be intentional. If you imported these items, compare them with your source vault. A new password here will not change the account at the service.</p>');
   if (view === "short")
@@ -175,6 +197,7 @@ let items = [],
   query = "",
   fieldFilter = "",
   typeFilter = "",
+  importFilter = "",
   timer,
   mask,
   idle,
@@ -873,6 +896,7 @@ document.addEventListener("click", async (e) => {
     if (action === "resetSearch") {
       resetSearch();
       $("#field-filter").value = $("#type-filter").value = $(".search input").value = "";
+      if ($("#import-filter")) $("#import-filter").value = "";
       $(".split").classList.remove("viewing");
       list();
       $(".search input").focus();
@@ -1073,6 +1097,7 @@ document.addEventListener("change", (e) => {
   resetTimer();
   typeFilter = $("#type-filter").value;
   fieldFilter = $("#field-filter").value;
+  importFilter = $("#import-filter")?.value || "";
   $(".split").classList.remove("viewing");
   list();
 });

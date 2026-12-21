@@ -292,7 +292,12 @@ def stock(browser, alice, click_action):
             assert frame.locator(".search input").input_value() == "secondary.test"
             assert frame.locator(".item").count() == 1
             assert "JSON trial" in frame.locator(".item").inner_text()
+            frame.locator('[data-view="imported"]').click()
+            frame.locator("#import-filter").select_option("reuse")
+            assert frame.locator(".item").count() == 1
+            assert "JSON trial" in frame.locator(".item").inner_text()
             frame.locator('[data-view="reuse"]').click()
+            assert not frame.locator("#import-filter").count()
             assert frame.locator(".item").count() == 2
             assert frame.locator(".group").count() == 1
             assert secret not in frame.locator("body").inner_html()
@@ -632,6 +637,12 @@ def preview(browser, base):
         if width < 600:
             page.locator('header [data-a="menu"]').click()
         page.locator('[data-view="imported"]').click()
+        review = page.locator("#import-filter")
+        for check, count in [("http", 1), ("short", 1), ("missing", 0), ("reuse", 0)]:
+            review.select_option(check)
+            assert page.locator(".item").count() == count
+        page.locator('[data-a="resetSearch"]').click()
+        assert review.input_value() == ""
         assert page.locator(".item").count() == 1
         assert "Pick <trial>" in page.locator(".item").inner_text()
         if width < 600:
