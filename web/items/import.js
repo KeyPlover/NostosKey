@@ -9,6 +9,30 @@ function importIdentity(i) {
       ]);
 }
 
+const passwordConflict = "Matching login with a different password. Review the original before migrating.";
+
+// Only compare secrets in memory. Report record numbers, never values.
+function importMatches(existing) {
+  const seen = new Map();
+  function remember(item) {
+    const key = importIdentity(item);
+    if (!seen.has(key)) seen.set(key, new Set());
+    seen.get(key).add(item.password ?? "");
+  }
+  existing.forEach(remember);
+  return (item) => {
+    const passwords = seen.get(importIdentity(item));
+    if (!passwords) {
+      remember(item);
+      return "";
+    }
+    if (item.kind === "note") return "Matching note title, tag and text";
+    return passwords.has(item.password)
+      ? "Matching title, username and website"
+      : passwordConflict;
+  };
+}
+
 // Accept plain personal exports only. Discard source IDs and report unsupported
 // records without disclosing any source values or user-defined field names.
 function bitwardenItems(text, existing) {
@@ -53,7 +77,7 @@ function bitwardenItems(text, existing) {
         value !== "" &&
         !(Array.isArray(value) && !value.length),
     );
-  const seen = new Set(existing.map(importIdentity));
+  const match = importMatches(existing);
   const result = {
     source: "Bitwarden JSON",
     ready: [],
@@ -180,17 +204,11 @@ function bitwardenItems(text, existing) {
       favorite: record.favorite ?? false,
       updated: new Date().toISOString(),
     };
-    const id = importIdentity(item);
-    if (seen.has(id)) {
-      skip(
-        note
-          ? "Matching note title, tag and text"
-          : "Matching title, username and website",
-        "duplicates",
-      );
+    const conflict = match(item);
+    if (conflict) {
+      skip(conflict, "duplicates");
       continue;
     }
-    seen.add(id);
     result.ready.push(item);
   }
   return result;
@@ -274,7 +292,12 @@ function importRows(text, existing) {
   );
   if (!format || header.includes("collections")) throw Error();
   const [source, keys] = format;
-  const seen = new Set(existing.map(importIdentity));
+  // KeePassXC exports these metadata columns by default. They do not map
+  // to editable vault fields. Never exempt arbitrary extra columns.
+  const metadata = source === "KeePassXC"
+    ? ["icon", "last modified", "created"]
+    : [];
+  const match = importMatches(existing);
   const result = {
     source,
     ready: [],
@@ -329,6 +352,7 @@ function importRows(text, existing) {
         (x, n) =>
           x &&
           !keys.includes(header[n]) &&
+          !metadata.includes(header[n]) &&
           !(source === "Bitwarden" && header[n] === "reprompt") &&
           !(source === "1Password" && header[n] === "archived"),
       )
@@ -350,18 +374,12 @@ function importRows(text, existing) {
       favorite: /^(?:1|true|yes)$/i.test(favorite || ""),
       updated: new Date().toISOString(),
     };
-    const id = importIdentity(item);
-    if (seen.has(id)) {
-      result.skipped.push({
-        record: index + 1,
-        reason: note
-          ? "Matching note title, tag and text"
-          : "Matching title, username and website",
-      });
+    const conflict = match(item);
+    if (conflict) {
+      result.skipped.push({ record: index + 1, reason: conflict });
       result.duplicates++;
       continue;
     }
-    seen.add(id);
     result.ready.push(item);
   }
   return result;
@@ -403,7 +421,7 @@ function openImport(run) {
   modal.setAttribute("aria-labelledby", "import-title");
   modal.innerHTML = `<section class="migration">
     <h2 id="import-title">Import items</h2>
-    <p>1Password, Bitwarden or KeePass CSV, or Bitwarden personal JSON. UTF-8 · 500 items · 2 MiB.</p>
+    <p>1Password, Bitwarden, KeePass or KeePassXC CSV, or Bitwarden personal JSON. UTF-8 · 500 items · 2 MiB.</p>
     <p>Use invented data only. Exports are readable in plain text. Remove the test file afterwards.</p>
     <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "Only encrypted vault entries are sent to your self-hosted server."}</p>
     <div class="samples" role="group" aria-label="Try a sample export">
@@ -482,6 +500,10 @@ function openImport(run) {
       }
       details.hidden = !result.skipped.length;
       status.textContent = `${sample ? "Sample · " : ""}${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matches and unsupported records are skipped.`;
+      if (result.source === "KeePassXC")
+        status.textContent += " Groups become tags. Source icons and timestamps are omitted.";
+      if (result.skipped.some((row) => row.reason === passwordConflict))
+        status.textContent += " Password differences found. Review skipped records.";
       const omitted = new Set(result.skipped.map((row) => row.record));
       let record = 0;
       for (const entry of pending) {

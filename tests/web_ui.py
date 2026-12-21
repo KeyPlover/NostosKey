@@ -405,8 +405,16 @@ def preview(browser, base):
         page.locator("#csv").set_input_files({
             "name": "sample.csv",
             "mimeType": "text/csv",
-            "buffer": b"Account,Login Name,Password,Web Site,Comments\nSkip,trial,,,\nPick <trial>,trial,,http://example.test,",
+            "buffer": (
+                b"Group,Title,Username,Password,URL,Notes,TOTP,Icon,Last Modified,Created\n"
+                b"Demo,Skip,trial,,,,,1,2025-01-02,2025-01-01\n"
+                b"Demo,Skip,trial,changed,,,,1,2025-01-02,2025-01-01\n"
+                b"Demo,Pick <trial>,trial,,http://example.test,,,1,2025-01-02,2025-01-01"
+            ),
         })
+        page.get_by_text("Password differences found", exact=False).wait_for()
+        assert "changed" not in page.locator(".migration").inner_text()
+        assert len(requests) == before_samples
         page.locator("#choose-import summary").click()
         page.locator("#select-import").uncheck()
         assert page.locator(".migration .primary").is_disabled()

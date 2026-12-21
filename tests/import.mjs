@@ -210,3 +210,28 @@ test("custom fields retain visibility and reject reserved and linked data", () =
     /private marker|Protected/,
   );
 });
+test("KeePassXC accepts standard metadata but skips TOTP and unknown data", () => {
+  const columns = '"Group","Title","Username","Password","URL","Notes","TOTP","Icon","Last Modified","Created"';
+  const row = '"Root/Work","Demo","trial","sample","","two, lines","","1","2025-01-02T03:04:05Z","2024-01-01T00:00:00Z"';
+  const result = parse(columns + "\n" + row, []);
+  assert.equal(result.source, "KeePassXC");
+  assert.equal(result.ready[0].tag, "Root/Work");
+  assert.equal(result.ready[0].notes, "two, lines");
+  assert.match(parse(columns + "\n" + row.replace(',"","1"', ',"otp","1"'), []).skipped[0].reason, /one-time/);
+  assert.equal(parse(columns + ",Extra\n" + row + ",value", []).unsupported, 1);
+});
+
+test("matching logins warn about changed passwords without exposing values", () => {
+  const original = parse(header + "Demo,trial,first,,", []).ready;
+  const csv = parse(header + "Demo,trial,second,,\nDemo,trial,first,,", original);
+  assert.equal(csv.ready.length, 0);
+  assert.match(csv.skipped[0].reason, /different password/);
+  assert.doesNotMatch(csv.skipped[1].reason, /different password/);
+  const json = parse(JSON.stringify({
+    encrypted: false, folders: [],
+    items: [{ type: 1, name: "Demo", login: { username: "trial", password: "second" } }],
+  }), original);
+  assert.match(json.skipped[0].reason, /different password/);
+  assert.doesNotMatch(JSON.stringify([json.skipped, csv.skipped]), /first|second|Demo|trial/);
+  assert.equal(original[0].password, "first");
+});
