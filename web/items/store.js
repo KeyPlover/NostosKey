@@ -265,13 +265,19 @@ const vault = (() => {
           tagIndex = index;
         }
       }
+      const sites = await Promise.all((c.login?.uris || []).map(
+        async (entry, index) => ({ index, url: await field(entry.uri) }),
+      ));
+      if (!sites.length && c.login?.uri)
+        sites.push({ index: 0, url: await field(c.login.uri) });
       const i = {
         id: c.id,
         kind,
         title: await field(c.name),
         username: await field(c.login?.username),
         password: await field(c.login?.password),
-        site: await field(c.login?.uris?.[0]?.uri ?? c.login?.uri),
+        sites,
+        site: sites[0]?.url || "",
         notes: await field(c.notes),
         favorite: c.favorite,
         tag,
@@ -312,17 +318,21 @@ const vault = (() => {
         name: await field("KeyPlover tag"),
         value: await field(item.tag),
       });
-    const uris = [...(c?.login?.uris || [])];
-    if (!existing || item.site !== existing.original.site) {
-      if (item.site)
-        uris[0] = {
-          match: uris[0]?.match ?? null,
-          uri: await field(item.site),
-          uriChecksum: await field(
-            b64(await subtle.digest("SHA-256", bytes(item.site))),
-          ),
-        };
-      else uris.shift();
+    // Keep each URI tied to its source row even if earlier rows were removed.
+    const sites = item.sites ?? (item.site ? [{ url: item.site }] : []);
+    const uris = [];
+    for (const { index, url } of sites) {
+      const previous = c?.login?.uris?.[index];
+      if (previous && existing.original.sites[index].url === url) {
+        uris.push(previous);
+      } else {
+        uris.push({
+          ...previous,
+          match: previous?.match ?? null,
+          uri: await field(url),
+          uriChecksum: await field(b64(await subtle.digest("SHA-256", bytes(url)))),
+        });
+      }
     }
     const payload = {
       encryptedFor: s.owner,

@@ -36,6 +36,7 @@ def stock(browser, alice, click_action):
                     secret,
                     "Fieldwork",
                     "Studio desk",
+                    "alternate.test",
                     "Changed in KeyPlover",
                     "Synthetic vault interoperability check",
                     "alice@keyplover.test",
@@ -125,6 +126,8 @@ def stock(browser, alice, click_action):
             click_action(frame, "editItem")
             frame.locator("#notes").fill("Changed in KeyPlover")
             frame.locator("#site").fill("https://fieldwork.test")
+            click_action(frame, "addSite")
+            frame.locator("#site-1").fill("https://alternate.test")
             frame.locator("#tag").fill("Design")
             frame.locator("#edit .primary").click()
             frame.get_by_text("Changed in KeyPlover", exact=True).wait_for(timeout=6000)
@@ -151,6 +154,14 @@ def stock(browser, alice, click_action):
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            frame.get_by_text("https://alternate.test", exact=True).wait_for()
+            click_action(frame, "editItem")
+            frame.locator('[data-a="removeSite"]').first.click()
+            assert frame.locator("#site").input_value() == "https://alternate.test"
+            frame.locator("#edit .primary").click()
+            frame.locator("#edit").wait_for(state="hidden")
+            frame.get_by_text("https://alternate.test", exact=True).wait_for()
+            assert not frame.get_by_text("https://fieldwork.test", exact=True).count()
             click_action(frame, "import")
             frame.locator("#csv").set_input_files({
                 "name": "sample.csv",

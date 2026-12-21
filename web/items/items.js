@@ -5,6 +5,9 @@ const mark = (i, big = false) =>
   i.kind && i.kind !== "login"
     ? badge(i.kind)
     : `<span class="mark ${symbol(i)} ${big ? "big" : ""}">${icon(symbol(i))}</span>`;
+function websites(item) {
+  return item?.sites ?? (item?.site ? [{ url: item.site }] : []);
+}
 const searchFields = { title: "Title", username: "Username", site: "Website", tag: "Tag" };
 function resetSearch() {
   query = fieldFilter = typeFilter = "";
@@ -28,7 +31,7 @@ function list() {
   const fields = fieldFilter ? [fieldFilter] : Object.keys(searchFields);
   const items = itemsInView().filter((i) => {
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
-    const text = fields.map(key => i[key]).join(" ").toLowerCase();
+    const text = fields.map(key => key === "site" ? websites(i).map(s => s.url).join(" ") : i[key]).join(" ").toLowerCase();
     return terms.every(term => text.includes(term));
   });
   const active = query || typeFilter || fieldFilter;
@@ -82,7 +85,7 @@ function detail(i) {
      : `<div class="card">${field(user, i.username, "username")}
  <div class="data between"><div><small>${secret}</small><div class="value password">••••••••••••</div></div><div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div></div>
  </div>`
- }${i.site ? field("Website", i.site, "site") : ""}
+ }${websites(i).map(({url}, index) => field(index ? "Website " + (index + 1) : "Website", url, "url-" + index)).join("")}
  ${i.notes ? `<div class="data"><small>Notes</small><div class="note">${esc(i.notes)}</div></div>` : ""}
  ${i.tag ? `<div class="data"><small>Tag</small><span class="pill">${icon("tag", 13)}${esc(i.tag)}</span></div>` : ""}
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
@@ -318,6 +321,20 @@ function choose() {
   };
   search.focus();
 }
+function websiteRow(url, source, n) {
+  const id = n ? "site-" + n : "site";
+  return `<div class="entry website-row">${icon("globe", 17)}
+    <label for="${id}">Website${n ? " " + (n + 1) : ""}</label>
+    <input id="${id}" data-source="${source ?? ""}" value="${esc(url)}"
+      placeholder="https://example.com" maxlength="500" spellcheck="false">
+    <button class="icon" type="button" aria-label="Remove website ${n + 1}" data-a="removeSite">${icon("close",16)}</button></div>`;
+}
+function websiteEditor(i, suggestion) {
+  const sites = [...websites(i)];
+  if (!sites.length) sites.push({url:suggestion});
+  return `<div class="website-list">${sites.map((s,n) => websiteRow(s.url,s.index,n)).join("")}
+    <button type="button" data-a="addSite">${icon("plus",14)} Add website</button></div>`;
+}
 function editor(i, kind = i?.kind || "login", suggestion = "") {
   const [label, , user, secret] = formats[kind];
   const site = /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(suggestion)
@@ -346,7 +363,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     <button type="button" class="icon" aria-label="Show password" data-a="show">${icon("eye")}</button>
     ${["login", "wifi", "email"].includes(kind) ? `<button type="button" class="generate" data-a="generate">${icon("refresh", 14)} Generate</button>` : ""}</div></div>
     ${["login", "wifi", "email"].includes(kind) ? generatorOptions() : ""}
-    ${kind === "wifi" ? "" : field("site", "Website", 500, "https://example.com", i?.site || site)}`
+    ${kind === "wifi" ? "" : websiteEditor(i, site)}`
     }
     <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…">${esc(i?.notes)}</textarea></div>
     ${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
@@ -435,6 +452,17 @@ document.addEventListener("submit", async (e) => {
         setupOrigin = null;
       }
     } else {
+      if (form.querySelector(".website-list")) {
+        fields.sites = Array.from(form.querySelectorAll(".website-row input"), input => ({
+          index: input.dataset.source === "" ? undefined : Number(input.dataset.source),
+          url: input.value,
+        })).filter(site => site.url || site.index !== undefined);
+        if (fields.sites.some(site => !site.url.trim())) {
+          form.querySelector(".error").textContent = "Use Remove website to delete an existing address.";
+          return;
+        }
+        fields.site = fields.sites[0]?.url || "";
+      }
       fields.title = fields.title.trim();
       if (!fields.title) {
         form.querySelector(".error").textContent =
@@ -589,6 +617,25 @@ document.addEventListener("click", async (e) => {
       conceal();
       return editor(item);
     }
+    if (action === "addSite") {
+      const n = document.querySelectorAll(".website-row").length;
+      button.insertAdjacentHTML("beforebegin", websiteRow("", undefined, n));
+      button.previousElementSibling.querySelector("input").focus();
+      return;
+    }
+    if (action === "removeSite") {
+      const row = button.closest(".website-row");
+      if (row.querySelector("input").value) $("#edit").dataset.dirty = "true";
+      row.remove();
+      document.querySelectorAll(".website-row").forEach((el,n) => {
+        const input = el.querySelector("input"), label = el.querySelector("label");
+        input.id = label.htmlFor = n ? "site-" + n : "site";
+        label.textContent = n ? "Website " + (n + 1) : "Website";
+        el.querySelector("button").setAttribute("aria-label", "Remove website " + (n + 1));
+      });
+      $('[data-a="addSite"]').focus();
+      return;
+    }
     if (action === "generate") {
       $("#password").value = generate(
         $("#size").valueAsNumber, $("#numbers").checked,
@@ -620,7 +667,8 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (action === "copy") {
-      await navigator.clipboard.writeText(item[value]);
+      const text = value.startsWith("url-") ? websites(item)[Number(value.slice(4))].url : item[value];
+      await navigator.clipboard.writeText(text);
       if (run === generation) toast("Copied to clipboard");
       return;
     }
