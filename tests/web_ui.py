@@ -41,6 +41,10 @@ def stock(browser, alice, click_action):
                     "Secondary trial tag",
                     "secondary.test",
                     "JSON trial",
+                    "Migration folder",
+                    "Migration field",
+                    "Imported hidden marker",
+                    "Imported note marker",
                     "Private migration sample",
                     "Private field label",
                     "Synthetic hidden marker",
@@ -227,8 +231,15 @@ def stock(browser, alice, click_action):
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             click_action(frame, "import")
-            export = {"encrypted": False, "folders": [], "items": [{
-                "type": 1, "name": "JSON trial", "login": {
+            export = {"encrypted": False, "folders": [
+                {"id": "test", "name": "Migration folder"},
+            ], "items": [{
+                "type": 1, "name": "JSON trial", "folderId": "test",
+                "notes": "Imported note marker", "favorite": True,
+                "fields": [
+                    {"type": 1, "name": "Migration field", "value": "Imported hidden marker"},
+                ],
+                "login": {
                     "username": "trial", "password": secret,
                     "uris": [{"uri": "https://example.test", "match": 0},
                              {"uri": "https://secondary.test", "match": 5}],
@@ -238,9 +249,22 @@ def stock(browser, alice, click_action):
                 "name": "trial.json", "mimeType": "application/json",
                 "buffer": json.dumps(export).encode(),
             })
+            frame.locator("#choose-import summary").click()
+            for marker in ("Imported hidden marker", "Migration field", "Imported note marker"):
+                assert marker not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
             frame.get_by_role("heading", name="JSON trial").wait_for(timeout=6000)
+            frame.locator("dialog").wait_for(state="hidden")
             frame.get_by_text("https://secondary.test", exact=True).wait_for()
+            frame.locator('[aria-label="Remove favorite"]').wait_for()
+            assert frame.locator(".item-tags .pill").inner_text() == "Migration folder"
+            assert frame.locator(".note").inner_text() == "Imported note marker"
+            assert frame.locator(".custom-data small").inner_text() == "Migration field"
+            assert "Imported hidden marker" not in frame.locator("body").inner_html()
+            click_action(frame, "customReveal:0")
+            assert frame.locator(".custom-data .value").inner_text() == "Imported hidden marker"
+            click_action(frame, "customReveal:0")
+            assert "Imported hidden marker" not in frame.locator("body").inner_html()
             frame.locator('[data-view="reuse"]').click()
             assert frame.locator(".item").count() == 2
             assert frame.locator(".group").count() == 1
