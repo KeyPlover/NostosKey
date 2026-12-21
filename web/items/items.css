@@ -777,3 +777,6 @@ aside button[data-view="untagged"] svg {
 .website-list [data-a="addSite"] { justify-self: start; color: #93edda; font-size: 13px; padding: 5px }
 .migration summary { cursor: pointer; color: #93edda }
 .migration ul { max-height: 22dvh; overflow: auto; padding-left: 22px; font-size: 13px }
+#choose-import label { display: flex; align-items: center; gap: 10px; padding: 7px 4px; overflow-wrap: anywhere }
+#choose-import input { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #83e4d4 }
+#import-options { max-height: 24dvh; overflow: auto; border-top: 1px solid #456077 }

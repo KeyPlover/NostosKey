@@ -315,6 +315,23 @@ def preview(browser, base):
         page.reload()
         page.locator(".item").first.wait_for()
         assert "Test <sample>" not in page.locator("body").inner_text()
+        if width < 600:
+            page.locator('header [data-a="menu"]').click()
+        page.locator('[data-a="import"]').click()
+        page.locator("#csv").set_input_files({
+            "name": "sample.csv",
+            "mimeType": "text/csv",
+            "buffer": b"Account,Login Name,Password,Web Site,Comments\nSkip,trial,,,\nPick <trial>,trial,,,",
+        })
+        page.locator("#choose-import summary").click()
+        page.locator("#select-import").uncheck()
+        assert page.locator(".migration .primary").is_disabled()
+        page.locator("#import-options input").last.check()
+        assert page.locator("#select-import").evaluate("e => e.indeterminate")
+        page.locator(".migration .primary").click()
+        page.locator(".item").filter(has_text="Pick <trial>").wait_for()
+        assert page.locator(".item").count() == 9
+        assert not page.locator("trial").count()
         assert all(req.startswith(base) for req in requests)
         page.close()
     print(

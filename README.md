@@ -53,7 +53,7 @@ Read [contributing](CONTRIBUTING.md) and the [research](https://github.com/KeyPl
 
 ### Rehearse a migration with invented logins
 
-Unlock the personal vault and choose **Import logins** from its sidebar. Choose a UTF-8 CSV with a header row or a plain Bitwarden personal JSON export (up to 500 records and 2 MiB). Review the counts before confirming. Test with invented records only. Plain exports expose passwords to anyone who can read the file. Keep them out of shared or synchronized folders and remove them after testing.
+Unlock the personal vault and choose **Import logins** from its sidebar. Choose a UTF-8 CSV with a header row or a plain Bitwarden personal JSON export (up to 500 records and 2 MiB). Review the counts and expand **Choose logins** to select records by title. All supported, unmatched logins are selected initially. Expand **Review skipped records** for the reason each omitted record was skipped. Test with invented records only. Plain exports expose passwords to anyone who can read the file. Keep them out of shared or synchronized folders and remove them after testing.
 
 - 1Password CSV supports Title, Url, Username, Password, Notes, Tags and Favorite.
 - Bitwarden CSV supports login rows with one website and a folder mapped to a tag.

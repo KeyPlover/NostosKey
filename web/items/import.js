@@ -333,19 +333,46 @@ function openImport(run) {
     <label for="csv">Test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,application/json">
     <p role="status"></p>
     <details hidden><summary>Review skipped records</summary><ul></ul></details>
+    <details id="choose-import" hidden><summary>Choose logins</summary>
+      <label><input id="select-import" type="checkbox"> Select all</label>
+      <div id="import-options"></div></details>
     <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import logins</button></div></section>`;
   const input = $("#csv"),
     status = $(".migration [role=status]"),
     details = $(".migration details"),
+    picker = $("#choose-import"),
+    all = $("#select-import"),
+    options = $("#import-options"),
     submit = $(".migration .primary"),
     error = $(".migration .error");
   let pending = [],
     revision = 0;
+  function updateSelection() {
+    const count = options.querySelectorAll(":checked").length;
+    all.checked = count > 0 && count === pending.length;
+    all.indeterminate = count > 0 && count < pending.length;
+    picker.querySelector("summary").textContent =
+      `Choose logins · ${count} of ${pending.length} selected`;
+    submit.disabled = !count;
+    submit.textContent = count
+      ? `Import ${count} login${count === 1 ? "" : "s"}`
+      : "Import logins";
+  }
+  picker.onchange = (event) => {
+    if (event.target === all)
+      for (const box of options.querySelectorAll("input"))
+        box.checked = all.checked;
+    updateSelection();
+  };
   input.onchange = async () => {
     const current = ++revision,
       file = input.files[0];
     pending = [];
+    picker.hidden = true;
+    picker.open = false;
+    options.replaceChildren();
+    updateSelection();
     details.hidden = true;
     details.open = false;
     details.querySelector("ul").replaceChildren();
@@ -369,7 +396,19 @@ function openImport(run) {
       }
       details.hidden = !result.skipped.length;
       status.textContent = `${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matching titles with the same username and website are skipped. Rows with unsupported fields such as one-time codes are skipped in full.`;
-      submit.disabled = !pending.length;
+      const omitted = new Set(result.skipped.map(row => row.record));
+      let record = 0;
+      for (const entry of pending) {
+        do { record++; } while (omitted.has(record));
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = true;
+        label.append(box, document.createTextNode(`${record}. ${entry.title}`));
+        options.append(label);
+      }
+      picker.hidden = !pending.length;
+      updateSelection();
     } catch {
       error.textContent =
         "Cannot read this export. Check the file format, encoding and size. Encrypted archives are unsupported.";
@@ -377,6 +416,11 @@ function openImport(run) {
   };
   submit.onclick = async () => {
     if (busy || !pending.length || run !== generation) return;
+    const boxes = options.querySelectorAll("input");
+    pending = pending.filter((entry, index) => boxes[index].checked);
+    if (!pending.length) return;
+    picker.hidden = true;
+    options.replaceChildren();
     busy = input.disabled = submit.disabled = true;
     let saved = 0;
     try {
