@@ -732,6 +732,7 @@ def run():
         click(alice, "submit")
         alice.get_by_text("Pending", exact=True).wait_for()
         assert alice.locator('[data-a="nav:history"]').count() == 0
+        assert alice.locator('[data-a="revisionAudit"]').count() == 0
         reviewer = signin("casey")
         click(reviewer, "nav:folder")
         reviewer.locator(".revision-changes").wait_for()
@@ -749,6 +750,14 @@ def run():
             "input[type=email]:visible"
         ).wait_for()
         admin = signin("admin")
+        click(admin, "nav:folder")
+        click(admin, "revisionAudit")
+        revision = admin.locator("#audit-revision").input_value()
+        assert revision.isdigit() and int(revision) > 1
+        assert admin.locator(".page .data:visible").count()
+        assert admin.locator(".page .data:visible").evaluate_all(
+            "(rows, rev) => rows.every(row => row.dataset.revision === rev)", revision
+        )
         click(admin, "nav:users")
         admin.on("dialog", lambda dialog: dialog.accept())
         click(admin, "revoke:casey")
@@ -759,6 +768,10 @@ def run():
         admin.get_by_text("Admin · revoke", exact=False).first.wait_for()
         for width in [1350, 360]:
             admin.set_viewport_size({"width": width, "height": 850})
+            admin.locator("#audit-revision").select_option("1")
+            assert admin.locator(".page .data:visible").count()
+            assert not admin.locator('.page .data:not([data-revision="1"]):visible').count()
+            admin.locator("#audit-revision").select_option("")
             admin.locator("#filter").fill("revoke ADMIN")
             admin.locator("#audit-outcome").select_option("allowed")
             assert admin.locator(".page .data:visible").count() >= 1

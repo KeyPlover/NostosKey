@@ -1174,6 +1174,7 @@ textarea {
 .desk .search input:focus-visible {
   outline: none;
 }
+.desk #audit-revision,
 .desk #audit-outcome {
   padding: 6px 10px;
   background: #1f2229;

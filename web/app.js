@@ -172,6 +172,13 @@ function shell() {
   const filter = $("#filter");
   if (filter) {
     const outcome = $("#audit-outcome");
+    const revision = $("#audit-revision");
+    if (revision) {
+      const numbers = new Set(data.audit.map(event => event.revision).filter(Number.isInteger));
+      if (data.project) numbers.add(data.project.revision);
+      for (const number of [...numbers].sort((a, b) => b - a))
+        revision.append(new Option("Revision " + number, String(number)));
+    }
     const rows = document.querySelectorAll(".page .data");
     const update = () => {
       const terms = filter.value.trim().toLowerCase().split(/\s+/);
@@ -180,6 +187,7 @@ function shell() {
         const text = [...row.querySelectorAll("strong, small, span, button")]
           .map(node => node.textContent).join(" ").toLowerCase();
         row.hidden = !terms.every(term => text.includes(term)) ||
+          Boolean(revision?.value && row.dataset.revision !== revision.value) ||
           Boolean(outcome?.value && row.dataset.outcome !== outcome.value);
         if (!row.hidden) matches++;
       }
@@ -189,6 +197,7 @@ function shell() {
     };
     filter.oninput = update;
     if (outcome) outcome.onchange = update;
+    if (revision) revision.onchange = update;
     update();
   }
 }
@@ -238,8 +247,8 @@ function page() {
   const heading = (h, t) => `<h1>${h}</h1><p class="muted">${t}</p>`;
   const filter = (label) =>
     `<label class="search">${icon("search", 16)}<input id="filter" type="search" autocomplete="off" placeholder="${label}" aria-label="${label}"></label><p id="filter-count" role="status"></p>`;
-  const row = (head, desc, tail, outcome = "") =>
-    `<div class="data between"${outcome ? ` data-outcome="${esc(outcome)}"` : ""}><div><strong>${esc(head)}</strong><small>${esc(desc)}</small></div>${tail}</div>`;
+  const row = (head, desc, tail, outcome = "", revision = null) =>
+    `<div class="data between"${outcome ? ` data-outcome="${esc(outcome)}" data-revision="${Number.isInteger(revision) ? revision : "none"}"` : ""}><div><strong>${esc(head)}</strong><small>${esc(desc)}</small></div>${tail}</div>`;
   if (view === "device")
     return (
       heading(
@@ -331,7 +340,8 @@ function page() {
         "Workspace decisions and account activity, newest first.",
       ) +
       filter("Search events, people or revisions") +
-      '<label class="inline">Outcome <select id="audit-outcome"><option value="">All outcomes</option><option value="allowed">Allowed</option><option value="denied">Denied</option></select></label>' +
+      '<div class="row wrap"><label class="inline">Revision <select id="audit-revision"><option value="">All events</option><option value="none">No revision</option></select></label>' +
+      '<label class="inline">Outcome <select id="audit-outcome"><option value="">All outcomes</option><option value="allowed">Allowed</option><option value="denied">Denied</option></select></label></div>' +
       '<div class="card">' +
       [...data.audit]
         .reverse()
@@ -343,6 +353,7 @@ function page() {
               (e.subject ? " · " + e.subject : ""),
             `<span class="${e.result === "allowed" ? "pill" : "danger"}">${cap(e.result)}</span>`,
             e.result,
+            e.revision,
           ),
         )
         .join("") +
@@ -374,6 +385,7 @@ function page() {
         " approval" +
         (p.required === 1 ? "s" : ""),
     );
+  if (data.audit) controls += actionButton("revisionAudit", "Revision activity");
   const environment =
     p.environment === "dev" ? "Development" : cap(p.environment);
   const approvals = p.approvals.length;
@@ -692,6 +704,15 @@ document.addEventListener("click", async (e) => {
     if (window.studio && ["invite", "create"].includes(a))
       return window.studio.form(a);
     if (a === "editProject") return openForm(false);
+    if (a === "revisionAudit" && data.audit && data.project) {
+      view = "history";
+      shell();
+      const revision = $("#audit-revision");
+      revision.value = String(data.project.revision);
+      revision.onchange();
+      revision.focus();
+      return;
+    }
     if (a === "nav") {
       view = v;
       return await change("state");

@@ -50,6 +50,8 @@ The [upstream trial](https://github.com/KeyPlover/research/blob/main/docs/resear
 
 ## Editing and reviewing a shared draft
 
+In the browser, members with audit access can choose **Projects → Revision activity** to see events for the displayed revision. The **Revision** selector uses an exact number, so revision 2 excludes revisions 20 and 21. Combine it with a person, action or outcome. **No revision** shows events without a revision number. The list uses the current workspace snapshot. Refresh to load newer decisions and reselect the desired revision.
+
 After image preparation, run `python3 tests/review_demo.py` for dev or `python3 tests/review_demo.py --staging-web` for a two-reviewer staging run with Chromium. Both scripts create a private temporary workspace, check denial before approval, run the approved revision, revoke a reviewer and verify that the same revision is blocked. They inspect the audit decisions and remove the workspace on exit.
 
 ### Synthetic accounts and teams
