@@ -46,6 +46,10 @@ def stock(browser, alice, click_action):
                     "Imported hidden marker",
                     "Imported note marker",
                     "Private migration sample",
+                    "Batch fixture",
+                    "migration-user-",
+                    "Migration line two",
+                    "migration-site.test",
                     "Private field label",
                     "Synthetic hidden marker",
                     "Changed in KeyPlover",
@@ -108,6 +112,10 @@ def stock(browser, alice, click_action):
         note = "Synthetic vault interoperability check"
         if restore:
             note = "Changed in KeyPlover"
+            click("Batch fixture 09")
+            page.get_by_text("View login", exact=True).first.wait_for()
+            assert "Migration line two" in page.locator("textarea:visible").first.input_value()
+            page.get_by_role("button", name="Close").first.click()
             click(item)
         else:
             click("Add item")
@@ -362,6 +370,36 @@ def stock(browser, alice, click_action):
             frame.locator("#toast").wait_for(state="hidden")
             if Path("/shots").is_dir():
                 alice.screenshot(path="/shots/live-custom.png")
+            # Exercise bulk confirmation against the isolated encrypted store.
+            batch = {
+                "name": "batch.csv",
+                "mimeType": "text/csv",
+                "buffer": ("Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\r\n" +
+                    "".join(f'Batch fixture {i:02},https://migration-site.test,migration-user-{i},'
+                            f'"{secret},{i}",,{i % 2},0,Demo,"Příliš, žluťoučký\nMigration line two"\r\n'
+                            for i in range(10))).encode("utf-8-sig"),
+            }
+            click_action(frame, "import")
+            frame.locator("#csv").set_input_files(batch)
+            frame.locator(".migration .primary").click()
+            frame.locator("#save-selection").click()
+            frame.locator("dialog").wait_for(state="hidden", timeout=15000)
+            frame.locator('[data-view="imported"]').click()
+            assert frame.locator(".item").count() == 10
+            assert frame.locator(".item .gold").count() == 5
+            click_action(frame, "lock")
+            frame.locator("#email").fill("trial@example.com")
+            frame.locator("#master").fill(master)
+            frame.locator("#unlock button").click()
+            frame.locator(".item").filter(has_text="Batch fixture 09").click()
+            assert frame.locator(".note").inner_text() == "Příliš, žluťoučký\nMigration line two"
+            click_action(frame, "reveal")
+            assert frame.locator(".password").inner_text() == f"{secret},9"
+            click_action(frame, "import")
+            frame.locator("#csv").set_input_files(batch)
+            frame.locator(".migration [role=status]").filter(has_text="10 matching").wait_for()
+            assert frame.locator(".migration .primary").is_disabled()
+            alice.keyboard.press("Escape")
             click_action(alice, "closeVault")
             alice.locator('[data-a="openVault"]').wait_for()
             assert not leaks

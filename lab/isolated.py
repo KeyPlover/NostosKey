@@ -197,6 +197,10 @@ def verify_storage(label, base):
             b"alice@keyplover.test",
             b"fieldwork.test",
             b"Synthetic vault interoperability check",
+            b"Batch fixture",
+            b"migration-user-",
+            b"Migration line two",
+            b"migration-site.test",
         )
     ):
         raise RuntimeError("Unexpected backup or plaintext item marker")
@@ -207,15 +211,15 @@ def verify_storage(label, base):
         row = db.execute(
             "SELECT name,notes,data FROM ciphers WHERE deleted_at IS NULL"
         ).fetchall()
-        if len(row) != 1:
+        if len(row) != 11:
             raise RuntimeError("Unexpected active item count")
-        name, notes, data = row[0]
-        login = {k.lower(): v for k, v in json.loads(data).items()}
-        if not all(
-            re.match(r"^2[.][^|]+[|][^|]+[|][^|]+$", field or "")
-            for field in (name, notes, login["username"], login["password"])
-        ):
-            raise RuntimeError("Expected protected personal fields")
+        for name, notes, data in row:
+            login = {k.lower(): v for k, v in json.loads(data).items()}
+            if not all(
+                re.match(r"^2[.][^|]+[|][^|]+[|][^|]+$", field or "")
+                for field in (name, notes, login["username"], login["password"])
+            ):
+                raise RuntimeError("Expected protected personal fields")
     finally:
         db.close()
         path.unlink()
