@@ -235,3 +235,19 @@ test("matching logins warn about changed passwords without exposing values", () 
   assert.doesNotMatch(JSON.stringify([json.skipped, csv.skipped]), /first|second|Demo|trial/);
   assert.equal(original[0].password, "first");
 });
+test("classic KeePass resolves escapes only after an explicit format choice", () => {
+  const columns = '\uFEFF"Account","Login Name","Password","Web Site","Comments"\r\n';
+  const csv = columns + '"Demo","trial","a\\\\b\\"c","","two\r\nlines"';
+  assert.throws(() => parse(csv, []));
+  assert.throws(() => parse(csv, [], "standard"));
+  const [entry] = parse(csv, [], "classic").ready;
+  assert.equal(entry.password, 'a\\b"c');
+  assert.equal(entry.notes, "two\r\nlines");
+  const ambiguous = columns + '"Demo","trial","a\\\\b","",""';
+  assert.throws(() => parse(ambiguous, []));
+  assert.equal(parse(ambiguous, [], "standard").ready[0].password, "a\\\\b");
+  assert.equal(parse(ambiguous, [], "classic").ready[0].password, "a\\b");
+  assert.throws(() => parse(columns + '"Demo","trial","a\\q","",""', [], "classic"));
+  assert.throws(() => parse(header + "Demo,trial,a\\\\b,,", [], "classic"));
+  assert.equal(parse(header + "Demo,trial,a\\\\b,,", []).ready[0].password, "a\\\\b");
+});

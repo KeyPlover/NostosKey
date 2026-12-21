@@ -208,13 +208,16 @@ def stock(browser, alice, click_action):
             frame.locator("#csv").set_input_files({
                 "name": "sample.csv",
                 "mimeType": "text/csv",
-                "buffer": ("Account,Login Name,Password,Web Site,Comments\n"
-                           f"Imported,trial,{secret},https://example.test,Sample").encode(),
+                "buffer": ('"Account","Login Name","Password","Web Site","Comments"\n'
+                           f'"Imported","trial","{secret}\\\\a\\"b","https://example.test","Sample"').encode(),
             })
+            frame.locator("#csv-dialect").wait_for()
+            assert frame.locator(".migration .primary").is_disabled()
+            frame.locator("#csv-dialect").select_option("classic")
             frame.locator(".migration .primary").click()
             frame.get_by_role("heading", name="Imported").wait_for(timeout=6000)
             click_action(frame, "reveal")
-            assert frame.locator(".password").inner_text() == secret
+            assert frame.locator(".password").inner_text() == secret + '\\a"b'
             click_action(frame, "editItem")
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
@@ -400,6 +403,19 @@ def preview(browser, base):
             page.locator('header [data-a="menu"]').click()
         page.locator('[data-a="import"]').click()
         before_samples = len(requests)
+        page.locator("#csv").set_input_files({
+            "name": "classic.csv",
+            "mimeType": "text/csv",
+            "buffer": (b'"Account","Login Name","Password","Web Site","Comments"\n'
+                       b'"Trial","demo","a\\\\b\\"c","",""'),
+        })
+        page.locator("#csv-dialect").wait_for()
+        assert page.locator(".migration .primary").is_disabled()
+        page.locator("#csv-dialect").select_option("standard")
+        page.locator(".migration .error").filter(has_text="Cannot read").wait_for()
+        page.locator("#csv-dialect").select_option("classic")
+        page.locator(".migration .primary:enabled").wait_for()
+        assert page.locator(".migration").evaluate("e => e.scrollWidth <= e.clientWidth")
         for source, count in [("Bitwarden", 2), ("KeePass", 1), ("1Password", 1)]:
             page.locator(".samples").get_by_role("button", name=source).click()
             page.locator(".migration [role=status]").filter(

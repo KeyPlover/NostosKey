@@ -215,7 +215,16 @@ function bitwardenItems(text, existing) {
 }
 
 // Parse a bounded, UTF-8 CSV in memory. Never include source values in errors.
-function importRows(text, existing) {
+function classicEscapes(text) {
+  return /^"Account","Login Name","Password","Web Site","Comments"[\r\n]/i.test(text) &&
+    text.includes("\\");
+}
+
+function importRows(text, existing, dialect = "") {
+  text = text.replace(/^\uFEFF/, "");
+  const classic = dialect === "classic";
+  if (classicEscapes(text) ? !["classic", "standard"].includes(dialect) : dialect)
+    throw Error();
   if (text.trimStart().startsWith("{")) return bitwardenItems(text, existing);
   const rows = [];
   let row = [],
@@ -223,27 +232,33 @@ function importRows(text, existing) {
     quoted = false,
     closed = false;
   function endField() {
+    if (classic && !closed && (row.length || value)) throw Error();
     if (row.length >= 64) throw Error();
     row.push(value);
     value = "";
     closed = false;
   }
-  text = text.replace(/^\uFEFF/, "");
   if (text.includes("\0")) throw Error();
   for (let i = 0; i <= text.length; i++) {
     const ch = text[i];
     if (quoted) {
       if (ch === undefined) throw Error();
-      if (ch !== '"') value += ch;
-      else if (text[i + 1] === '"') {
+      if (classic && ch === "\\") {
+        const next = text[++i];
+        if (next !== "\\" && next !== '"') throw Error();
+        value += next;
+      } else if (ch !== '"') value += ch;
+      else if (!classic && text[i + 1] === '"') {
         value += '"';
         i++;
       } else {
         quoted = false;
         closed = true;
       }
-    } else if (ch === ",") endField();
-    else if (ch === "\n" || ch === "\r" || ch === undefined) {
+    } else if (ch === ",") {
+      if (classic && !closed) throw Error();
+      endField();
+    } else if (ch === "\n" || ch === "\r" || ch === undefined) {
       endField();
       if (row.some(Boolean)) rows.push(row);
       if (rows.length > 501) throw Error();
@@ -253,7 +268,8 @@ function importRows(text, existing) {
     else if (ch === '"') {
       if (value) throw Error();
       quoted = true;
-    } else value += ch;
+    } else if (classic) throw Error();
+    else value += ch;
   }
   if (rows.length < 2) throw Error();
   const header = rows.shift().map((x) => x.trim().toLowerCase());
@@ -429,6 +445,15 @@ function openImport(run) {
       <button>1Password</button><button>Bitwarden</button><button>KeePass</button>
     </div>
     <label for="csv">Or choose a test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,application/json">
+    <div id="csv-format" hidden>
+      <label for="csv-dialect">How was this KeePass file exported?</label>
+      <select id="csv-dialect">
+        <option value="">Choose a format</option>
+        <option value="classic">KeePass classic · escaped backslashes</option>
+        <option value="standard">Standard CSV · literal backslashes</option>
+      </select>
+      <small>Choose the original exporter’s format to keep passwords intact.</small>
+    </div>
     <p role="status"></p>
     <details hidden><summary>Review skipped records</summary><ul></ul></details>
     <details id="choose-import" hidden><summary>Choose items</summary>
@@ -440,6 +465,8 @@ function openImport(run) {
     <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
   const input = $("#csv"),
+    format = $("#csv-format"),
+    dialect = $("#csv-dialect"),
     status = $(".migration [role=status]"),
     details = $(".migration details"),
     picker = $("#choose-import"),
@@ -488,13 +515,16 @@ function openImport(run) {
     updateSelection();
   };
   input.onchange = () => review(input.files[0]);
+  dialect.onchange = () => review(input.files[0], false, dialect.value);
   const samples = $(".samples");
   samples.onclick = (event) => {
     if (busy || !event.target.matches("button")) return;
     input.value = "";
     review(new Blob([sampleExport(event.target.textContent)]), true);
   };
-  async function review(file, sample = false) {
+  async function review(file, sample = false, mode = "") {
+    format.hidden = !mode;
+    dialect.value = mode;
     const current = ++revision;
     pending = [];
     picker.hidden = true;
@@ -513,10 +543,15 @@ function openImport(run) {
       const bytes = await file.arrayBuffer();
       if (run !== generation || !input.isConnected || current !== revision)
         return;
-      const result = importRows(
-        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-        items,
-      );
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      if (classicEscapes(text)) {
+        format.hidden = false;
+        if (!mode) {
+          status.textContent = "Choose a CSV format before reviewing items.";
+          return;
+        }
+      }
+      const result = importRows(text, items, mode);
       pending = result.ready;
       for (const { record, reason } of result.skipped) {
         const li = document.createElement("li");
@@ -561,7 +596,8 @@ function openImport(run) {
     if (!pending.length) return;
     picker.hidden = true;
     options.replaceChildren();
-    samples.hidden = true;
+    format.hidden = samples.hidden = true;
+    dialect.disabled = true;
     busy = input.disabled = submit.disabled = true;
     let saved = 0;
     try {
