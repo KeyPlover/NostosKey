@@ -282,6 +282,10 @@ def stock(browser, alice, click_action):
             assert frame.locator(".custom-data .value").inner_text() == "Imported hidden marker"
             click_action(frame, "customReveal:0")
             assert "Imported hidden marker" not in frame.locator("body").inner_html()
+            click_action(frame, "sameHost:1")
+            assert frame.locator(".search input").input_value() == "secondary.test"
+            assert frame.locator(".item").count() == 1
+            assert "JSON trial" in frame.locator(".item").inner_text()
             frame.locator('[data-view="reuse"]').click()
             assert frame.locator(".item").count() == 2
             assert frame.locator(".group").count() == 1
@@ -425,6 +429,17 @@ def preview(browser, base):
         assert page.locator(".item").count() == 1
         page.locator(".item").click()
         page.get_by_role("heading", name="Orbit Mail").wait_for()
+        before_lookup = len(requests)
+        page.locator('[data-a="sameHost:0"]').click()
+        assert search.input_value() == "orbit.test"
+        assert page.locator("#field-filter").input_value() == "hostname"
+        for term in ("test", "sub.orbit.test", "orbit.test.other.test", "https://other.test/orbit.test"):
+            search.fill(term)
+            assert page.locator(".item").count() == 0
+        search.fill("https://ORBIT.test:8443/path")
+        assert page.locator(".item").count() == 1
+        assert len(requests) == before_lookup
+        page.locator(".item").click()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.locator('[data-a="editItem"]').click()
         old = page.locator("#password").input_value()

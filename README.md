@@ -81,6 +81,10 @@ Expand **Password options** in the login, email or Wi-Fi editor. Set a length fr
 
 Use **Undo password generation** to restore the value from before the first press of **Generate** in a series. The browser keeps this one value in the open editor. Typing a password, saving, discarding the draft or locking the vault ends the undo opportunity. This does not change the password at the original website.
 
+### Find accounts on the same hostname
+
+Choose the search icon beside a website to find matching items across the personal vault. The **Hostname** filter compares the full hostname of every primary and secondary address. It ignores ports, paths and query strings. Subdomains are separate. Use a hostname or HTTP(S) URL without embedded credentials. Lookup runs in the browser, makes no website requests and leaves saved matching rules intact. **Website** still offers partial text search.
+
 ### Choose the primary website
 
 Edit a login and use the up arrow beside a secondary website to move it to the top. Save to keep the new order. The other addresses retain their relative order and matching rules. Reordering an unchanged set of addresses still counts as a match on repeat JSON import.

@@ -11,8 +11,22 @@ function itemTags(i) {
 function websites(item) {
   return item?.sites ?? (item?.site ? [{ url: item.site }] : []);
 }
+// Local lookup only. Never fetch the address or change saved matching rules.
+function websiteHostname(value) {
+  const input = value.trim();
+  if (!input || /[\s\\\x00-\x1f]/.test(input)) return "";
+  const address = input.replace(/^https?:\/\//i, "");
+  const authority = address.split(/[/?#]/, 1)[0];
+  if (!authority || /[@%*]/.test(authority) || authority.endsWith(":")) return "";
+  try {
+    const host = new URL("https://" + address).hostname;
+    return host.replace(/\.$/, "");
+  } catch {
+    return "";
+  }
+}
 const searchFields = {
-  title: "Title", username: "Username", site: "Website", tag: "Tag", custom: "Field name",
+  title: "Title", username: "Username", site: "Website", hostname: "Hostname", tag: "Tag", custom: "Field name",
 };
 // Explicitly allow searchable data. Neither hidden nor text field values are searched.
 function searchableText(item, scope) {
@@ -45,8 +59,14 @@ function filters() {
 }
 function list() {
   const terms = query.toLowerCase().trim().split(/\s+/);
+  const exactHost = fieldFilter === "hostname";
+  const host = exactHost ? websiteHostname(query) : "";
   const items = itemsInView().filter((i) => {
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
+    if (exactHost) return websites(i).some(({ url }) => {
+      const candidate = websiteHostname(url);
+      return candidate && (host ? candidate === host : !query.trim());
+    });
     if (fieldFilter === "custom" && !i.custom?.length) return false;
     const text = searchableText(i, fieldFilter).toLowerCase();
     return terms.every(term => text.includes(term));
@@ -93,6 +113,8 @@ function list() {
       : view === "reuse" && !reused.size
       ? '<p class="empty">No repeated passwords found in logins, email accounts or Wi-Fi networks.</p>'
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
+  if (exactHost)
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across all websites. Ports and paths are ignored. Subdomains are separate.</p>');
   if (view === "imported")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Confirmed saves from your latest import, excluding trash. Locking clears this list. Your saved items stay in the vault.</p>');
   if (view === "short")
@@ -115,8 +137,8 @@ function detail(i) {
       <p>Restore this item to view or edit it. Items in trash may expire under your server’s retention policy.</p>
       <button class="primary" data-a="restore">Restore item</button></div>`;
   const [label, symbol, user, secret] = formats[i.kind || "login"];
-  const field = (title, value, action) =>
-    `<div class="data between"><div><small>${title}</small><div class="value">${esc(value || "—")}</div></div>${value ? btn("copy:" + action, "copy", "Copy " + title.toLowerCase()) : ""}</div>`;
+  const field = (title, value, action, extra = "") =>
+    `<div class="data between"><div><small>${title}</small><div class="value">${esc(value || "—")}</div></div><div class="actions">${extra}${value ? btn("copy:" + action, "copy", "Copy " + title.toLowerCase()) : ""}</div></div>`;
   return `<div class="detailbar between"><div class="row">${icon("vault", 16)} Personal <span> / </span> ${icon(symbol, 16)} ${label}</div>
  <div class="actions">${btn("favorite", "star", i.favorite ? "Remove favorite" : "Add favorite", i.favorite ? "icon gold" : "icon")}<button data-a="editItem" class="border">${icon("edit", 16)} Edit</button></div></div>
  <div class="content"><div class="summary row">${mark(i, true)}<h1>${esc(i.title)}</h1></div>
@@ -129,7 +151,8 @@ function detail(i) {
    : `<div class="value muted">${secret === "Password" ? "No password saved" : "No value saved"}</div>`}</div>
    ${i.password ? `<div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div>` : ""}</div>
  </div>`
- }${websites(i).map(({url}, index) => field((index ? "Website " + (index + 1) : "Website") + (plainHttp(url) ? " · Unencrypted HTTP" : ""), url, "url-" + index)).join("")}
+ }${websites(i).map(({url}, index) => field((index ? "Website " + (index + 1) : "Website") + (plainHttp(url) ? " · Unencrypted HTTP" : ""), url, "url-" + index,
+   websiteHostname(url) ? btn("sameHost:" + index, "search", "Find items on the same hostname as website " + (index + 1)) : "")).join("")}
  ${(i.custom || []).map((f,n) => `<div class="data between custom-data">
    <div><small>${esc(f.name)}</small><div class="value">${f.type === 1 ? "••••••••" : esc(f.value || "—")}</div></div>
    <div class="actions">${f.type === 1 && f.value ? btn("customReveal:" + n, "eye", "Reveal hidden field") : ""}
@@ -776,6 +799,18 @@ document.addEventListener("click", async (e) => {
       selected = null;
       resetSearch();
       return shell();
+    }
+    if (action === "sameHost") {
+      const host = websiteHostname(websites(item)[Number(value)].url);
+      if (!host) return;
+      conceal();
+      view = "vault";
+      resetSearch();
+      fieldFilter = "hostname";
+      query = host;
+      shell();
+      $(".search input").focus();
+      return;
     }
     if (action === "resetSearch") {
       resetSearch();
