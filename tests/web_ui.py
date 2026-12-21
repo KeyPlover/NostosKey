@@ -463,9 +463,9 @@ def preview(browser, base):
             "mimeType": "text/csv",
             "buffer": (
                 b"Group,Title,Username,Password,URL,Notes,TOTP,Icon,Last Modified,Created\n"
-                b"Demo,Skip,trial,,,,,1,2025-01-02,2025-01-01\n"
-                b"Demo,Skip,trial,,,omitted-note,,1,2025-01-02,2025-01-01\n"
-                b"Demo,Skip,trial,changed,,,,1,2025-01-02,2025-01-01\n"
+                b",Skip,trial,,,,,1,2025-01-02,2025-01-01\n"
+                b",Skip,trial,,,omitted-note,,1,2025-01-02,2025-01-01\n"
+                b",Skip,trial,changed,,,,1,2025-01-02,2025-01-01\n"
                 b"Demo,Pick <trial>,trial,short-example,http://example.test,,,1,2025-01-02,2025-01-01"
             ),
         })
@@ -476,7 +476,15 @@ def preview(browser, base):
         assert len(requests) == before_samples
         page.locator("#choose-import summary").click()
         assert "No password in export for 1 ready login" in page.locator(".migration [role=status]").inner_text()
+        folders = page.locator("#import-tag")
+        folders.select_option(label="Tag · Demo")
+        assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
+        assert "1 selected outside" in page.locator("#import-matches").inner_text()
         page.locator("#import-kind").select_option("empty")
+        assert page.locator("#only-matches").is_disabled()
+        folders.select_option(label="Untagged")
+        assert not page.locator("#only-matches").is_disabled()
+        folders.select_option(index=0)
         assert "Skip · Login · No password" in page.locator("#import-options label:visible").inner_text()
         assert page.locator("#import-options input:checked").count() == 2
         page.locator("#import-kind").select_option("note")

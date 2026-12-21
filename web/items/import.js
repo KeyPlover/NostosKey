@@ -557,6 +557,7 @@ function openImport(run) {
         <option value="empty">Logins without passwords</option>
         <option value="note">Secure notes</option>
       </select>
+      <select id="import-tag" aria-label="Filter by source tag or folder" hidden></select>
       <div id="import-matches" aria-live="polite"></div>
       <button id="only-matches" hidden>Select only matches</button>
       <label><input id="select-import" type="checkbox"> Select all items</label>
@@ -572,6 +573,7 @@ function openImport(run) {
     all = $("#select-import"),
     search = $("#import-search"),
     kind = $("#import-kind"),
+    tagFilter = $("#import-tag"),
     matches = $("#import-matches"),
     only = $("#only-matches"),
     options = $("#import-options"),
@@ -586,18 +588,21 @@ function openImport(run) {
   function updateSelection() {
     const count = options.querySelectorAll(":checked").length;
     const term = search.value.trim().toLowerCase();
+    const filterTag = tagFilter.selectedIndex > 0;
+    const filtered = !!(term || kind.value || filterTag);
     let shown = 0, hiddenSelected = 0;
     for (const [index, label] of Array.from(options.children).entries()) {
       const entry = pending[index];
       label.hidden = !entry.title.toLowerCase().includes(term) ||
+        (filterTag && (entry.tag || "") !== tagFilter.value.slice(1)) ||
         (kind.value !== "" && category(entry) !== kind.value);
       if (!label.hidden) shown++;
       else if (label.firstElementChild.checked) hiddenSelected++;
     }
-    matches.textContent = term || kind.value
+    matches.textContent = filtered
       ? `${shown} matching · ${hiddenSelected} selected outside this filter`
       : "";
-    only.hidden = !term && !kind.value;
+    only.hidden = !filtered;
     only.disabled = shown === 0;
     all.checked = count > 0 && count === pending.length;
     all.indeterminate = count > 0 && count < pending.length;
@@ -636,6 +641,8 @@ function openImport(run) {
     picker.hidden = true;
     picker.open = false;
     search.value = kind.value = "";
+    tagFilter.replaceChildren();
+    tagFilter.hidden = true;
     options.replaceChildren();
     updateSelection();
     details.hidden = true;
@@ -666,6 +673,13 @@ function openImport(run) {
       }
       const result = importRows(text, items, mode);
       pending = result.ready;
+      const tags = [...new Set(pending.map(entry => entry.tag || ""))].sort();
+      if (tags.length > 1) {
+        tagFilter.append(new Option("All tags and folders", ""));
+        for (const tag of tags)
+          tagFilter.append(new Option(tag ? "Tag · " + tag : "Untagged", ":" + tag));
+        tagFilter.hidden = false;
+      }
       for (const { record, reason } of result.skipped) {
         const li = document.createElement("li");
         li.textContent = `Record ${record} · ${reason}`;
@@ -718,6 +732,7 @@ function openImport(run) {
     pending = pending.filter((entry, index) => boxes[index].checked);
     if (!pending.length) return;
     picker.hidden = true;
+    tagFilter.replaceChildren();
     options.replaceChildren();
     format.hidden = samples.hidden = true;
     dialect.disabled = true;

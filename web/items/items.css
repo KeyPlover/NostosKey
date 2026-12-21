@@ -832,7 +832,7 @@ aside button[data-view="untagged"] svg {
 #import-matches { font-size: 13px; color: #b6cadd }
 #only-matches { color: #93edda; margin-top: 6px }
 #csv-format { margin-top: 16px }
-#csv-dialect, #import-kind { display: block; width: 100%; margin: 6px 0; padding: 8px; background: #101b29; color: inherit; border: 1px solid #456077; border-radius: 6px }
+#csv-dialect, #import-kind, #import-tag:not([hidden]) { display: block; width: 100%; margin: 6px 0; padding: 8px; background: #101b29; color: inherit; border: 1px solid #456077; border-radius: 6px }
 
 #edit .undo-generation { color: #93edda; justify-self: start; padding: 6px; font-size: 13px }
 #edit .undo-generation[hidden] { display: none }
