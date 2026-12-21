@@ -38,6 +38,7 @@ def stock(browser, alice, click_action):
                     "Fieldwork",
                     "Studio desk",
                     "alternate.test",
+                    "Secondary trial tag",
                     "secondary.test",
                     "JSON trial",
                     "Private migration sample",
@@ -135,6 +136,8 @@ def stock(browser, alice, click_action):
             click_action(frame, "addSite")
             frame.locator("#site-1").fill("https://alternate.test")
             frame.locator("#tag").fill("Design")
+            click_action(frame, "addTag")
+            frame.locator("#extra-tags input").fill("Secondary trial tag")
             frame.locator("#edit .primary").click()
             frame.get_by_text("Changed in KeyPlover", exact=True).wait_for(timeout=6000)
             click_action(frame, "favorite")
@@ -171,9 +174,15 @@ def stock(browser, alice, click_action):
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             frame.get_by_text("https://alternate.test", exact=True).wait_for()
+            frame.locator(".item-tags button").filter(has_text="Secondary trial tag").click()
+            assert frame.locator(".item").count() == 1
+            assert frame.locator(".item-tags button").count() == 2
             click_action(frame, "editItem")
             frame.locator('[data-a="removeSite"]').first.click()
             assert frame.locator("#site").input_value() == "https://alternate.test"
+            assert frame.locator("#tag").input_value() == "Design"
+            assert frame.locator("#extra-tags input").input_value() == "Secondary trial tag"
+            click_action(frame, "removeTag")
             frame.locator("#edit .primary").click()
             frame.locator("#edit").wait_for(state="hidden")
             frame.get_by_text("https://alternate.test", exact=True).wait_for()

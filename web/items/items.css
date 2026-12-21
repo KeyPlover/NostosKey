@@ -805,3 +805,11 @@ aside button[data-view="untagged"] svg {
   .custom-row { display: grid; grid-template-columns: minmax(0,1fr) auto }
   .custom-row button { grid-area: 1 / 2 / 3 / 3 }
 }
+.item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px }
+.item-tags button { white-space: normal; overflow-wrap: anywhere; max-width: 100% }
+.item-tags button:hover { color: #83e4d4; text-decoration: underline }
+#extra-tags:empty { display: none }
+.extra-tag { padding-right: 48px }
+.extra-tag + .extra-tag { margin-top: 8px }
+.extra-tag button { position: absolute; right: 7px; top: 10px }
+#edit [data-a="addTag"] { justify-self: start; color: #93edda; font-size: 13px; padding: 5px }

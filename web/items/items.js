@@ -5,6 +5,9 @@ const mark = (i, big = false) =>
   i.kind && i.kind !== "login"
     ? badge(i.kind)
     : `<span class="mark ${symbol(i)} ${big ? "big" : ""}">${icon(symbol(i))}</span>`;
+function itemTags(i) {
+  return i.tags ?? (i.tag ? [i.tag] : []);
+}
 function websites(item) {
   return item?.sites ?? (item?.site ? [{ url: item.site }] : []);
 }
@@ -31,7 +34,7 @@ function list() {
   const fields = fieldFilter ? [fieldFilter] : Object.keys(searchFields);
   const items = itemsInView().filter((i) => {
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
-    const text = fields.map(key => key === "site" ? websites(i).map(s => s.url).join(" ") : i[key]).join(" ").toLowerCase();
+    const text = fields.map(key => key === "tag" ? itemTags(i).join(" ") : key === "site" ? websites(i).map(s => s.url).join(" ") : i[key]).join(" ").toLowerCase();
     return terms.every(term => text.includes(term));
   });
   const active = query || typeFilter || fieldFilter;
@@ -109,7 +112,8 @@ function detail(i) {
    <div class="actions">${f.type === 1 && f.value ? btn("customReveal:" + n, "eye", "Reveal hidden field") : ""}
    ${f.value ? btn("copy:custom-" + n, "copy", "Copy custom field") : ""}</div></div>`).join("")}
  ${i.notes ? `<div class="data"><small>Notes</small><div class="note">${esc(i.notes)}</div></div>` : ""}
- ${i.tag ? `<div class="data"><small>Tag</small><span class="pill">${icon("tag", 13)}${esc(i.tag)}</span></div>` : ""}
+ ${itemTags(i).length ? `<div class="data"><small>Tags</small><div class="item-tags">${itemTags(i).map(tag =>
+  `<button class="pill" data-a="nav" data-view="tag:${esc(tag)}">${icon("tag",13)}${esc(tag)}</button>`).join("")}</div></div>` : ""}
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
 }
 let items = [],
@@ -234,15 +238,18 @@ function itemsInView() {
       (view === "star"
         ? i.favorite
         : view === "untagged"
-          ? !i.tag
-          : i.tag === view.slice(4)),
+          ? !itemTags(i).length
+          : itemTags(i).includes(view.slice(4))),
   );
 }
 function shell() {
   const nav = (v, k, t, n) =>
     `<button data-a="nav" data-view="${esc(v)}" class="${view === v ? "active" : ""} ${k === "tag" ? "navtag" : ""}">${icon(k)}<span class="navtext">${esc(t)}</span><span class="count">${n}</span></button>`;
-  const tags = [...new Set(items.map((i) => i.tag).filter(Boolean))].sort();
-  const untagged = items.filter((i) => !i.tag).length;
+  const counts = new Map();
+  for (const item of items)
+    for (const tag of itemTags(item)) counts.set(tag, (counts.get(tag) || 0) + 1);
+  const tags = [...counts.keys()].sort();
+  const untagged = items.filter((i) => !itemTags(i).length).length;
   root.innerHTML = `<div class="shell">
   <header>${vault.preview ? brand : ""}${btn("menu", "menu", "Vault navigation", "mobile icon")}
   <div class="search">${icon("search")}<input type="search" aria-label="Search vault" placeholder="Search personal vault" value="${esc(query)}"><kbd>/</kbd></div>
@@ -253,7 +260,7 @@ function shell() {
   <p class="navlabel">Security</p>
   ${nav("reuse", "shield", "Reused passwords", reused.size)}
   ${nav("http", "globe", "HTTP websites", items.filter(hasHttp).length)}
-  <p class="navlabel">Tags</p>${tags.map((t) => nav("tag:" + t, "tag", t, items.filter((i) => i.tag === t).length)).join("")}
+  <p class="navlabel">Tags</p>${tags.map((t) => nav("tag:" + t, "tag", t, counts.get(t))).join("")}
   ${untagged || view === "untagged" ? nav("untagged", "tag", "Untagged", untagged) : ""}</div>
   ${vault.preview ? '<div class="previewLabel"><b>Local preview</b>Synthetic items only. Reload to reset your changes.</div>' : ""}
   <button data-a="import">${icon("plus")}Import items</button>
@@ -409,6 +416,16 @@ function addCustomField(f) {
   $("#custom-rows").append(row);
   return name;
 }
+function appendTag(value = "") {
+  const row = document.createElement("div");
+  row.className = "entry extra-tag";
+  row.innerHTML = `${icon("tag",17)}<label>Additional tag<input maxlength="40" list="tag-options" spellcheck="false"></label>
+    <button class="icon" type="button" aria-label="Remove tag" data-a="removeTag">${icon("close",16)}</button>`;
+  const input = row.querySelector("input");
+  input.value = value;
+  $("#extra-tags").append(row);
+  return input;
+}
 function editor(i, kind = i?.kind || "login", suggestion = "") {
   const [label, , user, secret] = formats[kind];
   const site = /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(suggestion)
@@ -417,7 +434,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
       : "https://" + suggestion
     : "";
   const tagOptions = [
-    ...new Set(items.map((item) => item.tag).filter(Boolean)),
+    ...new Set(items.flatMap(itemTags)),
   ].sort();
   const field = (k, name, max, placeholder, value = i?.[k] || "") =>
     `<div class="entry entry-${k}">${icon({ username: "user", site: "globe", tag: "tag" }[k], 17)}<label for="${k}">${name}</label><input name="${k}" id="${k}" ${k === "tag" ? 'list="tag-options"' : ""} value="${esc(value)}" placeholder="${placeholder}" maxlength="${max}" spellcheck="false"></div>`;
@@ -444,10 +461,13 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     <button type="button" data-a="addField:1">${icon("plus",14)} Hidden field</button></div>
     <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…">${esc(i?.notes)}</textarea></div>
     ${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
+    <div id="extra-tags"></div>
+    <button type="button" data-a="addTag">${icon("plus",14)} Add another tag</button>
     <datalist id="tag-options">${tagOptions.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>
     ${i ? '<button type="button" class="danger" data-a="delete">Move to trash</button>' : ""}
     <p class="error" role="alert"></p></div>
     <div class="edit-foot"><span>${icon("vault", 16)} Personal vault</span><button type="button" class="icon" data-a="cancel">Cancel</button><button class="primary">Save</button></div></form>`;
+  for (const tag of i?.tags?.slice(1) || []) appendTag(tag);
   for (const field of i?.custom || []) addCustomField(field);
   modal.dataset.id = i?.id || "";
   modal.dataset.kind = kind;
@@ -536,6 +556,9 @@ document.addEventListener("submit", async (e) => {
         setupOrigin = null;
       }
     } else {
+      fields.tags = [...new Set(Array.from(form.querySelectorAll("#tag, #extra-tags input"),
+        input => input.value.trim()).filter(Boolean))];
+      fields.tag = fields.tags[0] || "";
       fields.custom = [];
       for (const row of form.querySelectorAll(".custom-row")) {
         const [name, value] = row.querySelectorAll("input");
@@ -713,6 +736,17 @@ document.addEventListener("click", async (e) => {
     if (action === "editItem") {
       conceal();
       return editor(item);
+    }
+    if (action === "addTag") {
+      appendTag().focus();
+      return;
+    }
+    if (action === "removeTag") {
+      const row = button.closest(".extra-tag");
+      if (row.querySelector("input").value) $("#edit").dataset.dirty = "true";
+      row.remove();
+      $('[data-a="addTag"]').focus();
+      return;
     }
     if (action === "addField") {
       addCustomField({type:Number(value)}).focus();

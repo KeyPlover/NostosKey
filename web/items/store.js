@@ -259,8 +259,7 @@ const vault = (() => {
       }
       let kind = c.type === 2 ? "note" : "login";
       const custom = [];
-      let tag = "",
-        tagIndex = -1;
+      const tags = [], tagIndexes = new Set();
       for (const [index, f] of (c.fields || []).entries()) {
         if (![0, 1].includes(f.type) || f.linkedId != null) continue;
         const name = await field(f.name);
@@ -270,8 +269,9 @@ const vault = (() => {
             kind = value;
         }
         if (f.type === 0 && name === "KeyPlover tag") {
-          tag = await field(f.value);
-          tagIndex = index;
+          const tag = await field(f.value);
+          if (tag && !tags.includes(tag)) tags.unshift(tag);
+          tagIndexes.add(index);
         } else if (name.trim() && !["KeyPlover template", "KeyPlover tag"].includes(name)) {
           const value = await field(f.value);
           // Keep unrepresentable or linked records opaque when editing other data.
@@ -295,10 +295,11 @@ const vault = (() => {
         site: sites[0]?.url || "",
         notes: await field(c.notes),
         favorite: c.favorite,
-        tag,
+        tags,
+        tag: tags[0] || "",
         updated: c.revisionDate,
       };
-      records.set(c.id, { key, c, tagIndex, original: i });
+      records.set(c.id, { key, c, tagIndexes, original: i });
       items.push(i);
     }
     require(s === session);
@@ -336,7 +337,7 @@ const vault = (() => {
       type: f.type, name: await field(f.name), value: await field(f.value),
     });
     for (const [index, raw] of (c?.fields || []).entries()) {
-      if (index === existing.tagIndex) continue;
+      if (existing.tagIndexes.has(index)) continue;
       const old = originals.get(index), next = edited.get(index);
       if (!old) fields.push(raw);
       else if (next) fields.push(old.name === next.name && old.value === next.value
@@ -349,11 +350,13 @@ const vault = (() => {
         name: await field("KeyPlover template"),
         value: await field(item.kind),
       });
-    if (item.tag)
+    // Older clients read the final tag as the primary one.
+    const tags = item.tags ?? (item.tag ? [item.tag] : []);
+    for (const tag of [...tags].reverse())
       fields.push({
         type: 0,
         name: await field("KeyPlover tag"),
-        value: await field(item.tag),
+        value: await field(tag),
       });
     // Keep each URI tied to its source row even if earlier rows were removed.
     const sites = item.sites ?? (item.site ? [{ url: item.site }] : []);
