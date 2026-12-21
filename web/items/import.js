@@ -48,13 +48,30 @@ function importKeys(item) {
 
 const passwordConflict = "Matching login with a different password. Review the original before migrating.";
 
+const detailConflict = "Matching item with different details. Review the original before migrating.";
+
+function importDetails(item) {
+  const sites = item.sites ?? (item.site ? [{ url: item.site }] : []);
+  return JSON.stringify([
+    item.notes || "",
+    item.tags ?? (item.tag ? [item.tag] : []),
+    !!item.favorite,
+    sites.map(s => [s.url, s.match ?? null]),
+    (item.custom || []).map(f => [f.type, f.name, f.value]),
+  ]);
+}
+
 // Only compare secrets in memory. Report record numbers, never values.
 function importMatches(existing) {
   const seen = new Map();
   function remember(item) {
+    const password = item.password ?? "";
+    const details = importDetails(item);
     for (const key of importKeys(item)) {
-      if (!seen.has(key)) seen.set(key, new Set());
-      seen.get(key).add(item.password ?? "");
+      if (!seen.has(key)) seen.set(key, new Map());
+      const passwords = seen.get(key);
+      if (!passwords.has(password)) passwords.set(password, new Set());
+      passwords.get(password).add(details);
     }
   }
   existing.forEach(remember);
@@ -64,10 +81,13 @@ function importMatches(existing) {
       remember(item);
       return "";
     }
-    if (item.kind === "note") return "Matching note title, tag and text";
-    return matches.some(passwords => passwords.has(item.password))
-      ? "Matching title, username and website"
-      : passwordConflict;
+    const variants = matches.map(passwords => passwords.get(item.password ?? "")).filter(Boolean);
+    if (!variants.length && item.kind !== "note") return passwordConflict;
+    const details = importDetails(item);
+    if (!variants.some(values => values.has(details))) return detailConflict;
+    return item.kind === "note"
+      ? "Matching note title, tag and text"
+      : "Matching title, username and website";
   };
 }
 
@@ -657,6 +677,8 @@ function openImport(run) {
         status.textContent += " Groups become tags. Source icons and timestamps are omitted.";
       if (result.skipped.some((row) => row.reason === passwordConflict))
         status.textContent += " Password differences found. Review skipped records.";
+      if (result.skipped.some((row) => row.reason === detailConflict))
+        status.textContent += " Item details differ. Review skipped records.";
       const missing = pending.filter(entry => category(entry) === "empty").length;
       if (missing)
         status.textContent += ` No password in export for ${missing} ready login${missing === 1 ? "" : "s"}. Check the source before importing.`;

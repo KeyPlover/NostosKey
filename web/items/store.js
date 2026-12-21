@@ -280,7 +280,7 @@ const vault = (() => {
         }
       }
       const sites = await Promise.all((c.login?.uris || []).map(
-        async (entry, index) => ({ index, url: await field(entry.uri) }),
+        async (entry, index) => ({ index, url: await field(entry.uri), match: entry.match ?? null }),
       ));
       if (!sites.length && c.login?.uri)
         sites.push({ index: 0, url: await field(c.login.uri) });

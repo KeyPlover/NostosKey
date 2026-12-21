@@ -464,11 +464,14 @@ def preview(browser, base):
             "buffer": (
                 b"Group,Title,Username,Password,URL,Notes,TOTP,Icon,Last Modified,Created\n"
                 b"Demo,Skip,trial,,,,,1,2025-01-02,2025-01-01\n"
+                b"Demo,Skip,trial,,,omitted-note,,1,2025-01-02,2025-01-01\n"
                 b"Demo,Skip,trial,changed,,,,1,2025-01-02,2025-01-01\n"
                 b"Demo,Pick <trial>,trial,short-example,http://example.test,,,1,2025-01-02,2025-01-01"
             ),
         })
         page.get_by_text("Password differences found", exact=False).wait_for()
+        page.get_by_text("Item details differ", exact=False).wait_for()
+        assert "omitted-note" not in page.locator(".migration").text_content()
         assert "changed" not in page.locator(".migration").inner_text()
         assert len(requests) == before_samples
         page.locator("#choose-import summary").click()

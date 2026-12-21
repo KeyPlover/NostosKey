@@ -280,3 +280,27 @@ test("migration diagnostics distinguish limits without returning source values",
   }
   assert.equal(parse(header + "private,user,value,,\n".repeat(500), []).duplicates, 499);
 });
+
+test("matching items flag different details without exposing source values", () => {
+  const row = { type: 1, name: "Trial", login: { uris: [{ uri: "https://example.test", match: 0 }] } };
+  const source = item => JSON.stringify({ encrypted: false, folders: [], items: [item] });
+  const original = parse(source(row), []).ready;
+  for (const variant of [
+    { ...row, notes: "omitted-note" },
+    { ...row, favorite: true },
+    { ...row, fields: [{ type: 1, name: "hidden", value: "omitted-field" }] },
+    { ...row, login: { uris: [{ ...row.login.uris[0], match: 1 }] } },
+    { ...row, login: { uris: [...row.login.uris, { uri: "https://omitted-site.test" }] } },
+  ]) {
+    const result = parse(source(variant), original);
+    assert.equal(result.ready.length, 0);
+    assert.equal(result.duplicates, 1);
+    assert.match(result.skipped[0].reason, /different details/);
+    assert.doesNotMatch(JSON.stringify(result), /omitted/);
+    const exact = parse(source(variant), []).ready;
+    assert.doesNotMatch(parse(source(variant), [...original, ...exact]).skipped[0].reason, /different/);
+  }
+  const note = { type: 2, name: "Trial", secureNote: { type: 0 }, notes: "note" };
+  const existing = parse(source(note), []).ready;
+  assert.match(parse(source({ ...note, favorite: true }), existing).skipped[0].reason, /different details/);
+});
