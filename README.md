@@ -100,7 +100,7 @@ Choose **Edit → Move to trash**, then confirm. Open **Trash** to search suppor
 
 ### Custom fields
 
-In the item editor, choose **Text field** for a visible value or **Hidden field** for a masked one. Both names and values are encrypted in the browser. The detail view conceals a revealed value after 12 seconds or when you leave the tab. Fields are excluded from vault search. The editor supports single-line names up to 80 characters and values up to 500 characters. It preserves unsupported existing fields when saving other changes.
+In the item editor, choose **Text field** for a visible value or **Hidden field** for a masked one. Both names and values are encrypted in the browser. The detail view conceals a revealed value after 12 seconds or when you leave the tab. The default **Basic fields** search covers titles, usernames, websites and tags. Choose **Field name** to list items with custom fields, then type a label to narrow the results. Custom values, notes and passwords stay out of search. Trash searches titles only. The editor supports single-line names up to 80 characters and values up to 500 characters. It preserves unsupported existing fields when saving other changes.
 
 ### Organize a personal item
 

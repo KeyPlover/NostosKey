@@ -11,7 +11,21 @@ function itemTags(i) {
 function websites(item) {
   return item?.sites ?? (item?.site ? [{ url: item.site }] : []);
 }
-const searchFields = { title: "Title", username: "Username", site: "Website", tag: "Tag" };
+const searchFields = {
+  title: "Title", username: "Username", site: "Website", tag: "Tag", custom: "Field name",
+};
+// Explicitly allow searchable data. Neither hidden nor text field values are searched.
+function searchableText(item, scope) {
+  if (item.deleted) return item.title;
+  if (scope === "custom") return (item.custom || []).map(field => field.name).join(" ");
+  const fields = {
+    title: item.title,
+    username: item.username,
+    site: websites(item).map(site => site.url).join(" "),
+    tag: itemTags(item).join(" "),
+  };
+  return scope ? fields[scope] || "" : Object.values(fields).join(" ");
+}
 function resetSearch() {
   query = fieldFilter = typeFilter = "";
 }
@@ -24,17 +38,17 @@ function filters() {
       ${options(Object.fromEntries(Object.entries(formats).map(([k,v]) => [k,v[0]])), typeFilter)}
     </select>
     <select id="field-filter" aria-label="Search in">
-      <option value="">Any field</option>${options(searchFields, fieldFilter)}
+      <option value="">Basic fields</option>${options(searchFields, fieldFilter)}
     </select>
     ${btn("resetSearch", "close", "Clear search and filters")}
   </div>`;
 }
 function list() {
   const terms = query.toLowerCase().trim().split(/\s+/);
-  const fields = fieldFilter ? [fieldFilter] : Object.keys(searchFields);
   const items = itemsInView().filter((i) => {
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
-    const text = fields.map(key => key === "tag" ? itemTags(i).join(" ") : key === "site" ? websites(i).map(s => s.url).join(" ") : i[key]).join(" ").toLowerCase();
+    if (fieldFilter === "custom" && !i.custom?.length) return false;
+    const text = searchableText(i, fieldFilter).toLowerCase();
     return terms.every(term => text.includes(term));
   });
   const active = query || typeFilter || fieldFilter;
@@ -301,7 +315,7 @@ function shell() {
   const untagged = items.filter((i) => !itemTags(i).length).length;
   root.innerHTML = `<div class="shell">
   <header>${vault.preview ? brand : ""}${btn("menu", "menu", "Vault navigation", "mobile icon")}
-  <div class="search">${icon("search")}<input type="search" aria-label="Search vault" placeholder="Search personal vault" value="${esc(query)}"><kbd>/</kbd></div>
+  <div class="search">${icon("search")}<input type="search" autocomplete="off" spellcheck="false" aria-label="Search vault" placeholder="Search personal vault" value="${esc(query)}"><kbd>/</kbd></div>
   <div class="actions">${btn("sync", "refresh", "Refresh items")}<button class="primary" data-a="new" aria-label="New item">${icon("plus")}<span class="newlabel">New item</span></button></div></header>
   <aside><div class="profile"><span class="avatar">${esc(account[0].toUpperCase())}</span><div><strong>Personal vault</strong><small>${esc(account)}</small></div>${btn("menu", "close", "Close menu", "mobile icon")}</div>
   <div class="sidebar-nav">${nav("vault", "vault", "All items", items.length)}${nav("star", "star", "Favorites", items.filter((i) => i.favorite).length)}

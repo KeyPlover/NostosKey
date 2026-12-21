@@ -168,6 +168,19 @@ def stock(browser, alice, click_action):
             frame.get_by_role("heading", name="Studio desk").wait_for(timeout=7000)
             assert frame.locator(".item").count() == 2
             assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
+            search = frame.locator(".search input")
+            search.fill("Private label")
+            assert frame.locator(".item").count() == 0
+            frame.locator("#field-filter").select_option("custom")
+            assert frame.locator(".item").count() == 1
+            search.fill("Synthetic hidden")
+            assert frame.locator(".item").count() == 0
+            search.fill("Desk")
+            assert frame.locator(".item").count() == 0
+            search.fill("alias")
+            assert frame.locator(".item").count() == 1
+            click_action(frame, "resetSearch")
+            frame.locator(".item").filter(has_text="Studio desk").click()
             click_action(frame, "customReveal:1")
             frame.get_by_text("Synthetic hidden marker", exact=True).wait_for()
             click_action(frame, "reveal")
@@ -453,10 +466,23 @@ def preview(browser, base):
         assert not set("IOlo01").intersection(letters)
         assert page.locator("#password").get_attribute("type") == "password"
         assert page.locator(".edit-body").evaluate("e=>e.scrollWidth<=e.clientWidth")
+        page.locator('[data-a="addField:1"]').click()
+        page.locator(".custom-row input").first.fill("Support number")
+        page.locator(".custom-row input").last.fill("concealed-example")
         page.locator("#title").fill("Test <sample>")
         page.locator("#edit .primary").click()
         page.get_by_role("heading", name="Test <sample>").wait_for()
         assert not page.locator("sample").count()
+        if page.locator('[data-a="back"]').is_visible():
+            page.locator('[data-a="back"]').click()
+        page.locator("#field-filter").select_option("custom")
+        assert page.locator(".item").count() == 1
+        search.fill("NUMBER support")
+        assert page.locator(".item").count() == 1
+        search.fill("concealed-example")
+        assert page.locator(".item").count() == 0
+        page.locator('[data-a="resetSearch"]').click()
+        assert page.locator(".item").count() == 8
         page.reload()
         page.locator(".item").first.wait_for()
         assert "Test <sample>" not in page.locator("body").inner_text()
