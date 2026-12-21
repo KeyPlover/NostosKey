@@ -633,6 +633,16 @@ def preview(browser, base):
         page.locator(".migration .primary").click()
         page.locator(".item").filter(has_text="Pick <trial>").wait_for()
         assert page.locator(".item").count() == 9
+        ordering = page.locator("#sort-order")
+        titles = page.locator(".item strong")
+        newest = titles.first.inner_text()
+        ordering.select_option("oldest")
+        assert titles.last.inner_text() == newest
+        ordering.select_option("asc")
+        ascending = titles.all_inner_texts()
+        ordering.select_option("desc")
+        assert titles.all_inner_texts() == ascending[::-1]
+        ordering.select_option("recent")
         assert not page.locator("trial").count()
         if width < 600:
             page.locator('header [data-a="menu"]').click()

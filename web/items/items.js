@@ -49,9 +49,10 @@ const importChecks = {
 function resetSearch() {
   query = fieldFilter = typeFilter = importFilter = "";
 }
-function filters() {
-  const options = (entries, current) => Object.entries(entries).map(([key, label]) =>
+const options = (entries, current) => Object.entries(entries).map(([key, label]) =>
     `<option value="${key}" ${key === current ? "selected" : ""}>${label}</option>`).join("");
+const orders = { recent: "Newest", oldest: "Oldest", asc: "Title A–Z", desc: "Title Z–A" };
+function filters() {
   const batch = view === "imported" ? itemsInView() : null;
   const checks = batch && Object.fromEntries(Object.entries(importChecks).map(
     ([key, [label, matches]]) => [key, label + " · " + batch.filter(matches).length],
@@ -91,18 +92,18 @@ function list() {
   $("#results").textContent = active ? `${items.length} ${items.length === 1 ? "match" : "matches"}` : "";
   $("#field-filter").hidden = $("#type-filter").hidden = view === "trash";
   $(".search input").placeholder = view === "trash" ? "Search deleted titles" : fieldFilter ? "Search by " + searchFields[fieldFilter].toLowerCase() : "Search personal vault";
-  items.sort((a, b) =>
-    ordered
-      ? a.title.localeCompare(b.title)
-      : Date.parse(b.updated) - Date.parse(a.updated),
-  );
+  const byTitle = order === "asc" || order === "desc";
+  const direction = order === "oldest" || order === "asc" ? 1 : -1;
+  items.sort((a, b) => direction * (byTitle
+    ? a.title.localeCompare(b.title)
+    : Date.parse(a.updated) - Date.parse(b.updated)));
   if (view === "reuse") items.sort((a,b) => reused.get(a.id) - reused.get(b.id));
   const current = items.find((i) => i.id === selected) || items[0];
   selected = current?.id;
   $(".listtop h1").textContent = title();
   let group;
   function heading(i) {
-    const next = view === "reuse" ? "Group " + reused.get(i.id) : ordered
+    const next = view === "reuse" ? "Group " + reused.get(i.id) : byTitle
       ? Array.from(i.title)[0]?.toUpperCase()
       : new Date(i.updated).toLocaleDateString("en-US", {
           month: "long",
@@ -193,7 +194,7 @@ let items = [],
   trash = [],
   view = "vault",
   selected,
-  ordered = false,
+  order = "recent",
   query = "",
   fieldFilter = "",
   typeFilter = "",
@@ -388,7 +389,7 @@ function shell() {
   ${vault.preview ? '<div class="previewLabel"><b>Local preview</b>Synthetic items only. Reload to reset your changes.</div>' : ""}
   <button data-a="import">${icon("plus")}Import items</button>
   <button data-a="lock">${icon("lock")}Lock vault</button></aside>
-  <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><button data-a="sort" class="muted" title="Change sort order">${icon("sort", 16)}${ordered ? "A–Z" : "Recent"}</button></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
+  <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><select id="sort-order" aria-label="Sort by last update or title">${options(orders, order)}</select></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
   list();
 }
 function resetTimer() {
@@ -409,6 +410,7 @@ function lock() {
   selected = null;
   view = "vault";
   account = "";
+  order = "recent";
   resetSearch();
   modal.close();
   modal.innerHTML = "";
@@ -902,10 +904,6 @@ document.addEventListener("click", async (e) => {
       $(".search input").focus();
       return;
     }
-    if (action === "sort") {
-      ordered = !ordered;
-      return shell();
-    }
     if (action === "item") {
       selected = value;
       list();
@@ -1093,6 +1091,13 @@ document.addEventListener("click", async (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "sort-order") {
+    resetTimer();
+    order = e.target.value;
+    list();
+    $(".listbody").scrollTop = 0;
+    return;
+  }
   if (!e.target.closest(".vault-filters")) return;
   resetTimer();
   typeFilter = $("#type-filter").value;
