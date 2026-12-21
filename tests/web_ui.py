@@ -658,6 +658,36 @@ def preview(browser, base):
         page.locator("#edit .primary").click()
         page.get_by_text("No password saved", exact=True).wait_for()
         assert not page.locator('[data-a="copy:password"],[data-a="reveal"]').count()
+        # Keep a rejected draft separate from a confirmed write followed by a failed read.
+        page.locator('[data-a="editItem"]').click()
+        page.locator("#title").fill("Confirmed edit")
+        page.evaluate("""() => {
+            const save = vault.save, read = vault.read;
+            window.writes = 0;
+            let failures = 2;
+            vault.save = entry => {
+                if (++window.writes === 1) throw Error("synthetic write failure");
+                return save(entry);
+            };
+            vault.read = () => {
+                if (failures-- > 0) throw Error("synthetic read failure");
+                return read();
+            };
+        }""")
+        page.locator("#edit .primary").click()
+        page.locator("#edit .error").filter(has_text="Save not confirmed").wait_for()
+        assert page.locator("#title").input_value() == "Confirmed edit"
+        page.locator("#edit .primary").click()
+        page.locator("#saved-refresh").wait_for()
+        assert not page.locator(".item, #edit").count()
+        page.keyboard.press("Escape")
+        page.keyboard.press("/")
+        page.locator('[data-a="retryRead"]').click()
+        page.locator("#saved-refresh .error").filter(has_text="Refresh failed").wait_for()
+        assert "synthetic read failure" not in page.locator("body").inner_text()
+        page.locator('[data-a="retryRead"]').click()
+        page.locator(".item").filter(has_text="Confirmed edit").wait_for()
+        assert page.evaluate("window.writes") == 2
         # Simulate a lost response after the second preview write, then a failed read.
         page.reload()
         page.locator(".item").first.wait_for()

@@ -634,6 +634,27 @@ function conceal() {
     }
   }
 }
+// A confirmed write must never be resubmitted just because the next read failed.
+async function refreshAfterWrite(run) {
+  if (run !== generation) return false;
+  try {
+    await refresh(run);
+    return run === generation;
+  } catch {
+    if (run !== generation) return false;
+    conceal();
+    closeEditor();
+    root.innerHTML = `<div class="login"><section class="loginbox" id="saved-refresh">
+      ${brand}<h1>Change saved</h1>
+      <p class="muted">The vault could not reload your items. Refresh to see the latest version. Your change will not be sent again.</p>
+      <p class="error" role="alert"></p>
+      <div class="actions"><button class="border" data-a="lock">Lock vault</button>
+        <button class="primary" data-a="retryRead">Refresh vault</button></div>
+    </section></div>`;
+    $('[data-a="retryRead"]').focus();
+    return false;
+  }
+}
 async function save(item, run) {
   const id = await vault.save({ ...item, updated: null });
   if (run !== generation) return;
@@ -641,8 +662,7 @@ async function save(item, run) {
   view = "vault";
   resetSearch();
   modal.close();
-  await refresh(run);
-  if (run === generation) {
+  if (await refreshAfterWrite(run)) {
     $(".split").classList.add("viewing");
     toast("Item saved");
   }
@@ -750,7 +770,7 @@ document.addEventListener("submit", async (e) => {
           "Unlock failed. Check your lab account and supported encryption settings.";
       } else
         form.querySelector(".error").textContent =
-          "Could not save this item. Refresh and retry.";
+          "Save not confirmed. Your draft is still open. Check the vault before trying again.";
     }
   } finally {
     busy = false;
@@ -982,8 +1002,7 @@ document.addEventListener("click", async (e) => {
       selected = item.id;
       view = "vault";
       resetSearch();
-      await refresh(run);
-      if (run === generation && selected === item.id) {
+      if (await refreshAfterWrite(run) && selected === item.id) {
         $(".split").classList.add("viewing");
         toast("Item restored");
       }
@@ -992,8 +1011,7 @@ document.addEventListener("click", async (e) => {
     if (action === "favorite") {
       const showing = $(".split").classList.contains("viewing");
       await vault.save({ ...item, favorite: !item.favorite, updated: null });
-      await refresh(run);
-      if (showing && selected === item.id)
+      if (await refreshAfterWrite(run) && showing && selected === item.id)
         $(".split")?.classList.add("viewing");
     }
     if (action === "delete") {
@@ -1005,7 +1023,23 @@ document.addEventListener("click", async (e) => {
       await vault.remove(item);
       if (run !== generation) return;
       modal.close();
-      await refresh(run);
+      await refreshAfterWrite(run);
+    }
+    if (action === "retryRead") {
+      button.disabled = true;
+      try {
+        await refresh(run);
+        if (run === generation) {
+          $(".search input").focus();
+          toast("Vault refreshed");
+        }
+      } catch {
+        if (run !== generation) return;
+        $("#saved-refresh .error").textContent = "Refresh failed. Check your connection or lock the vault and sign in again.";
+        button.disabled = false;
+        button.focus();
+      }
+      return;
     }
     if (action === "sync") {
       await refresh(run);
@@ -1058,7 +1092,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("keydown", (e) => {
   resetTimer();
   if (e.target.id === "allowed-symbols" && e.key === "Enter") e.preventDefault();
-  if (!account || modal.open) return;
+  if (!account || modal.open || $("#saved-refresh")) return;
   if (e.key === "/" && e.target.type !== "search") {
     e.preventDefault();
     $(".search input").focus();
