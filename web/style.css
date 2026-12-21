@@ -1174,7 +1174,12 @@ textarea {
 .desk .search input:focus-visible {
   outline: none;
 }
+.desk .directory-filters label {
+  max-width: 100%;
+}
 .desk .directory-filters select {
+  min-width: 0;
+  max-width: 100%;
   padding: 6px 10px;
   background: #1f2229;
   color: inherit;

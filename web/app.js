@@ -173,7 +173,13 @@ function shell(previousFilters = null) {
   if (filter) {
     const outcome = $("#audit-outcome");
     const revision = $("#audit-revision");
+    const actor = $("#audit-actor");
+    const action = $("#audit-action");
     if (revision) {
+      const actors = new Set(data.audit.map(event => event.actor));
+      const actions = new Set(data.audit.map(event => event.action));
+      for (const name of [...actors].sort()) actor.append(new Option(cap(name), name));
+      for (const key of [...actions].sort()) action.append(new Option(key, key));
       const numbers = new Set(data.audit.map(event => event.revision).filter(Number.isInteger));
       if (data.project) numbers.add(data.project.revision);
       for (const number of [...numbers].sort((a, b) => b - a))
@@ -187,7 +193,7 @@ function shell(previousFilters = null) {
         role.append(new Option(cap(team), team));
     }
     const reset = $("#reset-filters");
-    const controls = [filter, revision, outcome, role, access].filter(Boolean);
+    const controls = [filter, revision, outcome, actor, action, role, access].filter(Boolean);
     if (previousFilters) {
       for (const control of controls) {
         const old = previousFilters.querySelector("#" + control.id);
@@ -201,17 +207,23 @@ function shell(previousFilters = null) {
         }
       }
     }
-    const rows = document.querySelectorAll(".page .data");
+    // Build the search text once per snapshot. Audit rows are newest first.
+    const rows = Array.from(document.querySelectorAll(".page .data"), (row, index) => ({
+      row,
+      member: role && data.members[index],
+      event: actor && data.audit[data.audit.length - 1 - index],
+      text: [...row.querySelectorAll("strong, small, span, button")]
+        .map(node => node.textContent).join(" ").toLowerCase(),
+    }));
     const update = () => {
       const terms = filter.value.trim().toLowerCase().split(/\s+/);
       let matches = 0;
-      for (const [index, row] of rows.entries()) {
-        const member = role && data.members[index];
-        const text = [...row.querySelectorAll("strong, small, span, button")]
-          .map(node => node.textContent).join(" ").toLowerCase();
+      for (const { row, member, event, text } of rows) {
         row.hidden = !terms.every(term => text.includes(term)) ||
           Boolean(role?.value && member.team !== role.value) ||
           Boolean(access?.value && !!member.revoked !== (access.value === "revoked")) ||
+          Boolean(actor?.value && event.actor !== actor.value) ||
+          Boolean(action?.value && event.action !== action.value) ||
           Boolean(revision?.value && row.dataset.revision !== revision.value) ||
           Boolean(outcome?.value && row.dataset.outcome !== outcome.value);
         if (!row.hidden) matches++;
@@ -374,6 +386,8 @@ function page() {
       ) +
       filter("Search events, people or revisions") +
       '<div class="row wrap directory-filters"><label class="inline">Revision <select id="audit-revision"><option value="">All events</option><option value="none">No revision</option></select></label>' +
+      '<label class="inline">Actor <select id="audit-actor"><option value="">All actors</option></select></label>' +
+      '<label class="inline">Action <select id="audit-action"><option value="">All actions</option></select></label>' +
       '<label class="inline">Outcome <select id="audit-outcome"><option value="">All outcomes</option><option value="allowed">Allowed</option><option value="denied">Denied</option></select></label>' +
       '<button class="border" id="reset-filters">Clear filters</button></div>' +
       '<div class="card">' +
