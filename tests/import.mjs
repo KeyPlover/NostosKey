@@ -330,3 +330,22 @@ test("oversized fields report fixed limits without returning source data", () =>
   assert.match(result.skipped[1].reason, /Website exceeds the limit of 500/);
   assert.doesNotMatch(JSON.stringify(result), /private/);
 });
+
+test("read-back verification checks all selected fields by ID, never by order", () => {
+  const verify = runInNewContext(
+    readFileSync(new URL("../web/items/import.js", import.meta.url), "utf8") +
+      "\nverifiedImports",
+  );
+  const entry = parse(header + "Demo,trial,example,,", []).ready[0];
+  const note = { kind: "note", title: "Test", notes: "example" };
+  const saved = [{ ...note, id: "two" }, { ...entry, id: "one" }];
+  const count = items => verify([entry, note], ["one", "two"], items);
+  assert.equal(count(saved), 2);
+  assert.equal(count(saved.slice(1)), 1);
+  assert.equal(verify([entry, entry], ["one", "one"], saved), 1);
+  for (const change of [
+    { username: "other" }, { password: "other" }, { notes: "other" },
+    { tags: ["other"] }, { favorite: true }, { sites: [{ url: "other" }] },
+    { custom: [{ type: 1, name: "test", value: "other" }] },
+  ]) assert.equal(count([saved[0], { ...saved[1], ...change }]), 1);
+});

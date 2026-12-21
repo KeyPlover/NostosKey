@@ -512,14 +512,31 @@ function sampleExport(source) {
   throw Error();
 }
 
+// Compare the selected fields after the normal encrypted save and vault read.
+// No source content is retained for retries.
+function verifiedImports(entries, ids, current) {
+  const byId = new Map(current.map(item => [item.id, item]));
+  let verified = 0;
+  for (const [index, entry] of entries.entries()) {
+    const item = byId.get(ids[index]);
+    byId.delete(ids[index]);
+    if (item && importIdentity(item) === importIdentity(entry) &&
+        (item.password ?? "") === (entry.password ?? "") &&
+        importDetails(item) === importDetails(entry)) verified++;
+  }
+  return verified;
+}
+
 // Retain counts only. A lost response can mean a write reached the server.
 let interruptedImport = null;
 function reviewInterruption(run) {
-  const { saved, total } = interruptedImport;
+  const { saved, total, verified } = interruptedImport;
+  const mismatch = verified !== undefined;
   modal.innerHTML = `<section class="migration">
-    <h2 id="import-title">${saved === total ? "Vault refresh failed" : "Import interrupted"}</h2>
+    <h2 id="import-title">${mismatch ? "Check your imported items" : saved === total ? "Vault refresh failed" : "Import interrupted"}</h2>
     <p role="status">${saved} of ${total} saves confirmed.</p>
-    <p>${saved === total ? "All selected items were saved." : "The last attempted item may also have been saved."}
+    <p>${mismatch ? `Only ${verified} of ${total} items matched after reading the vault. Keep your original vault intact and review Last import.` :
+      saved === total ? "The vault could not be checked after saving." : "The last attempted item may also have been saved."}
     Refresh to check all items before importing again. Refreshing does not retry any saves.</p>
     <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Close</button><button class="primary" id="review-import">Refresh vault</button></div>
@@ -758,6 +775,7 @@ function openImport(run) {
     format.hidden = samples.hidden = true;
     dialect.disabled = true;
     busy = input.disabled = submit.disabled = true;
+    const ids = [];
     let saved = 0;
     lastImport.clear();
     try {
@@ -767,14 +785,21 @@ function openImport(run) {
         const id = await vault.save(entry);
         if (run !== generation) return;
         // Never persist the file name, source, or batch membership.
+        ids.push(id);
         lastImport.add(id);
         saved++;
       }
       if (run !== generation) return;
       await refresh(run, true);
       if (run !== generation) return;
+      const verified = verifiedImports(pending, ids, items);
+      if (verified !== saved) {
+        interruptedImport = { saved, total: pending.length, verified };
+        reviewInterruption(run);
+        return;
+      }
       closeEditor();
-      toast(`Imported ${saved} item${saved === 1 ? "" : "s"} · See Last import`);
+      toast(`Imported and verified ${saved} item${saved === 1 ? "" : "s"} · See Last import`);
     } catch {
       if (run !== generation) return;
       interruptedImport = { saved, total: pending.length };

@@ -582,6 +582,23 @@ def preview(browser, base):
         page.locator(".migration [role=status]").filter(has_text="2 matching").wait_for()
         assert page.locator(".migration .primary").is_disabled()
         assert page.evaluate("window.writes") == 2
+        page.keyboard.press("Escape")
+        page.evaluate("""() => {
+            const read = vault.read;
+            vault.read = async () => {
+                vault.read = read;
+                const entries = await read();
+                return entries.map(item => ({...item, password: "synthetic-mismatch"}));
+            };
+        }""")
+        open_import()
+        page.locator(".samples").get_by_role("button", name="KeePass").click()
+        page.locator(".migration .primary").click()
+        page.get_by_text("Only 0 of 1 items matched", exact=False).wait_for()
+        assert "synthetic-mismatch" not in page.locator("dialog").text_content()
+        page.locator("#review-import").click()
+        page.locator("dialog").wait_for(state="hidden")
+        assert page.evaluate("window.writes") == 3
         assert all(req.startswith(base) for req in requests)
         page.close()
     print(
