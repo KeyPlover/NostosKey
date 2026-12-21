@@ -161,7 +161,9 @@ def stock(browser, alice, click_action):
             frame.locator("#edit .primary").click()
             frame.locator("#edit").wait_for(state="hidden")
             frame.get_by_text("https://alternate.test", exact=True).wait_for()
-            assert not frame.get_by_text("https://fieldwork.test", exact=True).count()
+            # The save closes the editor before the encrypted refresh finishes.
+            frame.get_by_text("https://fieldwork.test", exact=True).wait_for(state="detached")
+            frame.get_by_text("https://alternate.test", exact=True).wait_for()
             click_action(frame, "import")
             frame.locator("#csv").set_input_files({
                 "name": "sample.csv",
@@ -382,7 +384,13 @@ def run():
         assert alice.locator('[data-a="nav:history"]').count() == 0
         reviewer = signin("casey")
         click(reviewer, "nav:folder")
+        reviewer.locator(".revision-changes").wait_for()
+        assert '"Browser trial"' in reviewer.locator(".revision-changes").inner_text()
+        assert not reviewer.locator('[data-a="approve"]').count()
+        reviewer.locator(".revision-changes summary").click()
+        reviewer.locator(".revision-changes summary").click()
         click(reviewer, "review")
+        reviewer.get_by_text("You marked this revision", exact=False).wait_for()
         click(reviewer, "approve")
         reviewer.get_by_text("Approved", exact=True).wait_for()
         click(reviewer, "nav:vault")

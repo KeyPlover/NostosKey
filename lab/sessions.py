@@ -197,6 +197,10 @@ def state(db, who, team, sid):
     if has_project and "checkout" in permissions:
         result["project"]["fields"] = spec["environments"][env]["preview"]
         result["project"]["message"] = resolve(spec, env, "preview")[0]["MESSAGE"]
+        if head > 1 and "history" in permissions:
+            _, previous_env, previous, _ = revision(db, head - 1)
+            if previous_env == env:
+                result["project"]["previousFields"] = previous["environments"][env]["preview"]
     for action in ("members", "audit"):
         if action in permissions:
             result[action] = manage(db, SimpleNamespace(action=action), head, env, who)

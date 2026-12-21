@@ -93,6 +93,20 @@ class Sessions(unittest.TestCase):
         self.clock.return_value += 61
         self.signin()
 
+    def test_previous_preview_requires_checkout_and_history(self):
+        editor = self.signin()
+        original = editor[1]["project"]
+        self.assertNotIn("previousFields", original)
+        self.send(editor, "edit", revision=original["revision"],
+                  fields={**original["fields"], "LABEL": "Revised label"})
+        reviewer = self.signin("casey")[1]["project"]
+        self.assertEqual(reviewer["previousFields"], original["fields"])
+        self.assertEqual(reviewer["fields"]["LABEL"], "Revised label")
+        for role in ("admin", "audit", "runner"):
+            project = self.signin(role)[1]["project"]
+            self.assertNotIn("previousFields", project)
+            self.assertNotIn("fields", project)
+
     def test_isolated_rows_and_roles(self):
         a, b = self.signin(), self.signin("admin")
         self.assertNotIn("items", a[1])

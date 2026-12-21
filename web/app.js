@@ -184,6 +184,33 @@ function shell() {
 }
 const actionButton = (action, label, cls = "border") =>
   `<button class="${cls}" data-a="${action}">${label}</button>`;
+function revisionChanges(p) {
+  if (!p.previousFields || !p.fields) return "";
+  const keys = new Set([...Object.keys(p.previousFields), ...Object.keys(p.fields)]);
+  const changed = [...keys].filter(k => p.previousFields[k] !== p.fields[k]);
+  const show = value => value === undefined ? "Not set" : esc(JSON.stringify(value));
+  return `<details class="card revision-changes" open>
+    <summary>Changes since revision ${p.revision - 1} (${changed.length})</summary>
+    ${changed.map(k => `<div class="data"><strong>${esc(k)}</strong>
+      <div><small>Before</small><code>${show(p.previousFields[k])}</code>
+      <small>Now</small><code>${show(p.fields[k])}</code></div></div>`).join("")}
+  </details>`;
+}
+function reviewHint(p) {
+  const author = p.author === data.name;
+  if (p.status === "draft") return author
+    ? "Check the preview, then submit it for independent review."
+    : "Waiting for the author to submit this revision.";
+  if (p.status === "changes requested") return "An editor must save a new revision before review can resume.";
+  if (p.status === "approved") return "The required reviewers have approved this revision. Approval does not deploy changes.";
+  if (p.status !== "pending") return "Review is paused while the author is inactive.";
+  if (author) return "Another team member with the reviewer role must review your changes. You cannot approve your own revision.";
+  if (p.approvals.includes(data.name)) return "Your vote is recorded. Waiting for another independent approval.";
+  if (!data.permissions.includes("review")) return "Waiting for an independent reviewer.";
+  return p.reviewed.includes(data.name)
+    ? "You marked this revision as reviewed. Approve it or request changes."
+    : "Check the changes and resolved message, then mark the revision as reviewed. This does not cast a vote.";
+}
 function page() {
   if (view === "vault")
     return `<div class="card unlock"><span class="mark big key">${icon("key")}</span><p class="eyebrow">Personal · Encrypted</p><h1>Your personal vault</h1><p class="muted">Open your encrypted logins with your vault email and master password. If this is your first visit, create a personal vault.</p><div class="row wrap"><button class="primary" data-a="openVault">Open vault ${icon("key", 16)}</button><button class="border" data-a="registerVault">Create personal vault</button></div><p class="foot">Closing the vault ends this view. Vault activity won’t extend the five-minute workspace timer.</p></div>`;
@@ -309,7 +336,7 @@ function page() {
   if (can("edit")) controls += actionButton("editProject", "Edit preview");
   if (p.author === data.name && p.status === "draft")
     controls += actionButton("submit", "Submit for review", "primary");
-  if (can("review")) {
+  if (can("review") && p.author !== data.name) {
     if (p.approvals.includes(data.name))
       controls += actionButton("withdraw", "Withdraw vote");
     else if (p.status === "pending")
@@ -318,7 +345,7 @@ function page() {
           actionButton("approve", "Approve", "primary")
         : actionButton("review", "Mark reviewed", "primary");
   }
-  if (can("policy"))
+  if (can("policy") && p.environment === "dev")
     controls += actionButton(
       "policy",
       "Require " +
@@ -332,14 +359,16 @@ function page() {
   return `<div class="between project-heading">
    <div class="row"><span class="mark orbit">${icon("folder")}</span><div><h1>Projects</h1><p class="muted">${esc(p.title || "Demo")} · ${esc(environment)}</p></div></div>
    <div class="row wrap">${controls}</div></div>
+   <p class="review-hint" role="status">${reviewHint(p)}</p>
    <h2 class="eyebrow">Revision overview</h2>
    <div class="card">
    ${row("Revision " + p.revision, "Created by " + cap(p.author), `<span class="pill" data-status="${esc(p.status)}">${esc(cap(p.status))}</span>`)}
+   ${row("Reviewed by", p.reviewed.map(cap).join(", ") || "No reviews yet", "")}
    ${row("Approvals", p.approvals.map(cap).join(", ") || "No votes yet", `<span class="row progress"><progress aria-label="Required approvals" max="${p.required}" value="${approvals}"></progress>${approvals} of ${p.required}</span>`)}
    </div>
    ${
      p.fields
-       ? `<h2 class="eyebrow">Preview configuration</h2>
+       ? `${revisionChanges(p)}<h2 class="eyebrow">Preview configuration</h2>
    <div class="card variables">${Object.entries(p.fields)
      .map(
        ([k, v]) =>
@@ -470,7 +499,10 @@ document.addEventListener("submit", async (e) => {
         target: modal.dataset.target,
       });
     else {
-      await change("edit", { revision: data.project.revision, fields });
+      await change("edit", {
+        revision: data.project.revision,
+        fields: { ...data.project.fields, ...fields },
+      });
       modal.close();
       toast("Changes saved");
     }
@@ -570,8 +602,11 @@ document.addEventListener("click", async (e) => {
         await change(a, { member: v });
       return;
     }
-    if (a === "policy")
-      return await change(a, { required: 3 - data.project.required });
+    if (a === "policy") {
+      const required = 3 - data.project.required;
+      if (!confirm(`Require ${required} approval${required === 1 ? "" : "s"}? Changing this policy clears reviews and votes on the current revision.`)) return;
+      return await change(a, { required });
+    }
     await change(a, { revision: data.project.revision });
   } catch (err) {
     toast(err.message);
