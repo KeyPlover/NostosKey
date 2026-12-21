@@ -752,3 +752,22 @@ aside button[data-view="untagged"] svg {
 #edit .password-options input { width: auto; height: 18px; margin: 0; accent-color: #83e4d4 }
 #edit .password-options input[type=range] { flex: 1; min-width: 0 }
 .password-options small { font-size: 12px }
+.vault-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 0 12px 10px;
+}
+.vault-filters select {
+  min-width: 0;
+  color: #daebf9;
+  background: #192433;
+  border: 1px solid #456077;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px;
+}
+.vault-filters select:focus-visible { outline: 2px solid #83e4d4 }
+.vault-filters button:disabled { opacity: .4 }
+#results:not(:empty) { font-size: 12px; color: #b6cadd; padding: 0 18px 10px }

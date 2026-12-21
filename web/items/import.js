@@ -187,7 +187,7 @@ function openImport(run) {
       }
       if (run !== generation) return;
       view = "vault";
-      query = "";
+      resetSearch();
       selected = null;
       await refresh(run);
       if (run !== generation) return;

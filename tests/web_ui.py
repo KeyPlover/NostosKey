@@ -237,7 +237,20 @@ def preview(browser, base):
         page.get_by_text("Synthetic note body", exact=True).wait_for()
         page.reload()
         page.locator(".item").first.wait_for()
-        page.locator("input[type=search]").fill("orbit")
+        search = page.locator("input[type=search]")
+        search.fill(" DESIGN   layers ")
+        assert page.locator(".item").count() == 1
+        page.locator("#field-filter").select_option("tag")
+        assert page.locator(".item").count() == 0
+        search.fill("design")
+        assert page.locator(".item").count() == 2
+        page.locator("#type-filter").select_option("note")
+        assert page.locator(".item").count() == 0
+        page.locator('[data-a="resetSearch"]').click()
+        assert page.locator(".item").count() == 8
+        search.fill("illustrations")
+        assert page.locator(".item").count() == 0  # Private notes stay out of search.
+        search.fill("orbit")
         assert page.locator(".item").count() == 1
         page.locator(".item").click()
         page.get_by_role("heading", name="Orbit Mail").wait_for()

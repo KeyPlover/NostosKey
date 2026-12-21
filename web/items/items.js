@@ -5,13 +5,36 @@ const mark = (i, big = false) =>
   i.kind && i.kind !== "login"
     ? badge(i.kind)
     : `<span class="mark ${symbol(i)} ${big ? "big" : ""}">${icon(symbol(i))}</span>`;
+const searchFields = { title: "Title", username: "Username", site: "Website", tag: "Tag" };
+function resetSearch() {
+  query = fieldFilter = typeFilter = "";
+}
+function filters() {
+  const options = (entries, current) => Object.entries(entries).map(([key, label]) =>
+    `<option value="${key}" ${key === current ? "selected" : ""}>${label}</option>`).join("");
+  return `<div class="vault-filters">
+    <select id="type-filter" aria-label="Filter by item type">
+      <option value="">All types</option>
+      ${options(Object.fromEntries(Object.entries(formats).map(([k,v]) => [k,v[0]])), typeFilter)}
+    </select>
+    <select id="field-filter" aria-label="Search in">
+      <option value="">Any field</option>${options(searchFields, fieldFilter)}
+    </select>
+    ${btn("resetSearch", "close", "Clear search and filters")}
+  </div>`;
+}
 function list() {
-  const items = itemsInView().filter((i) =>
-    [i.title, i.username, i.tag, i.site]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const fields = fieldFilter ? [fieldFilter] : Object.keys(searchFields);
+  const items = itemsInView().filter((i) => {
+    if (typeFilter && (i.kind || "login") !== typeFilter) return false;
+    const text = fields.map(key => i[key]).join(" ").toLowerCase();
+    return terms.every(term => text.includes(term));
+  });
+  const active = query || typeFilter || fieldFilter;
+  $('[data-a="resetSearch"]').disabled = !active;
+  $("#results").textContent = active ? `${items.length} ${items.length === 1 ? "match" : "matches"}` : "";
+  $(".search input").placeholder = fieldFilter ? "Search by " + searchFields[fieldFilter].toLowerCase() : "Search personal vault";
   items.sort((a, b) =>
     ordered
       ? a.title.localeCompare(b.title)
@@ -69,6 +92,8 @@ let items = [],
   selected,
   ordered = false,
   query = "",
+  fieldFilter = "",
+  typeFilter = "",
   timer,
   mask,
   idle,
@@ -174,7 +199,7 @@ function shell() {
   ${vault.preview ? '<div class="previewLabel"><b>Local preview</b>Synthetic items only. Reload to reset your changes.</div>' : ""}
   <button data-a="import">${icon("plus")}Import logins</button>
   <button data-a="lock">${icon("lock")}Lock vault</button></aside>
-  <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><button data-a="sort" class="muted" title="Change sort order">${icon("sort", 16)}${ordered ? "A–Z" : "Recent"}</button></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
+  <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><button data-a="sort" class="muted" title="Change sort order">${icon("sort", 16)}${ordered ? "A–Z" : "Recent"}</button></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
   list();
 }
 function resetTimer() {
@@ -190,7 +215,8 @@ function lock() {
   items = [];
   selected = null;
   view = "vault";
-  account = query = "";
+  account = "";
+  resetSearch();
   modal.close();
   modal.innerHTML = "";
   $("#toast").textContent = "";
@@ -358,7 +384,7 @@ async function save(item, run) {
   if (run !== generation) return;
   selected = id;
   view = "vault";
-  query = "";
+  resetSearch();
   modal.close();
   await refresh(run);
   if (run === generation) {
@@ -515,8 +541,16 @@ document.addEventListener("click", async (e) => {
     if (action === "nav") {
       view = button.dataset.view;
       selected = null;
-      query = "";
+      resetSearch();
       return shell();
+    }
+    if (action === "resetSearch") {
+      resetSearch();
+      $("#field-filter").value = $("#type-filter").value = $(".search input").value = "";
+      $(".split").classList.remove("viewing");
+      list();
+      $(".search input").focus();
+      return;
     }
     if (action === "sort") {
       ordered = !ordered;
@@ -626,6 +660,14 @@ document.addEventListener("click", async (e) => {
     busy = false;
   }
 });
+document.addEventListener("change", (e) => {
+  if (!e.target.closest(".vault-filters")) return;
+  resetTimer();
+  typeFilter = $("#type-filter").value;
+  fieldFilter = $("#field-filter").value;
+  $(".split").classList.remove("viewing");
+  list();
+});
 document.addEventListener("input", (e) => {
   resetTimer();
   if (e.target.closest(".password-options")) {
@@ -641,6 +683,7 @@ document.addEventListener("input", (e) => {
     query = e.target.value;
     $(".split").classList.remove("viewing");
     list();
+    $(".listbody").scrollTop = 0;
   }
 });
 document.addEventListener("keydown", (e) => {
