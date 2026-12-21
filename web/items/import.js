@@ -585,6 +585,16 @@ function selectionTotals(entries) {
   return totals;
 }
 
+// Preview IDs are unique symbols, distinct from saved vault IDs. Keep the
+// password comparison local and discard the temporary groups after counting.
+function selectionChecks(chosen) {
+  const preview = chosen.map(entry => ({ ...entry, id: Symbol() }));
+  const groups = passwordGroups(items.concat(preview));
+  return Object.values(importChecks).map(([label, matches]) => [
+    label, preview.filter(entry => matches(entry, groups)).length,
+  ]);
+}
+
 function openImport(run) {
   conceal();
   $("aside").classList.remove("open");
@@ -631,6 +641,9 @@ function openImport(run) {
     <details id="import-coverage" hidden><summary>What will transfer?</summary>
       <p></p><dl></dl><small>These counts cover selected items only. Compare them with your source vault before saving.</small>
     </details>
+    <details id="import-checks" hidden><summary>Check selected items</summary>
+      <dl></dl><small>Counts can overlap. Reuse compares selected logins with each other and your active vault. These checks run in this browser.</small>
+    </details>
     <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
   const input = $("#csv"),
@@ -640,6 +653,7 @@ function openImport(run) {
     details = $(".migration details"),
     picker = $("#choose-import"),
     coverage = $("#import-coverage"),
+    checks = $("#import-checks"),
     all = $("#select-import"),
     search = $("#import-search"),
     kind = $("#import-kind"),
@@ -658,20 +672,23 @@ function openImport(run) {
     if (entry.kind === "note") return "note";
     return entry.password ? "login" : "empty";
   }
+  function renderCounts(section, counts) {
+    const totals = section.querySelector("dl");
+    totals.replaceChildren();
+    for (const [label, value] of counts) {
+      const name = document.createElement("dt");
+      const number = document.createElement("dd");
+      name.textContent = label;
+      number.textContent = value;
+      totals.append(name, number);
+    }
+  }
   function updateSelection() {
     const chosen = pending.filter((entry, index) => options.children[index].firstElementChild.checked);
     const count = chosen.length;
-    const totals = coverage.querySelector("dl");
-    totals.replaceChildren();
-    if (pending.length) {
-      for (const [label, value] of Object.entries(selectionTotals(chosen))) {
-        const name = document.createElement("dt");
-        const number = document.createElement("dd");
-        name.textContent = label;
-        number.textContent = value;
-        totals.append(name, number);
-      }
-    }
+    renderCounts(coverage, pending.length ? Object.entries(selectionTotals(chosen)) : []);
+    checks.hidden = !count;
+    renderCounts(checks, count ? selectionChecks(chosen) : []);
     const term = search.value.trim().toLowerCase();
     const filterTag = tagFilter.selectedIndex > 0;
     const filtered = !!(term || kind.value || filterTag);
@@ -733,7 +750,7 @@ function openImport(run) {
     picker.hidden = true;
     picker.open = false;
     coverage.hidden = true;
-    coverage.open = false;
+    checks.open = coverage.open = false;
     coverage.querySelector("p").textContent = "";
     search.value = kind.value = "";
     tagFilter.replaceChildren();
@@ -828,7 +845,7 @@ function openImport(run) {
     const boxes = options.querySelectorAll("input");
     pending = pending.filter((entry, index) => boxes[index].checked);
     if (!pending.length) return;
-    picker.hidden = coverage.hidden = true;
+    picker.hidden = checks.hidden = coverage.hidden = true;
     tagFilter.replaceChildren();
     options.replaceChildren();
     format.hidden = samples.hidden = true;

@@ -41,7 +41,7 @@ function searchableText(item, scope) {
   return scope ? fields[scope] || "" : Object.values(fields).join(" ");
 }
 const importChecks = {
-  reuse: ["Reused password", item => reused.has(item.id)],
+  reuse: ["Reused password", (item, groups = reused) => groups.has(item.id)],
   short: ["Under 16 characters", shortPassword],
   missing: ["No password", missingPassword],
   http: ["HTTP website", hasHttp],
@@ -55,7 +55,7 @@ const orders = { recent: "Newest", oldest: "Oldest", asc: "Title A–Z", desc: "
 function filters() {
   const batch = view === "imported" ? itemsInView() : null;
   const checks = batch && Object.fromEntries(Object.entries(importChecks).map(
-    ([key, [label, matches]]) => [key, label + " · " + batch.filter(matches).length],
+    ([key, [label, matches]]) => [key, label + " · " + batch.filter(item => matches(item)).length],
   ));
   return `<div class="vault-filters">
     <select id="type-filter" aria-label="Filter by item type">
