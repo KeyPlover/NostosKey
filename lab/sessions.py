@@ -168,6 +168,12 @@ def rows(cursor):
     return [dict(zip(keys, row, strict=True)) for row in cursor]
 
 
+def review_version(db, head):
+    # Review events are append-only for each revision. Count withdrawals and
+    # policy changes too, even if the visible quorum returns to its old value.
+    return db.execute("SELECT count(*) FROM events WHERE rev=?", (head,)).fetchone()[0]
+
+
 def state(db, who, team, sid):
     has_project = db.execute("SELECT 1 FROM revisions LIMIT 1").fetchone()
     head, env, spec, author = revision(db) if has_project else (0, "dev", None, None)
@@ -194,6 +200,8 @@ def state(db, who, team, sid):
         if has_project
         else None,
     }
+    if has_project and "policy" in permissions:
+        result["project"]["reviewVersion"] = review_version(db, head)
     if has_project and "checkout" in permissions:
         result["project"]["fields"] = spec["environments"][env]["preview"]
         result["project"]["message"] = resolve(spec, env, "preview")[0]["MESSAGE"]
@@ -244,6 +252,14 @@ def perform(db, action, body, who, team, sid):
             ),
             "Invalid request",
         )
+        if action == "policy":
+            require(
+                type(body.get("revision")) is int
+                and body["revision"] == head
+                and type(body.get("reviewVersion")) is int
+                and body["reviewVersion"] == review_version(db, head),
+                "Project or reviews changed. Refresh before changing the policy.",
+            )
         manage(db, args, head, env, who)
         if action == "revoke":
             db.execute("DELETE FROM challenges WHERE name=?", (args.member,))

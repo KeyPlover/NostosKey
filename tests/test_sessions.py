@@ -3,6 +3,7 @@
 import contextlib
 import io
 import secrets
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -106,6 +107,41 @@ class Sessions(unittest.TestCase):
             project = self.signin(role)[1]["project"]
             self.assertNotIn("previousFields", project)
             self.assertNotIn("fields", project)
+
+    def test_policy_requires_current_revision_and_review_version(self):
+        # Keep new revisions and policy events out of the shared class fixture.
+        self.db = Path(shutil.copy(self.db, self.seeds / "policy.db"))
+        admin = self.signin("admin")
+        editor = self.signin()
+        reviewer = self.signin("casey")
+        self.assertNotIn("reviewVersion", reviewer[1]["project"])
+        original = editor[1]["project"]
+        edited = self.send(editor, "edit", revision=original["revision"],
+                           fields={**original["fields"], "LABEL": "Policy trial"})
+        head = edited["project"]["revision"]
+        self.send(editor, "submit", revision=head)
+        self.send(reviewer, "review", revision=head)
+        before = self.send(admin, "state")["project"]["reviewVersion"]
+        self.send(reviewer, "approve", revision=head)
+        current = self.send(admin, "state")["project"]["reviewVersion"]
+        for stale in [{}, {"revision": head, "reviewVersion": before},
+                      {"revision": head - 1, "reviewVersion": current},
+                      {"revision": head, "reviewVersion": True}]:
+            with self.assertRaisesRegex(Failure, "Refresh"):
+                self.send(admin, "policy", required=2, **stale)
+        project = self.send(admin, "state")["project"]
+        self.assertEqual(project["approvals"], ["casey"])
+        self.assertEqual(project["required"], 1)
+        updated = self.send(admin, "policy", revision=head, reviewVersion=current, required=2)
+        self.assertEqual(updated["project"]["approvals"], [])
+        self.assertEqual(updated["project"]["reviewed"], [])
+        self.assertEqual(updated["project"]["required"], 2)
+        changed = updated["project"]["reviewVersion"]
+        self.assertGreater(changed, current)
+        self.send(admin, "policy", revision=head, reviewVersion=changed, required=1)
+        with self.assertRaisesRegex(Failure, "Refresh"):
+            self.send(admin, "policy", revision=head, reviewVersion=current, required=2)
+        self.assertEqual(self.send(admin, "state")["project"]["required"], 1)
 
     def test_isolated_rows_and_roles(self):
         a, b = self.signin(), self.signin("admin")

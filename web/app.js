@@ -823,9 +823,10 @@ document.addEventListener("click", async (e) => {
     }
     if (voteChoices.has(a)) return confirmVote(a);
     if (a === "policy") {
+      const { revision, reviewVersion, approvals } = data.project;
       const required = 3 - data.project.required;
-      if (!confirm(`Require ${required} approval${required === 1 ? "" : "s"}? Changing this policy clears reviews and votes on the current revision.`)) return;
-      return await change(a, { required });
+      if (!confirm(`Require ${required} approval${required === 1 ? "" : "s"}? This clears all reviews and ${approvals.length} vote${approvals.length === 1 ? "" : "s"} on revision ${revision}.`)) return;
+      return await change(a, { required, revision, reviewVersion });
     }
     await change(a, { revision: data.project.revision });
   } catch (err) {

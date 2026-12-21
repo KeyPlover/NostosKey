@@ -939,6 +939,9 @@ def run():
             assert reviewer.locator('dialog [data-a="close"]').evaluate("e => e === document.activeElement")
             reviewer.keyboard.press("Escape")
             reviewer.get_by_text("Pending", exact=True).wait_for()
+        admin = signin("admin")
+        click(admin, "nav:folder")
+        admin.get_by_text("Pending", exact=True).wait_for()
         click(reviewer, "approve")
         reviewer.locator("#cast-vote").click()
         reviewer.get_by_text("Approved", exact=True).wait_for()
@@ -950,8 +953,22 @@ def run():
         reviewer.frame_locator("#personal").locator(
             "input[type=email]:visible"
         ).wait_for()
-        admin = signin("admin")
-        click(admin, "nav:folder")
+        admin.once("dialog", lambda dialog: dialog.accept())
+        click(admin, "policy")
+        admin.get_by_text("Project or reviews changed.", exact=False).wait_for()
+        click(admin, "refresh")
+        admin.get_by_text("Approved", exact=True).wait_for()
+        admin.set_viewport_size({"width": 360, "height": 850})
+        prompts = []
+        def confirm_policy(dialog):
+            prompts.append(dialog.message)
+            dialog.accept()
+        admin.once("dialog", confirm_policy)
+        click(admin, "policy")
+        admin.get_by_text("Require 1 approval", exact=True).wait_for()
+        assert "1 vote on revision" in prompts[0]
+        admin.get_by_text("No votes yet", exact=True).wait_for()
+        admin.set_viewport_size({"width": 1350, "height": 850})
         click(admin, "revisionAudit")
         revision = admin.locator("#audit-revision").input_value()
         assert revision.isdigit() and int(revision) > 1
