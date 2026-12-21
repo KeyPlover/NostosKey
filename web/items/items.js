@@ -407,12 +407,24 @@ function choose() {
   };
   search.focus();
 }
+function numberWebsites() {
+  document.querySelectorAll(".website-row").forEach((el, n) => {
+    const input = el.querySelector("input"), label = el.querySelector("label");
+    input.id = label.htmlFor = n ? "site-" + n : "site";
+    label.textContent = n ? "Website " + (n + 1) : "Primary website";
+    el.querySelector('[data-a="removeSite"]').setAttribute("aria-label", "Remove website " + (n + 1));
+    const promote = el.querySelector('[data-a="primarySite"]');
+    promote.hidden = !n;
+    promote.setAttribute("aria-label", "Make website " + (n + 1) + " primary");
+  });
+}
 function websiteRow(url, source, n) {
   const id = n ? "site-" + n : "site";
   return `<div class="entry website-row">${icon("globe", 17)}
-    <label for="${id}">Website${n ? " " + (n + 1) : ""}</label>
+    <label for="${id}">${n ? "Website " + (n + 1) : "Primary website"}</label>
     <input id="${id}" data-source="${source ?? ""}" value="${esc(url)}"
       placeholder="https://example.com" maxlength="500" spellcheck="false">
+    <button class="icon" type="button" data-a="primarySite" title="Make primary" aria-label="Make website ${n + 1} primary" ${n ? "" : "hidden"}>${icon("back",16)}</button>
     <button class="icon" type="button" aria-label="Remove website ${n + 1}" data-a="removeSite">${icon("close",16)}</button></div>`;
 }
 function websiteEditor(i, suggestion) {
@@ -797,16 +809,24 @@ document.addEventListener("click", async (e) => {
       button.previousElementSibling.querySelector("input").focus();
       return;
     }
+    if (action === "primarySite") {
+      const row = button.closest(".website-row"), input = row.querySelector("input");
+      if (!input.value.trim()) {
+        input.focus();
+        toast("Enter a website first");
+        return;
+      }
+      row.parentElement.prepend(row);
+      numberWebsites();
+      $("#edit").dataset.dirty = "true";
+      input.focus();
+      return;
+    }
     if (action === "removeSite") {
       const row = button.closest(".website-row");
       if (row.querySelector("input").value) $("#edit").dataset.dirty = "true";
       row.remove();
-      document.querySelectorAll(".website-row").forEach((el,n) => {
-        const input = el.querySelector("input"), label = el.querySelector("label");
-        input.id = label.htmlFor = n ? "site-" + n : "site";
-        label.textContent = n ? "Website " + (n + 1) : "Website";
-        el.querySelector("button").setAttribute("aria-label", "Remove website " + (n + 1));
-      });
+      numberWebsites();
       $('[data-a="addSite"]').focus();
       return;
     }

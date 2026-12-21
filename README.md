@@ -67,6 +67,10 @@ Bitwarden secure notes match by title, tag and exact text. Login matches use tit
 
 The browser parses the file in memory and encrypts the login contents before saving to your own Vaultwarden server. The server still sees metadata such as item type and favorite status. This is self-hosted storage. It does not provide device-only offline storage. The disposable preview resets on reload.
 
+### Choose the primary website
+
+Edit a login and use the up arrow beside a secondary website to move it to the top. Save to keep the new order. The other addresses retain their relative order and matching rules. The first website is part of the import matching key, so review a repeated import carefully after changing it.
+
 ### Review saved logins locally
 
 In the unlocked personal vault, open **Security → Reused passwords** to see groups of logins, email accounts and Wi-Fi networks with identical nonempty passwords. The count covers affected items. Change a reused password at the service before updating the saved login. **HTTP websites** lists items with at least one address starting with `http://`, including secondary addresses. Verify the correct destination independently.

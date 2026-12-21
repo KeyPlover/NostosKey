@@ -135,6 +135,8 @@ def stock(browser, alice, click_action):
             frame.locator("#site").fill("https://fieldwork.test")
             click_action(frame, "addSite")
             frame.locator("#site-1").fill("https://alternate.test")
+            frame.get_by_role("button", name="Make website 2 primary").click()
+            assert frame.locator("#site").input_value() == "https://alternate.test"
             frame.locator("#tag").fill("Design")
             click_action(frame, "addTag")
             frame.locator("#extra-tags input").fill("Secondary trial tag")
@@ -178,7 +180,9 @@ def stock(browser, alice, click_action):
             assert frame.locator(".item").count() == 1
             assert frame.locator(".item-tags button").count() == 2
             click_action(frame, "editItem")
-            frame.locator('[data-a="removeSite"]').first.click()
+            assert frame.locator("#site").input_value() == "https://alternate.test"
+            assert frame.locator("#site-1").input_value() == "https://fieldwork.test"
+            frame.locator('[data-a="removeSite"]').last.click()
             assert frame.locator("#site").input_value() == "https://alternate.test"
             assert frame.locator("#tag").input_value() == "Design"
             assert frame.locator("#extra-tags input").input_value() == "Secondary trial tag"
