@@ -942,11 +942,45 @@ function openImport(run) {
       error.textContent = importMessage(problem);
     }
   }
-  submit.onclick = async () => {
-    if (busy || !pending.length || run !== generation) return;
+  submit.onclick = () => {
+    if (busy || !pending.length || run !== generation || $("#confirm-import")) return;
     const boxes = options.querySelectorAll("input");
-    pending = pending.filter((entry, index) => boxes[index].checked);
-    if (!pending.length) return;
+    const chosen = pending.filter((entry, index) => boxes[index].checked);
+    if (!chosen.length) return;
+    const hidden = options.querySelectorAll("label[hidden] input:checked").length;
+    if (chosen.length < 10 && !hidden) return saveSelection(chosen);
+
+    const reviewPage = submit.closest(".migration");
+    reviewPage.hidden = true;
+    const destination = vault.preview ? "this temporary preview" : "your personal vault";
+    modal.insertAdjacentHTML("beforeend", `<section class="migration" id="confirm-import">
+      <h2 id="confirm-title">Confirm import</h2>
+      <p id="confirm-summary">You selected ${chosen.length} of ${pending.length} ready items for ${destination}.
+        ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
+      <p>Saving creates individual items. Stopping later keeps completed saves.</p>
+      <div class="actions"><button id="review-selection" class="border">Back to selection</button>
+      <button id="save-selection" class="primary">Import ${chosen.length} item${chosen.length === 1 ? "" : "s"}</button></div>
+    </section>`);
+    modal.setAttribute("aria-labelledby", "confirm-title");
+    modal.setAttribute("aria-describedby", "confirm-summary");
+    const back = $("#review-selection");
+    back.onclick = () => {
+      $("#confirm-import").remove();
+      modal.setAttribute("aria-labelledby", "import-title");
+      modal.removeAttribute("aria-describedby");
+      reviewPage.hidden = false;
+      submit.focus();
+    };
+    back.focus();
+    $("#save-selection").onclick = () => {
+      if (busy || run !== generation || !back.isConnected) return;
+      modal.setAttribute("aria-labelledby", "import-title");
+      modal.removeAttribute("aria-describedby");
+      return saveSelection(chosen);
+    };
+  };
+  async function saveSelection(chosen) {
+    pending = chosen;
     busy = true;
     input.value = "";
     modal.innerHTML = `<section class="migration">
@@ -1014,7 +1048,7 @@ function openImport(run) {
       input.value = "";
       busy = false;
     }
-  };
+  }
   modal.showModal();
   input.focus();
 }

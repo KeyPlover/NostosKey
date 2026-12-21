@@ -73,6 +73,8 @@ If several kinds of records were skipped, open **Review skipped records** and fi
 
 **Active vault match** means an item in your unlocked vault matches the identifying fields. **File record** points to an earlier entry in this export and shows whether you selected it. Click its record number to find the original without changing your selection. This clears filters if the entry was hidden. If that entry is unchecked, neither copy will be imported. A matching title and login can still have different passwords or notes. Compare both records before saving.
 
+**Confirm import** appears before saving 10 or more items or when a filter hides a selected entry. Review the total and the number hidden. Press Escape or choose **Back to selection** to keep your checkboxes and filters without saving. Smaller batches with no hidden selections start saving when you choose **Import**.
+
 **Stop after current item** is available while there are still more selected records to write. The browser finishes the current write, checks the confirmed saves and reports how many remain. Saved items stay in your vault. To continue, review **Last import**, reopen the original export and check the selection again. The importer skips matches and does not remember earlier exclusions.
 
 The file limits apply before item selection. Review skipped records for field limits. Titles support 100 characters, usernames 180, passwords 256, websites 500, notes 2,000 and tags or folder names 40. Oversized records are skipped without truncation. Larger exports are rejected as a whole. Try a smaller synthetic export from the source application. An unreadable file clears the previous selection and disables import. You can try another file or a built-in sample without closing the dialog.

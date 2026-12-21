@@ -587,6 +587,12 @@ def preview(browser, base):
                 page.locator("#import-favorites").check()
                 assert "Favorite" in page.locator("#import-options label:visible").inner_text()
                 assert page.locator("#import-options input:checked").count() == 2
+                page.locator(".migration .primary").click()
+                assert "hide 1 selected item" in page.locator("#confirm-summary").inner_text()
+                assert page.locator("#review-selection").evaluate("e => e === document.activeElement")
+                page.keyboard.press("Escape")
+                assert page.locator("#import-favorites").is_checked()
+                assert page.locator("#import-options input:checked").count() == 2
                 page.locator("#only-matches").click()
                 page.locator("#import-kind").select_option("note")
                 assert not page.locator("#import-options label:visible").count()
@@ -846,6 +852,25 @@ def preview(browser, base):
         page.locator("#review-import").click()
         page.locator("dialog").wait_for(state="hidden")
         assert page.evaluate("window.writes") == 3
+        # A large selection needs explicit confirmation, even with no filters.
+        page.reload()
+        page.locator(".item").first.wait_for()
+        open_import()
+        page.locator("#csv").set_input_files({
+            "name": "batch.csv", "mimeType": "text/csv",
+            "buffer": ("Account,Login Name,Password,Web Site,Comments\n" +
+                       "".join(f"Item {i},demo,synthetic,,\n" for i in range(10))).encode(),
+        })
+        page.locator(".migration .primary").click()
+        assert "10 of 10" in page.locator("#confirm-summary").inner_text()
+        assert "synthetic" not in page.locator("#confirm-import").inner_text()
+        page.locator("#review-selection").click()
+        assert page.locator("#import-options input:checked").count() == 10
+        assert page.locator(".item").count() == 8
+        page.locator(".migration .primary").click()
+        page.locator("#save-selection").click()
+        page.locator("dialog").wait_for(state="hidden")
+        assert page.locator(".item").count() == 18
         # Hold a single synthetic write in flight while requesting a stop.
         page.reload()
         page.locator(".item").first.wait_for()

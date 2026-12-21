@@ -883,7 +883,8 @@ function keepEditing() {
 modal.addEventListener("cancel", (event) => {
   event.preventDefault();
   if (busy) return;
-  if ($("#discard-choice")) keepEditing();
+  if ($("#review-selection")) $("#review-selection").click();
+  else if ($("#discard-choice")) keepEditing();
   else leaveEditor();
 });
 modal.addEventListener("close", () => {
