@@ -162,7 +162,7 @@ function bitwardenItems(text, existing) {
   };
   for (const [i, record] of data.items.entries()) {
     const skip = (reason, count = "unsupported") => {
-      result.skipped.push({ record: i + 1, reason });
+      result.skipped.push({ record: i + 1, reason, matching: count === "duplicates" });
       result[count]++;
     };
     const note = record?.type === 2;
@@ -473,7 +473,7 @@ function importRows(text, existing, dialect = "") {
     };
     const conflict = match(item);
     if (conflict) {
-      result.skipped.push({ record: index + 1, reason: conflict });
+      result.skipped.push({ record: index + 1, reason: conflict, matching: true });
       result.duplicates++;
       continue;
     }
@@ -620,7 +620,10 @@ function openImport(run) {
       <small>Choose the original exporter’s format to keep passwords intact.</small>
     </div>
     <p role="status"></p>
-    <details hidden><summary>Review skipped records</summary><ul></ul></details>
+    <details hidden><summary>Review skipped records</summary>
+      <select id="skip-filter" aria-label="Filter skipped records" hidden></select>
+      <ul></ul>
+    </details>
     <details id="choose-import" hidden><summary>Choose items</summary>
       <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false" maxlength="100">
       <select id="import-kind" aria-label="Filter items to import">
@@ -651,6 +654,8 @@ function openImport(run) {
     dialect = $("#csv-dialect"),
     status = $(".migration [role=status]"),
     details = $(".migration details"),
+    skipFilter = $("#skip-filter"),
+    skippedList = details.querySelector("ul"),
     picker = $("#choose-import"),
     coverage = $("#import-coverage"),
     checks = $("#import-checks"),
@@ -668,6 +673,11 @@ function openImport(run) {
     error = $(".migration .error");
   let pending = [],
     revision = 0;
+  skipFilter.onchange = () => {
+    for (const row of skippedList.children)
+      row.hidden = !!skipFilter.value && row.dataset.group !== skipFilter.value;
+    skippedList.scrollTop = 0;
+  };
   function category(entry) {
     if (entry.kind === "note") return "note";
     return entry.password ? "login" : "empty";
@@ -759,7 +769,9 @@ function openImport(run) {
     updateSelection();
     details.hidden = true;
     details.open = false;
-    details.querySelector("ul").replaceChildren();
+    skippedList.replaceChildren();
+    skipFilter.replaceChildren();
+    skipFilter.hidden = true;
     submit.disabled = true;
     error.textContent = status.textContent = "";
     if (!file) return;
@@ -792,10 +804,22 @@ function openImport(run) {
           tagFilter.append(new Option(tag ? "Tag · " + tag : "Untagged", ":" + tag));
         tagFilter.hidden = false;
       }
-      for (const { record, reason } of result.skipped) {
+      const groups = new Map();
+      for (const { record, reason, matching } of result.skipped) {
+        const group = reason === passwordConflict ? "Password differences"
+          : reason === detailConflict ? "Other differences"
+          : matching ? "Unchanged matches" : "Unsupported";
+        groups.set(group, (groups.get(group) || 0) + 1);
         const li = document.createElement("li");
         li.textContent = `Record ${record} · ${reason}`;
-        details.querySelector("ul").append(li);
+        li.dataset.group = group;
+        skippedList.append(li);
+      }
+      if (groups.size > 1) {
+        skipFilter.append(new Option("All skipped · " + result.skipped.length, ""));
+        for (const [group, count] of groups)
+          skipFilter.append(new Option(group + " · " + count, group));
+        skipFilter.hidden = false;
       }
       details.hidden = !result.skipped.length;
       status.textContent = `${sample ? "Sample · " : ""}${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matches and unsupported records are skipped.`;

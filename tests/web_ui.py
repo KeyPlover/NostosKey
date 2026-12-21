@@ -580,6 +580,15 @@ def preview(browser, base):
         page.get_by_text("Password differences found", exact=False).wait_for()
         page.get_by_text("Item details differ", exact=False).wait_for()
         page.get_by_text("Review skipped records", exact=True).click()
+        skipped = page.locator("#skip-filter")
+        records = page.locator(".migration li:visible")
+        assert records.count() == 3
+        for group, number in [("Other differences", 2), ("Password differences", 3), ("Unsupported", 4)]:
+            skipped.select_option(group)
+            assert records.count() == 1
+            assert records.inner_text().startswith(f"Record {number} ·")
+        skipped.select_option("")
+        assert records.count() == 3
         page.get_by_text("Tag or folder exceeds the limit of 40 characters", exact=False).wait_for()
         assert "private" not in page.locator(".migration").text_content()
         page.get_by_text("Review skipped records", exact=True).click()
