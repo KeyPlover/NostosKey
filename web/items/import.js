@@ -561,6 +561,30 @@ function reviewInterruption(run) {
   retry.focus();
 }
 
+const importCoverage = new Map([
+  ["1Password", "1Password CSV covers Login and Password items only. Passkeys and linked items are absent. Rows with one-time codes are skipped."],
+  ["Bitwarden", "CSV supports one website per login here. For multiple websites or supported custom fields, try a synthetic personal JSON export."],
+  ["Bitwarden JSON", "Only personal logins and secure notes are supported. Attachments, passkeys and password histories are outside this import."],
+  ["KeePass", "This CSV import reads login fields, comments and groups. It cannot restore attachments or entry history from a KeePass database."],
+  ["KeePassXC", "Groups become tags. Source icons and timestamps are omitted. Rows containing one-time codes are skipped."],
+]);
+
+function selectionTotals(entries) {
+  const totals = {
+    "Logins": 0, "Secure notes": 0, "Websites": 0, "Tagged items": 0,
+    "Favorites": 0, "Text fields": 0, "Hidden fields": 0,
+  };
+  for (const entry of entries) {
+    totals[entry.kind === "note" ? "Secure notes" : "Logins"]++;
+    totals.Websites += entry.sites?.length ?? (entry.site ? 1 : 0);
+    if (entry.tag) totals["Tagged items"]++;
+    if (entry.favorite) totals.Favorites++;
+    for (const field of entry.custom || [])
+      totals[field.type === 1 ? "Hidden fields" : "Text fields"]++;
+  }
+  return totals;
+}
+
 function openImport(run) {
   conceal();
   $("aside").classList.remove("open");
@@ -570,7 +594,7 @@ function openImport(run) {
     <h2 id="import-title">Import items</h2>
     <p>1Password, Bitwarden, KeePass or KeePassXC CSV, or Bitwarden personal JSON. UTF-8 · 500 items · 2 MiB.</p>
     <p>Use invented data only. Exports are readable in plain text. Remove the test file afterwards.</p>
-    <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "Only encrypted vault entries are sent to your self-hosted server."}</p>
+    <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "The file stays here. Your server receives encrypted contents and metadata such as item type and favorite status when you save."}</p>
     <div class="samples" role="group" aria-label="Try a sample export">
       <span>Try a sample</span>
       <button>1Password</button><button>Bitwarden</button><button>KeePass</button>
@@ -600,6 +624,9 @@ function openImport(run) {
       <button id="only-matches" hidden>Select only matches</button>
       <label><input id="select-import" type="checkbox"> Select all items</label>
       <div id="import-options"></div></details>
+    <details id="import-coverage" hidden><summary>What will transfer?</summary>
+      <p></p><dl></dl><small>These counts cover selected items only. Compare them with your source vault before saving.</small>
+    </details>
     <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
   const input = $("#csv"),
@@ -608,6 +635,7 @@ function openImport(run) {
     status = $(".migration [role=status]"),
     details = $(".migration details"),
     picker = $("#choose-import"),
+    coverage = $("#import-coverage"),
     all = $("#select-import"),
     search = $("#import-search"),
     kind = $("#import-kind"),
@@ -624,7 +652,19 @@ function openImport(run) {
     return entry.password ? "login" : "empty";
   }
   function updateSelection() {
-    const count = options.querySelectorAll(":checked").length;
+    const chosen = pending.filter((entry, index) => options.children[index].firstElementChild.checked);
+    const count = chosen.length;
+    const totals = coverage.querySelector("dl");
+    totals.replaceChildren();
+    if (pending.length) {
+      for (const [label, value] of Object.entries(selectionTotals(chosen))) {
+        const name = document.createElement("dt");
+        const number = document.createElement("dd");
+        name.textContent = label;
+        number.textContent = value;
+        totals.append(name, number);
+      }
+    }
     const term = search.value.trim().toLowerCase();
     const filterTag = tagFilter.selectedIndex > 0;
     const filtered = !!(term || kind.value || filterTag);
@@ -678,6 +718,9 @@ function openImport(run) {
     pending = [];
     picker.hidden = true;
     picker.open = false;
+    coverage.hidden = true;
+    coverage.open = false;
+    coverage.querySelector("p").textContent = "";
     search.value = kind.value = "";
     tagFilter.replaceChildren();
     tagFilter.hidden = true;
@@ -753,6 +796,8 @@ function openImport(run) {
         options.append(label);
       }
       picker.hidden = !pending.length;
+      coverage.querySelector("p").textContent = importCoverage.get(result.source);
+      coverage.hidden = false;
       updateSelection();
     } catch (problem) {
       if (run !== generation || !input.isConnected || current !== revision) return;
@@ -769,7 +814,7 @@ function openImport(run) {
     const boxes = options.querySelectorAll("input");
     pending = pending.filter((entry, index) => boxes[index].checked);
     if (!pending.length) return;
-    picker.hidden = true;
+    picker.hidden = coverage.hidden = true;
     tagFilter.replaceChildren();
     options.replaceChildren();
     format.hidden = samples.hidden = true;

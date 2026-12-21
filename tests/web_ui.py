@@ -250,6 +250,10 @@ def stock(browser, alice, click_action):
                 "buffer": json.dumps(export).encode(),
             })
             frame.locator("#choose-import summary").click()
+            frame.locator("#import-coverage summary").click()
+            assert frame.locator("#import-coverage dd").all_inner_texts() == [
+                "1", "0", "2", "1", "1", "0", "1",
+            ]
             for marker in ("Imported hidden marker", "Migration field", "Imported note marker"):
                 assert marker not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
@@ -481,6 +485,11 @@ def preview(browser, base):
                 has_text=f"Sample · {source}"
             ).wait_for()
             assert page.locator("#import-options input").count() == count
+            page.locator("#import-coverage summary").click()
+            totals = page.locator("#import-coverage dd").all_inner_texts()
+            assert totals[:3] == ["1", str(count - 1), "1"]
+            if source == "1Password":
+                assert "Passkeys" in page.locator("#import-coverage").inner_text()
         assert len(requests) == before_samples
         page.locator("#csv").set_input_files({
             "name": "sample.csv",
@@ -528,11 +537,14 @@ def preview(browser, base):
         assert "1 selected outside" in page.locator("#import-matches").inner_text()
         assert page.locator("#import-options label:visible").count() == 1
         page.locator("#only-matches").click()
+        page.locator("#import-coverage summary").click()
+        assert page.locator("#import-coverage dd").all_inner_texts()[:4] == ["1", "0", "1", "1"]
         assert page.locator("#import-options input:checked").count() == 1
         page.locator("#import-search").clear()
         assert page.locator("#import-options label:visible").count() == 2
         page.locator("#select-import").check()
         page.locator("#select-import").uncheck()
+        assert page.locator("#import-coverage dd").all_inner_texts() == ["0"] * 7
         assert page.locator(".migration .primary").is_disabled()
         page.locator("#import-options input").last.check()
         assert page.locator("#select-import").evaluate("e => e.indeterminate")
