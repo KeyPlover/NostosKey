@@ -85,6 +85,12 @@ The copy button beside a login field or note writes its value to the system clip
 
 Expand **Password options** in the login, email or Wi-Fi editor. Set a length from 16 to 128 and enter only the ASCII punctuation the site accepts in **Allowed symbols**. Repeating a symbol does not increase its chance of selection. Turn off **Symbols** for a letters-and-digits policy. Both letter cases and every enabled group are required. Changing options leaves the password untouched until you choose **Generate**. Options reset when the editor closes.
 
+### Generate a passphrase
+
+In the login editor, open **Password options**, select **Passphrase**, choose 6–12 words and a separator, then click **Generate**. The browser draws words locally. Changing the options leaves your draft intact. **Undo password generation** restores the original value before you edit it manually.
+
+The bundled [EFF Long Wordlist](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) by the Electronic Frontier Foundation is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). NostosKey removes the dice indices and reformats whitespace, preserving all 7,776 words in their original order. See [EFF’s guide](https://www.eff.org/dice).
+
 ### Undo a generated password
 
 Use **Undo password generation** to restore the value from before the first press of **Generate** in a series. The browser keeps this one value in the open editor. Typing a password, saving, discarding the draft or locking the vault ends the undo opportunity. This does not change the password at the original website.

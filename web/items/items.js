@@ -258,10 +258,28 @@ function generate(length = 24, numbers = true, symbols = true, avoid = true, all
       return candidate;
   }
 }
+function generatePhrase(count, separator) {
+  if (!Number.isInteger(count) || count < 6 || count > 12 ||
+      ![".", "_", " "].includes(separator) || phraseWords.length !== 7776) throw Error();
+  // Reject the incomplete final interval so all words have equal probability.
+  const limit = 65536 - (65536 % phraseWords.length);
+  const draw = new Uint16Array(1);
+  return Array.from({ length: count }, () => {
+    do { crypto.getRandomValues(draw); } while (draw[0] >= limit);
+    return phraseWords[draw[0] % phraseWords.length];
+  }).join(separator);
+}
 function generatorOptions() {
   return `<button type="button" class="undo-generation" hidden>Undo password generation</button>
     <details class="password-options">
-    <summary>Password options · <span id="size-label">24</span> characters</summary>
+    <summary>Password options · <span id="size-label">24 characters</span></summary>
+    <label>Generate<select id="generator-mode"><option value="random">Characters</option><option value="phrase">Passphrase</option></select></label>
+    <div id="phrase-options" hidden>
+      <label>Words<input id="word-count" type="range" min="6" max="12" value="8"></label>
+      <label>Separator<select id="separator"><option value=".">Period</option><option value="_">Underscore</option><option value=" ">Space</option></select></label>
+      <small>Choose Generate to replace the password with random words from the EFF Long Wordlist stored in this app.</small>
+    </div>
+    <div id="character-options">
     <label>Length<input id="size" type="range" min="16" max="128" value="24"></label>
     <label><input id="numbers" type="checkbox" checked> Numbers</label>
     <label><input id="symbols" type="checkbox" checked> Symbols</label>
@@ -269,6 +287,7 @@ function generatorOptions() {
     <div id="symbols-error" role="alert"></div>
     <label><input id="avoid" type="checkbox" checked> Avoid similar characters</label>
     <small>Includes upper and lowercase letters. Choose Generate to replace the password.</small>
+    </div>
   </details>`;
 }
 // Keep only the pre-generation value on this editor's undo handler.
@@ -981,12 +1000,15 @@ document.addEventListener("click", async (e) => {
     if (action === "removeSite") return removeDraftRow(button.closest(".website-row"), "site");
     if (action === "generate") {
       const allowed = $("#allowed-symbols");
-      if ($("#symbols").checked && !validSymbols(allowed.value)) {
+      const phrase = $("#generator-mode").value === "phrase";
+      if (!phrase && $("#symbols").checked && !validSymbols(allowed.value)) {
         $(".password-options").open = true;
         allowed.focus();
         return;
       }
-      const password = generate(
+      const password = phrase ? generatePhrase(
+        $("#word-count").valueAsNumber, $("#separator").value,
+      ) : generate(
         $("#size").valueAsNumber, $("#numbers").checked,
         $("#symbols").checked, $("#avoid").checked, allowed.value,
       );
@@ -1109,7 +1131,11 @@ document.addEventListener("change", (e) => {
 document.addEventListener("input", (e) => {
   resetTimer();
   if (e.target.closest(".password-options")) {
-    $("#size-label").textContent = $("#size").value;
+    const phrase = $("#generator-mode").value === "phrase";
+    $("#phrase-options").hidden = !phrase;
+    $("#character-options").hidden = phrase;
+    $("#size-label").textContent = phrase
+      ? $("#word-count").value + " words" : $("#size").value + " characters";
     const allowed = $("#allowed-symbols");
     allowed.disabled = !$("#symbols").checked;
     const invalid = !allowed.disabled && !validSymbols(allowed.value);

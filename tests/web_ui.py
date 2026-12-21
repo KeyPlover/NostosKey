@@ -157,8 +157,11 @@ def stock(browser, alice, click_action):
             for n, value in enumerate(("Alias", "Desk", "Private field label", "Synthetic hidden marker")):
                 custom.nth(n).fill(value)
             assert "Synthetic hidden marker" not in frame.locator("#edit").inner_html()
+            frame.locator(".password-options summary").click()
+            frame.locator("#generator-mode").select_option("phrase")
             click_action(frame, "generate")
             generated = frame.locator("#password").input_value()
+            assert len(generated.split(".")) == 8
             frame.locator("#edit .primary").click()
             frame.get_by_role("heading", name="Studio desk").wait_for(timeout=6000)
             click_action(frame, "lock")
@@ -466,6 +469,16 @@ def preview(browser, base):
             page.locator('[data-a="generate"]').click()
             assert allowed.get_attribute("aria-invalid") == "true"
             assert page.locator("#password").input_value() == generated
+        mode = page.locator("#generator-mode")
+        mode.select_option("phrase")
+        assert page.locator("#password").input_value() == generated
+        page.locator('[data-a="generate"]').click()
+        assert len(page.locator("#password").input_value().split(".")) == 8
+        page.locator("#word-count").press("End")
+        page.locator("#separator").select_option("_")
+        page.locator('[data-a="generate"]').click()
+        assert len(page.locator("#password").input_value().split("_")) == 12
+        mode.select_option("random")
         allowed.fill("+++")
         page.locator("#size").press("Home")
         page.locator('[data-a="generate"]').click()

@@ -755,6 +755,14 @@ aside button[data-view="untagged"] svg {
 #allowed-symbols:disabled { opacity: .5 }
 #symbols-error { color: #ffb59e }
 #symbols-error:empty { display: none }
+.password-options select {
+  min-width: 0;
+  padding: 6px;
+  color: #daebf9;
+  background: #192433;
+  border: 1px solid #456077;
+  border-radius: 6px;
+}
 .password-options small { font-size: 12px }
 .vault-filters {
   display: grid;
