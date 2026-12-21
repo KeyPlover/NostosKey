@@ -70,10 +70,29 @@ window.studio = {
     });
   },
   async start() {
-    const { first } = await api("welcome");
-    if (!$("#login")) return;
+    document.title = "Opening workspace · NostosKey";
+    root.innerHTML = `<div class="login"><div class="loginbox welcome-check">
+      ${brand}<div role="status"><h1>Opening your workspace…</h1></div>
+    </div></div>`;
+    const panel = $(".welcome-check");
+    let first;
+    try {
+      const result = await api("welcome", {}, AbortSignal.timeout(12000));
+      if (typeof result.first !== "boolean") throw Error("Invalid setup status");
+      first = result.first;
+    } catch {
+      if (!panel.isConnected) return;
+      document.title = "Connection problem · NostosKey";
+      panel.innerHTML = `${brand}<h1>Can’t open your workspace</h1>
+        <p class="muted" role="alert">Check your connection to the workspace network and try again.</p>
+        <button class="primary" type="button">Try again</button>`;
+      panel.querySelector("button").onclick = () => this.start();
+      return;
+    }
+    if (!panel.isConnected) return;
     if (first) return this.join(true);
-    if ($("#passkey-login")) return;
+    document.title = "Sign in · NostosKey";
+    renderLogin();
     $("#login .muted").outerHTML =
       `<button id="passkey-login" class="border" type="button">${icon("key", 19)} Sign in with a passkey</button><details class="pk-help"><summary>How do I set up a passkey?</summary>Sign in with your password and second factor. Open <strong>Sessions → Add passkey</strong> and follow the prompts on your device.</details><div class="pk-divider">or use your password</div>`;
     const login = $("#login"),

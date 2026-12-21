@@ -12,16 +12,17 @@ function toast(message) {
   $("#toast").textContent = message;
   timer = setTimeout(() => ($("#toast").textContent = ""), 2900);
 }
-async function api(action, body = {}) {
+async function api(action, body = {}, signal) {
   const run = epoch;
   const response = await fetch("/api/" + action, {
+    signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, session: data?.sid }),
   });
   const value = await response.json();
   if (run !== epoch) throw Error("Session changed");
-  if (response.status === 401) {
+  if (response.status === 401 && action !== "welcome") {
     signedOut();
     throw Error("Sign in to continue");
   }
@@ -42,7 +43,7 @@ async function closeVault(next = "vault") {
   history.replaceState(null, "", next === "vault" ? "/" : "/#" + next);
   location.reload();
 }
-function signedOut() {
+function signedOut(showForm = true) {
   if ($("#personal")) return closeVault();
   epoch++;
   data = null;
@@ -51,6 +52,11 @@ function signedOut() {
   modal.close();
   modal.innerHTML = "";
   $("#toast").textContent = "";
+  if (!showForm) return;
+  if (window.studio) return window.studio.start();
+  renderLogin();
+}
+function renderLogin() {
   root.innerHTML = `<div class="login signin"><div class="signin-panel">
   <div class="homeward">${brand}<p>Find your<br>way <em>back.</em></p>
   <div>Sign in to your workspace first. Your personal vault stays locked until you unlock it separately.</div>
@@ -86,7 +92,6 @@ function signedOut() {
         : "Sign in";
   };
   $("#method").onchange();
-  window.studio?.start().catch(() => toast("Setup unavailable"));
 }
 function input(name, label, value, max, type = "text") {
   return `<label class="fieldlabel" for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" maxlength="${max}" value="${esc(value)}" ${["title", "name", "password"].includes(name) ? "required" : ""}>`;
@@ -431,7 +436,7 @@ async function keyFlow(purpose, fields) {
   }
   if (!result.recovery) return change("state");
   const accountName = data?.name || fields.name;
-  signedOut();
+  signedOut(false);
   root.innerHTML = `<div class="login"><div class="loginbox">${brand}<h1>Save your recovery code</h1><p class="muted">This view closes in two minutes. Keep this single-use code offline, separate from your password. Use it with your password to replace a lost key, or with your key to reset a password. It cannot unlock Vaultwarden.</p><code id="recovery"></code><button class="primary" data-a="done">I saved my code</button></div></div>`;
   const display = $("#recovery");
   display.textContent = result.recovery;
@@ -580,6 +585,6 @@ setInterval(async () => {
     }
 }, 10000);
 change("state").catch(() => {
-  if (!$("#login")) signedOut();
+  if (!epoch) signedOut();
   $("#toast").textContent = "";
 });

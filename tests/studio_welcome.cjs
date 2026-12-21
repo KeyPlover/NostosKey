@@ -1,0 +1,72 @@
+// Run with Playwright and its Chromium browser installed. All requests are intercepted.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
+const assets = {
+  "/ui.js": "web/items/ui.js",
+  "/app.js": "web/app.js",
+  "/style.css": "web/style.css",
+  "/kit.js": "studio/kit.js",
+  "/setup.js": "studio/setup.js",
+};
+async function exercise(browser, width, scenario) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  page.setDefaultTimeout(4000);
+  let release, calls = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    assert.equal(url.origin, "https://workspace.test");
+    const file = url.pathname;
+    if (file === "/") {
+      const body = fs.readFileSync(path.join(root, "web/index.html"), "utf8")
+        .replace('<script defer src="/app.js"', '<script defer src="/kit.js"></script><script defer src="/setup.js"></script><script defer src="/app.js"');
+      return route.fulfill({ contentType: "text/html", body });
+    }
+    if (file === "/api/state") return route.fulfill({ status: 401, json: {} });
+    if (file === "/api/welcome") {
+      calls++;
+      await gate;
+      if (calls === 1 && scenario === "retry")
+        return route.fulfill({ status: 401, json: {} });
+      return route.fulfill({ json: { first: scenario === "owner" } });
+    }
+    if (assets[file]) return route.fulfill({ path: path.join(root, assets[file]) });
+    return route.abort();
+  });
+  const pending = page.waitForRequest("**/api/welcome");
+  await page.goto("https://workspace.test/");
+  await pending;
+  try {
+    assert.equal(await page.locator("form").count(), 0, "premature credentials form");
+    assert.equal(await page.getByRole("status").filter({hasText: "Opening"}).count(), 1);
+  } finally { release(); }
+  if (scenario === "retry") {
+    const retry = page.getByRole("button", { name: "Try again" });
+    await retry.waitFor();
+    assert.equal(calls, 1);
+    assert.equal(await page.locator("form").count(), 0);
+    await page.keyboard.press("Tab");
+    assert(await retry.evaluate((e) => e === document.activeElement));
+    await page.keyboard.press("Enter");
+  }
+  await page.locator(scenario === "owner" ? "#confirm" : "#passkey-login").waitFor();
+  assert.equal(await page.locator("form").count(), 1);
+  assert.equal(calls, scenario === "retry" ? 2 : 1);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+  try {
+    for (const width of [360, 1440])
+      for (const scenario of ["owner", "member", "retry"])
+        await exercise(browser, width, scenario);
+    console.log("Delayed owner, member and keyboard retry checks passed at both widths");
+  } finally { await browser.close(); }
+})();

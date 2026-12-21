@@ -1749,3 +1749,19 @@ textarea {
   .signin #login .brand {display:flex;margin-bottom:22px}
   .desk .signin {padding:12px}
 }
+.desk .welcome-check [role="status"] h1 {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.desk .welcome-check .primary {
+  width: 100%;
+  color: #102841;
+  background: #83e4d4;
+}
+.desk .welcome-check .primary:focus-visible {
+  outline: 2px solid #83e4d4;
+  outline-offset: 3px;
+}
