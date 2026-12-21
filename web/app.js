@@ -257,6 +257,37 @@ function revisionChanges(p) {
       <small>Now</small><code>${show(p.fields[k])}</code></div></div>`).join("")}
   </details>`;
 }
+const voteChoices = new Map([
+  ["approve", ["Approve", "Your vote counts toward approval. It won’t deploy changes."]],
+  ["request-changes", ["Request changes", "Review stops until an editor saves a new revision."]],
+  ["withdraw", ["Withdraw vote", "Your approval will no longer count toward the required total."]],
+]);
+function confirmVote(action) {
+  const project = data.project;
+  const [label, consequence] = voteChoices.get(action);
+  const environment = project.environment === "dev" ? "Development" : cap(project.environment);
+  modal.innerHTML = `<section class="vote-review">
+    <h2 id="vote-title">${label} for revision ${esc(String(project.revision))}?</h2>
+    <p>${esc(project.title || "Demo")} · ${esc(environment)} · By ${esc(cap(project.author))}</p>
+    <p>${project.approvals.length} of ${project.required} approvals recorded. ${consequence}</p>
+    ${revisionChanges(project)}
+    <div class="row wrap"><button class="border" data-a="close">Cancel</button>
+    <button class="primary" id="cast-vote">${label}</button></div></section>`;
+  modal.setAttribute("aria-labelledby", "vote-title");
+  modal.addEventListener("close", () => modal.removeAttribute("aria-labelledby"), { once: true });
+  modal.showModal();
+  modal.querySelector('[data-a="close"]').focus();
+  $("#cast-vote").onclick = async event => {
+    event.currentTarget.disabled = true;
+    modal.close();
+    if (data?.project !== project) return toast("Project changed. Review it again.");
+    try {
+      await change(action, { revision: project.revision });
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+}
 function reviewHint(p) {
   const author = p.author === data.name;
   if (p.status === "draft") return author
@@ -790,6 +821,7 @@ document.addEventListener("click", async (e) => {
         await change(a, { member: v });
       return;
     }
+    if (voteChoices.has(a)) return confirmVote(a);
     if (a === "policy") {
       const required = 3 - data.project.required;
       if (!confirm(`Require ${required} approval${required === 1 ? "" : "s"}? Changing this policy clears reviews and votes on the current revision.`)) return;
