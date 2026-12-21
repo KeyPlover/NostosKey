@@ -37,7 +37,8 @@ function list() {
   const active = query || typeFilter || fieldFilter;
   $('[data-a="resetSearch"]').disabled = !active;
   $("#results").textContent = active ? `${items.length} ${items.length === 1 ? "match" : "matches"}` : "";
-  $(".search input").placeholder = fieldFilter ? "Search by " + searchFields[fieldFilter].toLowerCase() : "Search personal vault";
+  $("#field-filter").hidden = $("#type-filter").hidden = view === "trash";
+  $(".search input").placeholder = view === "trash" ? "Search deleted titles" : fieldFilter ? "Search by " + searchFields[fieldFilter].toLowerCase() : "Search personal vault";
   items.sort((a, b) =>
     ordered
       ? a.title.localeCompare(b.title)
@@ -63,10 +64,12 @@ function list() {
     items
       .map(
         (i) =>
-          `${heading(i)}<button aria-pressed="${i.id === selected}" class="item ${i.id === selected ? "selected" : ""}" data-a="item:${esc(i.id)}">${mark(i)}<span><strong>${esc(i.title)}</strong><small>${esc(i.username || i.site || formats[i.kind || "login"][0])}</small></span>${i.favorite ? `<span class="gold">${icon("star", 15)}</span>` : ""}</button>`,
+          `${heading(i)}<button aria-pressed="${i.id === selected}" class="item ${i.id === selected ? "selected" : ""}" data-a="item:${esc(i.id)}">${mark(i)}<span><strong>${esc(i.title)}</strong><small>${esc(i.deleted ? "Moved to trash" : i.username || i.site || formats[i.kind || "login"][0])}</small></span>${i.favorite ? `<span class="gold">${icon("star", 15)}</span>` : ""}</button>`,
       )
       .join("") ||
-    (view === "http" && !active
+    (view === "trash"
+      ? `<p class="empty">${active ? "No deleted titles match." : "No items available to restore."}</p>`
+      : view === "http" && !active
       ? '<p class="empty">No saved addresses start with http://.</p>'
       : view === "reuse" && !reused.size
       ? '<p class="empty">No repeated passwords found in logins, email accounts or Wi-Fi networks.</p>'
@@ -82,6 +85,12 @@ function list() {
       : '<p class="empty">Select an item to see its details.</p>');
 }
 function detail(i) {
+  if (i.deleted)
+    return `<div class="content trash-detail">
+      <div class="summary row">${icon("history", 25)}<h1>${esc(i.title)}</h1></div>
+      <p>Moved to trash ${time(Date.parse(i.updated) / 1000)}</p>
+      <p>Restore this item to view or edit it. Items in trash may expire under your server’s retention policy.</p>
+      <button class="primary" data-a="restore">Restore item</button></div>`;
   const [label, symbol, user, secret] = formats[i.kind || "login"];
   const field = (title, value, action) =>
     `<div class="data between"><div><small>${title}</small><div class="value">${esc(value || "—")}</div></div>${value ? btn("copy:" + action, "copy", "Copy " + title.toLowerCase()) : ""}</div>`;
@@ -100,6 +109,7 @@ function detail(i) {
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
 }
 let items = [],
+  trash = [],
   view = "vault",
   selected,
   ordered = false,
@@ -199,6 +209,7 @@ function hasHttp(item) {
   return websites(item).some(site => plainHttp(site.url));
 }
 function title() {
+  if (view === "trash") return "Trash";
   if (view === "http") return "HTTP websites";
   if (view === "reuse") return "Reused passwords";
   return view === "vault"
@@ -210,6 +221,7 @@ function title() {
         : view.slice(4);
 }
 function itemsInView() {
+  if (view === "trash") return trash;
   if (view === "http") return items.filter(hasHttp);
   if (view === "reuse") return items.filter(i => reused.has(i.id));
   return items.filter(
@@ -233,6 +245,7 @@ function shell() {
   <div class="actions">${btn("sync", "refresh", "Refresh items")}<button class="primary" data-a="new" aria-label="New item">${icon("plus")}<span class="newlabel">New item</span></button></div></header>
   <aside><div class="profile"><span class="avatar">${esc(account[0].toUpperCase())}</span><div><strong>Personal vault</strong><small>${esc(account)}</small></div>${btn("menu", "close", "Close menu", "mobile icon")}</div>
   <div class="sidebar-nav">${nav("vault", "vault", "All items", items.length)}${nav("star", "star", "Favorites", items.filter((i) => i.favorite).length)}
+  ${nav("trash", "history", "Trash", trash.length)}
   <p class="navlabel">Security</p>
   ${nav("reuse", "shield", "Reused passwords", reused.size)}
   ${nav("http", "globe", "HTTP websites", items.filter(hasHttp).length)}
@@ -255,6 +268,7 @@ function lock() {
   clearTimeout(mask);
   vault.lock();
   items = [];
+  trash = [];
   reused.clear();
   selected = null;
   view = "vault";
@@ -278,7 +292,8 @@ function lock() {
 async function refresh(run) {
   const next = await vault.read();
   if (run !== generation) return;
-  items = next;
+  trash = next.filter(i => i.deleted);
+  items = next.filter(i => !i.deleted);
   reused = passwordGroups(items);
   shell();
   resetTimer();
@@ -409,7 +424,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…">${esc(i?.notes)}</textarea></div>
     ${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
     <datalist id="tag-options">${tagOptions.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>
-    ${i ? '<button type="button" class="danger" data-a="delete">Remove item</button>' : ""}
+    ${i ? '<button type="button" class="danger" data-a="delete">Move to trash</button>' : ""}
     <p class="error" role="alert"></p></div>
     <div class="edit-foot"><span>${icon("vault", 16)} Personal vault</span><button type="button" class="icon" data-a="cancel">Cancel</button><button class="primary">Save</button></div></form>`;
   modal.dataset.id = i?.id || "";
@@ -598,7 +613,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const [action, value] = button.dataset.a.split(":"),
-    item = items.find(
+    item = (view === "trash" ? trash : items).find(
       (i) => i.id === (modal.open ? modal.dataset.id : selected),
     ),
     run = generation;
@@ -714,6 +729,19 @@ document.addEventListener("click", async (e) => {
       return;
     }
     busy = true;
+    if (action === "restore" && item?.deleted) {
+      await vault.restore(item);
+      if (run !== generation) return;
+      selected = item.id;
+      view = "vault";
+      resetSearch();
+      await refresh(run);
+      if (run === generation && selected === item.id) {
+        $(".split").classList.add("viewing");
+        toast("Item restored");
+      }
+      return;
+    }
     if (action === "favorite") {
       const showing = $(".split").classList.contains("viewing");
       await vault.save({ ...item, favorite: !item.favorite, updated: null });
@@ -722,9 +750,7 @@ document.addEventListener("click", async (e) => {
         $(".split")?.classList.add("viewing");
     }
     if (action === "delete") {
-      button.textContent = vault.preview
-        ? "Confirm remove from preview"
-        : "Confirm move to trash";
+      button.textContent = "Confirm move to trash";
       button.dataset.a = "confirmDelete";
       return;
     }

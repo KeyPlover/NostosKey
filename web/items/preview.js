@@ -78,18 +78,23 @@ const vault = (() => {
     },
     async read() {
       return Promise.all(
-        [...records.values()].map(async ({ iv, sealed }) =>
-          JSON.parse(
+        [...records.values()].map(async ({ iv, sealed, deleted }) => {
+          const item = JSON.parse(
             new TextDecoder().decode(
               await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, sealed),
             ),
-          ),
-        ),
+          );
+          return deleted ? {id:item.id, title:item.title, updated:deleted, deleted:true} : item;
+        }),
       );
     },
     save,
     async remove(item) {
-      records.delete(item.id);
+      const record = records.get(item.id);
+      record.deleted = new Date().toISOString();
+    },
+    async restore(item) {
+      delete records.get(item.id).deleted;
     },
     lock() {
       records.clear();

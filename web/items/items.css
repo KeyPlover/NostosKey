@@ -781,3 +781,7 @@ aside button[data-view="untagged"] svg {
 #choose-import input { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #83e4d4 }
 #import-options { max-height: 24dvh; overflow: auto; border-top: 1px solid #456077 }
 .reuse-info { margin: 4px 10px 12px; font-size: 13px; line-height: 1.5; color: #b6cadd }
+.trash-detail p { color: #b6cadd; margin: 16px 0; line-height: 1.5 }
+.trash-detail .primary { background: #83e4d4; color: #102841 }
+.vault-filters:has(#type-filter[hidden]) { display: flex; justify-content: flex-end; padding-bottom: 4px }
+.vault-filters:has(#type-filter[hidden]) button:disabled { display: none }

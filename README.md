@@ -69,3 +69,7 @@ The browser parses the file in memory and encrypts the login contents before sav
 In the unlocked personal vault, open **Security → Reused passwords** to see groups of logins, email accounts and Wi-Fi networks with identical nonempty passwords. The count covers affected items. Change a reused password at the service before updating the saved login. **HTTP websites** lists items with at least one address starting with `http://`, including secondary addresses. Verify the correct destination independently.
 
 Both checks run in the browser on unlocked data. They do not contact saved addresses or breach services. Neither check establishes password strength or whether a password has been compromised.
+
+### Restore an item
+
+Choose **Edit → Move to trash**, then confirm. Open **Trash** to search supported, editable personal items by title. Select **Restore item** to return one to the active vault. The client asks the server to restore the original encrypted record by ID. The trash view does not show passwords or notes, and deleted items stay out of normal search and security reports. Availability depends on server retention. Keep separate backups.

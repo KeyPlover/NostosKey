@@ -234,7 +234,6 @@ const vault = (() => {
       items = [];
     for (const c of result.ciphers) {
       if (
-        c.deletedDate ||
         c.archivedDate ||
         c.organizationId ||
         c.reprompt ||
@@ -249,6 +248,15 @@ const vault = (() => {
       const key = c.key ? await keys(await open(s.key, c.key)) : s.key;
       const field = async (value) =>
         value == null ? "" : text.decode(await open(key, value));
+      if (c.deletedDate) {
+        // Only decrypt the title for Trash. Restore by ID without resaving fields.
+        if (c.edit === true) {
+          const item = { id: c.id, title: await field(c.name), deleted: true, updated: c.deletedDate };
+          records.set(c.id, { c });
+          items.push(item);
+        }
+        continue;
+      }
       let kind = c.type === 2 ? "note" : "login";
       let tag = "",
         tagIndex = -1;
@@ -294,7 +302,7 @@ const vault = (() => {
   async function save(item) {
     const s = session,
       existing = s.records.get(item.id);
-    require(!item.id || existing?.c.edit === true);
+    require(!item.id || (existing?.c.edit === true && !existing.c.deletedDate));
     let key = existing?.key,
       wrapped = existing?.c.key;
     if (!existing) {
@@ -371,7 +379,7 @@ const vault = (() => {
   async function remove(item) {
     const s = session,
       record = s.records.get(item.id);
-    require(record?.c.edit === true);
+    require(record?.c.edit === true && !record.c.deletedDate);
     await api(
       "/api/ciphers/" + record.c.id + "/delete",
       "PUT",
@@ -379,5 +387,10 @@ const vault = (() => {
       s.token,
     );
   }
-  return { register, unlock, read, save, remove, lock };
+  async function restore(item) {
+    const s = session, record = s.records.get(item.id);
+    require(record?.c.edit === true && record.c.deletedDate);
+    await api("/api/ciphers/" + record.c.id + "/restore", "PUT", undefined, s.token);
+  }
+  return { register, unlock, read, save, remove, restore, lock };
 })();

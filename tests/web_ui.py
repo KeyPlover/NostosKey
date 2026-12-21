@@ -210,6 +210,19 @@ def stock(browser, alice, click_action):
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             assert frame.locator('[data-view="reuse"] .count').inner_text() == "0"
+            frame.locator('[data-view="trash"]').click()
+            frame.locator(".item").filter(has_text="JSON trial").click()
+            assert frame.locator('[data-a="restore"]').is_visible()
+            assert not frame.locator('[data-a="reveal"],[data-a="editItem"]').count()
+            assert "secondary.test" not in frame.locator("body").inner_text()
+            click_action(frame, "restore")
+            frame.get_by_text("https://secondary.test", exact=True).wait_for(timeout=6000)
+            click_action(frame, "reveal")
+            assert frame.locator(".password").inner_text() == secret
+            click_action(frame, "editItem")
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             frame.locator("#toast").wait_for(state="hidden")
             if Path("/shots").is_dir():
                 alice.screenshot(path="/shots/live-custom.png")
