@@ -947,33 +947,60 @@ function openImport(run) {
     const boxes = options.querySelectorAll("input");
     pending = pending.filter((entry, index) => boxes[index].checked);
     if (!pending.length) return;
-    picker.hidden = checks.hidden = coverage.hidden = true;
-    tagFilter.replaceChildren();
-    options.replaceChildren();
-    format.hidden = samples.hidden = true;
-    dialect.disabled = true;
-    busy = input.disabled = submit.disabled = true;
+    busy = true;
+    input.value = "";
+    modal.innerHTML = `<section class="migration">
+      <h2 id="import-title">Importing items</h2>
+      <p role="status"></p>
+      <div class="actions"><button id="stop-import" class="border">Stop after current item</button></div>
+    </section>`;
+    const progress = $(".migration [role=status]");
+    const stop = $("#stop-import");
+    let stopping = false;
+    stop.hidden = pending.length < 2;
+    if (!stop.hidden) stop.focus();
+    stop.onclick = () => {
+      stopping = stop.disabled = true;
+      progress.textContent = "Finishing the current item before stopping…";
+    };
     const ids = [];
     let saved = 0;
     lastImport.clear();
     try {
       for (const entry of pending) {
         if (run !== generation) return;
-        status.textContent = `Importing ${saved + 1} of ${pending.length}…`;
+        stop.hidden = saved + 1 === pending.length;
+        progress.textContent = `Importing ${saved + 1} of ${pending.length}…`;
         const id = await vault.save(entry);
         if (run !== generation) return;
         // Never persist the file name, source, or batch membership.
         ids.push(id);
         lastImport.add(id);
         saved++;
+        if (stopping) break;
       }
-      if (run !== generation) return;
+      stop.hidden = true;
+      progress.textContent = "Checking saved items…";
+      // Only confirmed writes are eligible for verification. A failed write
+      // still enters the uncertain-response path with the full selection.
+      const remaining = pending.length - saved;
+      pending.length = saved;
       await refresh(run, true);
       if (run !== generation) return;
       const verified = verifiedImports(pending, ids, items);
       if (verified !== saved) {
         interruptedImport = { saved, total: pending.length, verified };
         reviewInterruption(run);
+        return;
+      }
+      if (remaining) {
+        modal.innerHTML = `<section class="migration">
+          <h2 id="import-title">Import stopped</h2>
+          <p role="status">${saved} saved and verified. ${remaining} remaining.</p>
+          <p>Review Last import. To continue, reopen the same export and check the selection. Matching records will be skipped.</p>
+          <div class="actions"><button data-a="cancel" class="primary">Done</button></div>
+        </section>`;
+        $(".migration .primary").focus();
         return;
       }
       closeEditor();

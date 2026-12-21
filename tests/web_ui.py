@@ -846,6 +846,36 @@ def preview(browser, base):
         page.locator("#review-import").click()
         page.locator("dialog").wait_for(state="hidden")
         assert page.evaluate("window.writes") == 3
+        # Hold a single synthetic write in flight while requesting a stop.
+        page.reload()
+        page.locator(".item").first.wait_for()
+        page.evaluate("""() => {
+            const save = vault.save;
+            window.writes = 0;
+            vault.save = async entry => {
+                if (++window.writes === 1)
+                    await new Promise(resolve => { window.finishWrite = resolve; });
+                return save(entry);
+            };
+        }""")
+        open_import()
+        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".migration .primary").click()
+        page.locator("#stop-import").click()
+        assert page.locator("#stop-import").is_disabled()
+        page.keyboard.press("Escape")
+        assert page.locator("dialog").is_visible()
+        page.evaluate("window.finishWrite()")
+        page.get_by_text("1 saved and verified. 1 remaining.", exact=True).wait_for()
+        assert page.evaluate("window.writes") == 1
+        page.locator(".migration .primary").click()
+        open_import()
+        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".migration [role=status]").filter(has_text="1 ready · 1 matching").wait_for()
+        page.locator(".migration .primary").click()
+        page.locator("dialog").wait_for(state="hidden")
+        assert page.evaluate("window.writes") == 2
+        assert page.locator(".item").count() == 10
         assert all(req.startswith(base) for req in requests)
         page.close()
     print(
