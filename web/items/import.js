@@ -432,7 +432,10 @@ function openImport(run) {
     <p role="status"></p>
     <details hidden><summary>Review skipped records</summary><ul></ul></details>
     <details id="choose-import" hidden><summary>Choose items</summary>
-      <label><input id="select-import" type="checkbox"> Select all</label>
+      <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false" maxlength="100">
+      <div id="import-matches" aria-live="polite"></div>
+      <button id="only-matches" hidden>Select only matches</button>
+      <label><input id="select-import" type="checkbox"> Select all items</label>
       <div id="import-options"></div></details>
     <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
@@ -441,6 +444,9 @@ function openImport(run) {
     details = $(".migration details"),
     picker = $("#choose-import"),
     all = $("#select-import"),
+    search = $("#import-search"),
+    matches = $("#import-matches"),
+    only = $("#only-matches"),
     options = $("#import-options"),
     submit = $(".migration .primary"),
     error = $(".migration .error");
@@ -448,6 +454,18 @@ function openImport(run) {
     revision = 0;
   function updateSelection() {
     const count = options.querySelectorAll(":checked").length;
+    const term = search.value.trim().toLowerCase();
+    let shown = 0, hiddenSelected = 0;
+    for (const [index, label] of Array.from(options.children).entries()) {
+      label.hidden = !pending[index].title.toLowerCase().includes(term);
+      if (!label.hidden) shown++;
+      else if (label.firstElementChild.checked) hiddenSelected++;
+    }
+    matches.textContent = term
+      ? `${shown} matching · ${hiddenSelected} selected outside this filter`
+      : "";
+    only.hidden = !term;
+    only.disabled = shown === 0;
     all.checked = count > 0 && count === pending.length;
     all.indeterminate = count > 0 && count < pending.length;
     picker.querySelector("summary").textContent =
@@ -457,6 +475,12 @@ function openImport(run) {
       ? `Import ${count} item${count === 1 ? "" : "s"}`
       : "Import items";
   }
+  search.oninput = updateSelection;
+  only.onclick = () => {
+    for (const label of options.children)
+      label.firstElementChild.checked = !label.hidden;
+    updateSelection();
+  };
   picker.onchange = (event) => {
     if (event.target === all)
       for (const box of options.querySelectorAll("input"))
@@ -475,6 +499,7 @@ function openImport(run) {
     pending = [];
     picker.hidden = true;
     picker.open = false;
+    search.value = "";
     options.replaceChildren();
     updateSelection();
     details.hidden = true;

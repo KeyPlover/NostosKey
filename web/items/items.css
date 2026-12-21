@@ -778,7 +778,7 @@ aside button[data-view="untagged"] svg {
 .migration summary { cursor: pointer; color: #93edda }
 .migration ul { max-height: 22dvh; overflow: auto; padding-left: 22px; font-size: 13px }
 #choose-import label { display: flex; align-items: center; gap: 10px; padding: 7px 4px; overflow-wrap: anywhere }
-#choose-import input { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #83e4d4 }
+#choose-import input[type="checkbox"] { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #83e4d4 }
 #import-options { max-height: 24dvh; overflow: auto; border-top: 1px solid #456077 }
 .reuse-info { margin: 4px 10px 12px; font-size: 13px; line-height: 1.5; color: #b6cadd }
 .trash-detail p { color: #b6cadd; margin: 16px 0; line-height: 1.5 }
@@ -823,3 +823,8 @@ aside button[data-view="untagged"] svg {
 }
 .migration .samples span { flex-basis: 100%; font-weight: 600 }
 .migration .samples button { flex: auto; padding: 8px; font-size: 13px }
+
+#choose-import label[hidden] { display: none }
+#import-search { padding: 8px; margin: 10px 0 }
+#import-matches { font-size: 13px; color: #b6cadd }
+#only-matches { color: #93edda; margin-top: 6px }

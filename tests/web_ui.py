@@ -421,6 +421,17 @@ def preview(browser, base):
         assert "changed" not in page.locator(".migration").inner_text()
         assert len(requests) == before_samples
         page.locator("#choose-import summary").click()
+        page.locator("#import-search").fill("changed")
+        assert page.locator(".item").count() == 8
+        assert page.locator("#only-matches").is_disabled()
+        page.locator("#import-search").fill("pICK")
+        assert "1 selected outside" in page.locator("#import-matches").inner_text()
+        assert page.locator("#import-options label:visible").count() == 1
+        page.locator("#only-matches").click()
+        assert page.locator("#import-options input:checked").count() == 1
+        page.locator("#import-search").clear()
+        assert page.locator("#import-options label:visible").count() == 2
+        page.locator("#select-import").check()
         page.locator("#select-import").uncheck()
         assert page.locator(".migration .primary").is_disabled()
         page.locator("#import-options input").last.check()

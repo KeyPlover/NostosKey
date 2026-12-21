@@ -901,7 +901,7 @@ document.addEventListener("input", (e) => {
     e.target.form.dataset.dirty = "true";
     return;
   }
-  if (e.target.type === "search") {
+  if (e.target.matches(".search input")) {
     query = e.target.value;
     $(".split").classList.remove("viewing");
     list();
