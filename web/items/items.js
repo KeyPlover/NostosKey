@@ -72,6 +72,8 @@ function list() {
       .join("") ||
     (view === "trash"
       ? `<p class="empty">${active ? "No deleted titles match." : "No items available to restore."}</p>`
+      : view === "short" && !active
+      ? '<p class="empty">No saved passwords under 16 characters in these categories.</p>'
       : view === "http" && !active
       ? '<p class="empty">No saved addresses start with http://.</p>'
       : view === "reuse" && !reused.size
@@ -79,6 +81,8 @@ function list() {
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
   if (view === "imported")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Confirmed saves from your latest import, excluding trash. Locking clears this list. Your saved items stay in the vault.</p>');
+  if (view === "short")
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Saved login, email and Wi-Fi passwords under 16 characters. Length alone cannot establish strength. Change passwords at the service before updating the vault.</p>');
   if (view === "http" && items.length)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">These items include a plain HTTP address. Verify the correct HTTPS address before signing in. No websites were contacted.</p>');
   if (view === "reuse" && items.length)
@@ -213,6 +217,11 @@ function passwordGroups(entries) {
   return result;
 }
 let reused = new Map();
+// A length filter for migration review, not a password strength estimate.
+function shortPassword(i) {
+  return ["login", "wifi", "email"].includes(i.kind || "login") &&
+    Boolean(i.password) && Array.from(i.password).length < 16;
+}
 function plainHttp(url) {
   return /^http:\/\//i.test(url.trim());
 }
@@ -222,6 +231,7 @@ function hasHttp(item) {
 function title() {
   if (view === "imported") return "Last import";
   if (view === "trash") return "Trash";
+  if (view === "short") return "Under 16 characters";
   if (view === "http") return "HTTP websites";
   if (view === "reuse") return "Reused passwords";
   return view === "vault"
@@ -235,6 +245,7 @@ function title() {
 function itemsInView() {
   if (view === "imported") return items.filter(i => lastImport.has(i.id));
   if (view === "trash") return trash;
+  if (view === "short") return items.filter(shortPassword);
   if (view === "http") return items.filter(hasHttp);
   if (view === "reuse") return items.filter(i => reused.has(i.id));
   return items.filter(
@@ -265,6 +276,7 @@ function shell() {
   ${nav("trash", "history", "Trash", trash.length)}
   <p class="navlabel">Security</p>
   ${nav("reuse", "shield", "Reused passwords", reused.size)}
+  ${nav("short", "key", "Short passwords", items.filter(shortPassword).length)}
   ${nav("http", "globe", "HTTP websites", items.filter(hasHttp).length)}
   <p class="navlabel">Tags</p>${tags.map((t) => nav("tag:" + t, "tag", t, counts.get(t))).join("")}
   ${untagged || view === "untagged" ? nav("untagged", "tag", "Untagged", untagged) : ""}</div>

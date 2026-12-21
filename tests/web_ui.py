@@ -430,7 +430,7 @@ def preview(browser, base):
                 b"Group,Title,Username,Password,URL,Notes,TOTP,Icon,Last Modified,Created\n"
                 b"Demo,Skip,trial,,,,,1,2025-01-02,2025-01-01\n"
                 b"Demo,Skip,trial,changed,,,,1,2025-01-02,2025-01-01\n"
-                b"Demo,Pick <trial>,trial,,http://example.test,,,1,2025-01-02,2025-01-01"
+                b"Demo,Pick <trial>,trial,short-example,http://example.test,,,1,2025-01-02,2025-01-01"
             ),
         })
         page.get_by_text("Password differences found", exact=False).wait_for()
@@ -461,6 +461,12 @@ def preview(browser, base):
         page.locator('[data-view="imported"]').click()
         assert page.locator(".item").count() == 1
         assert "Pick <trial>" in page.locator(".item").inner_text()
+        if width < 600:
+            page.locator('header [data-a="menu"]').click()
+        page.locator('[data-view="short"]').click()
+        assert page.locator(".item").count() == 1
+        assert "Pick <trial>" in page.locator(".item").inner_text()
+        assert "short-example" not in page.locator("body").inner_text()
         if width < 600:
             page.locator('header [data-a="menu"]').click()
         page.locator('[data-view="http"]').click()
