@@ -347,13 +347,13 @@ aside button[data-view="untagged"] svg {
   width: min(598px, calc(100vw - 24px));
   max-height: 94dvh;
   padding: 0;
-  border: 1px solid #494d58;
+  border: 1px solid #3e556b;
   border-radius: 17px;
-  background: #262930;
+  background: #192433;
   box-shadow: 0 24px 90px #0008;
 }
 #dialog::backdrop {
-  background: #090b11a8;
+  background: #050d18bd;
   backdrop-filter: blur(4px);
 }
 #dialog [hidden] {
@@ -362,8 +362,8 @@ aside button[data-view="untagged"] svg {
 .chooser {
   padding: 40px 26px 0;
   background:
-    radial-gradient(ellipse at 0 0, #29434c90, transparent 58%),
-    radial-gradient(ellipse at 100% 0, #58446170, transparent 55%);
+    radial-gradient(ellipse at 0 0, #21595b82, transparent 58%),
+    radial-gradient(ellipse at 100% 0, #21395477, transparent 55%);
 }
 .chooser h2 {
   text-align: center;
@@ -381,12 +381,11 @@ aside button[data-view="untagged"] svg {
   align-items: center;
   gap: 10px;
   padding: 0 12px;
-  border: 1px solid #535967;
+  border: 1px solid #486479;
   border-radius: 10px;
-  background: #1a1d23;
+  background: #101b29;
   color: #b1bac9;
-  margin: 0 auto 24px;
-  max-width: 412px;
+  margin: 0 auto 20px;
 }
 .type-search input,
 #edit input,
@@ -404,7 +403,7 @@ aside button[data-view="untagged"] svg {
 }
 #dialog input::placeholder,
 #dialog textarea::placeholder {
-  color: #959ead;
+  color: #9caec2;
 }
 .type-grid {
   display: grid;
@@ -419,8 +418,8 @@ aside button[data-view="untagged"] svg {
   justify-content: center;
   flex-direction: column;
   gap: 13px;
-  background: #202329;
-  border: 1px solid #444953;
+  background: #142131;
+  border: 1px solid #384e62;
   font-size: 14px;
   font-weight: 550;
   min-height: 105px;
@@ -428,8 +427,8 @@ aside button[data-view="untagged"] svg {
 }
 .type-grid button:hover,
 #custom-login:hover {
-  background: #323844;
-  border-color: #7896bc;
+  background: #213c49;
+  border-color: #83e4d4;
 }
 #custom-login {
   width: 100%;
@@ -497,7 +496,7 @@ aside button[data-view="untagged"] svg {
 .edit-foot {
   padding: 12px 18px;
   flex: none;
-  background: #202229;
+  background: #122031;
 }
 .edit-bar {
   justify-content: space-between;
@@ -514,7 +513,7 @@ aside button[data-view="untagged"] svg {
 .edit-body {
   overflow: auto;
   min-height: 0;
-  padding: 26px 28px;
+  padding: 22px 24px;
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
@@ -545,7 +544,7 @@ aside button[data-view="untagged"] svg {
 }
 .title-input label {
   display: block;
-  color: #aab8cf;
+  color: #a9c5d3;
   font-size: 12px;
   font-weight: 550;
   margin: 0 6px 2px;
@@ -559,36 +558,36 @@ aside button[data-view="untagged"] svg {
   padding: 4px 6px;
 }
 #edit #title:focus {
-  background: #1b1e2566;
+  background: #101b29;
 }
 #edit #title:focus,
 .entry:focus-within,
 .type-search:focus-within {
-  border-color: #72aaef;
-  box-shadow: 0 0 0 2px #488bf23d;
+  border-color: #83e4d4;
+  box-shadow: 0 0 0 2px #83e4d42b;
 }
 .entry {
   padding: 8px 14px 8px 43px;
-  background: #30343d;
+  background: #1c2c3e;
   border-radius: 10px;
-  border: 1px solid #41454f;
+  border: 1px solid #384d60;
   position: relative;
 }
 .entry > svg {
   position: absolute;
   left: 14px;
   top: 17px;
-  color: #a2b0c5;
+  color: #9db7c6;
 }
 .entry-group .entry {
-  background: #1c1f26;
+  background: #101b29;
 }
 .entry:focus-within > svg {
-  color: #96caff;
+  color: #83e4d4;
 }
 .entry label {
   font-size: 12px;
-  color: #afc7f7;
+  color: #a8cdde;
   font-weight: 500;
   display: block;
   margin-bottom: 1px;
@@ -615,14 +614,14 @@ aside button[data-view="untagged"] svg {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #30394a;
-  color: #adcfff;
+  background: #1d3c46;
+  color: #93edda;
   font-size: 12px;
   border-radius: 6px;
   padding: 7px 10px;
 }
 .generate:hover {
-  background: #364d70;
+  background: #26525c;
 }
 #edit textarea {
   min-height: 66px;
@@ -646,24 +645,21 @@ aside button[data-view="untagged"] svg {
   padding: 4px;
 }
 .edit-foot span {
-  background: #ffffff08;
-  border: 1px solid #ffffff10;
-  border-radius: 8px;
-  padding: 7px 10px;
+  color: #b6c8d9;
+  margin-right: auto;
+  font-size: 13px;
 }
 .edit-foot {
   border-top: 1px solid #ffffff12;
   padding: 14px 22px;
 }
-.edit-foot span {
-  margin-right: auto;
-  font-size: 13px;
-  color: #bec6d4;
-}
 #edit .primary {
   width: auto;
   margin: 0;
   padding: 9px 23px;
+  background: #83e4d4;
+  color: #102841;
+  font-weight: 700;
 }
 @media (max-width: 520px) {
   .chooser {
@@ -726,4 +722,21 @@ aside button[data-view="untagged"] svg {
 }
 .embedded #edit {
   max-height: calc(100dvh - 78px);
+}
+
+#edit .primary:hover { background: #a3f6e8 }
+#dialog button:focus-visible { outline: 2px solid #83e4d4; outline-offset: 2px }
+#dialog:has(#discard-choice) { width: min(420px, calc(100vw - 24px)) }
+#discard-choice { padding: clamp(20px, 5vw, 30px) }
+#discard-choice h2 { font-size: 20px; margin: 18px 0 8px; letter-spacing: -.5px }
+#discard-choice p { color: #bed0de; line-height: 1.5 }
+#discard-choice .actions { margin-top: 24px; justify-content: flex-end; flex-wrap: wrap; gap: 12px }
+#discard-choice button { padding: 10px 13px; font-size: 14px; font-weight: 600 }
+#discard-choice [data-a="keep"] { background: #284157; color: #ecf7ff }
+#discard-choice [data-a="discard"] { color: #ffb6ae; background: #452b35 }
+#discard-choice button:hover { filter: brightness(1.18) }
+@media (max-width: 400px) {
+  #discard-choice button { width: 100% }
+  #dialog .edit-foot { gap: 5px }
+  .edit-foot .icon { padding-inline: 5px }
 }

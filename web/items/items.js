@@ -230,11 +230,12 @@ Object.assign(paths, {
 const badge = (kind) =>
   `<span class="kind-badge kind-${kind}">${icon(formats[kind][1], 23)}</span>`;
 function choose() {
+  modal.removeAttribute("aria-describedby");
   modal.dataset.id = "";
   modal.innerHTML = `<section class="chooser">
     <button class="icon dismiss" data-a="cancel" aria-label="Close">${icon("close")}</button>
-    <h2 id="item-heading">What would you like to add?</h2>
-    <label class="type-search">${icon("search")}<input type="search" id="type-search" placeholder="Search templates or enter a website" aria-label="Find an item template" maxlength="100" autocomplete="off" spellcheck="false"></label>
+    <h2 id="item-heading">Add to your vault</h2>
+    <label class="type-search">${icon("search")}<input type="search" id="type-search" placeholder="Find a template or enter a website" aria-label="Find an item template" maxlength="100" autocomplete="off" spellcheck="false"></label>
     <div class="type-grid">${Object.entries(formats)
       .map(
         ([k, [label]]) =>
@@ -284,7 +285,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
   modal.innerHTML = `<form id="edit" ${kind === "note" ? "data-note" : ""} autocomplete="off">
     <div class="edit-bar">${i ? "<span></span>" : `<button type="button" class="icon" data-a="choose" aria-label="Back to templates">${icon("back")}</button>`}
     <h2 id="item-heading">${i ? "Edit item" : "New item"}</h2>
-    <button type="button" class="icon" data-a="cancel" aria-label="Cancel">${icon("close")}</button></div>
+    <button type="button" class="icon" data-a="cancel" aria-label="Close editor">${icon("close")}</button></div>
     <div class="edit-body">
     <div class="item-title">${badge(kind)}<div class="title-input"><label for="title">${label}</label><input name="title" id="title" aria-label="Title" placeholder="Enter a title" required maxlength="100" value="${esc(i?.title || suggestion)}"></div></div>
     ${
@@ -424,8 +425,51 @@ document.addEventListener("submit", async (e) => {
     form.querySelector(".primary").disabled = false;
   }
 });
+// Keep the draft only in the open form. Locking always clears the dialog.
+function closeEditor() {
+  modal.close();
+  modal.replaceChildren();
+}
+modal.addEventListener("focusin", ({ target }) => {
+  if (target.form?.id === "edit" && target.matches("input, textarea"))
+    target.form.dataset.lastField = target.id;
+});
+function leaveEditor(back = false) {
+  const form = $("#edit");
+  if (!form?.dataset.dirty) return back ? choose() : closeEditor();
+  conceal();
+  form.hidden = true;
+  modal.insertAdjacentHTML("beforeend", `
+    <section id="discard-choice" data-back="${back}">
+      ${badge(modal.dataset.kind)}
+      <h2 id="discard-title">Discard unsaved changes?</h2>
+      <p id="discard-hint">${back ? "Choosing another template will clear this draft." : "Your changes haven’t been saved to your vault."}</p>
+      <div class="actions"><button data-a="keep">Keep editing</button>
+      <button data-a="discard">Discard changes</button></div>
+    </section>`);
+  modal.setAttribute("aria-labelledby", "discard-title");
+  modal.setAttribute("aria-describedby", "discard-hint");
+  $('[data-a="keep"]').focus();
+}
+function keepEditing() {
+  $("#discard-choice").remove();
+  modal.removeAttribute("aria-describedby");
+  modal.setAttribute("aria-labelledby", "item-heading");
+  const form = $("#edit");
+  form.hidden = false;
+  (form.elements.namedItem(form.dataset.lastField) || $("#title")).focus();
+}
+modal.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  if (busy) return;
+  if ($("#discard-choice")) keepEditing();
+  else leaveEditor();
+});
 modal.addEventListener("close", () => {
-  if (!modal.open) modal.innerHTML = "";
+  if (!modal.open) {
+    modal.removeAttribute("aria-describedby");
+    modal.innerHTML = "";
+  }
 });
 document.addEventListener("click", async (e) => {
   resetTimer();
@@ -465,14 +509,14 @@ document.addEventListener("click", async (e) => {
       conceal();
       return;
     }
-    if (action === "cancel") return modal.close();
-    if (action === "choose" || action === "new") {
-      if (
-        action === "choose" &&
-        $("#edit").dataset.dirty &&
-        !confirm("Discard changes and choose another template?")
-      )
-        return;
+    if (action === "cancel" || action === "choose")
+      return leaveEditor(action === "choose");
+    if (action === "keep") return keepEditing();
+    if (action === "discard") {
+      const back = $("#discard-choice").dataset.back === "true";
+      return back ? choose() : closeEditor();
+    }
+    if (action === "new") {
       conceal();
       return choose();
     }
@@ -557,7 +601,10 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("input", (e) => {
   resetTimer();
   if (e.target.id === "type-search") return;
-  if (e.target.form?.id === "edit") e.target.form.dataset.dirty = "true";
+  if (e.target.form?.id === "edit") {
+    e.target.form.dataset.dirty = "true";
+    return;
+  }
   if (e.target.type === "search") {
     query = e.target.value;
     $(".split").classList.remove("viewing");

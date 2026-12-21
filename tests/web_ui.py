@@ -206,6 +206,17 @@ def preview(browser, base):
         assert not page.locator("#password").count()
         page.locator("#title").fill("Sample memo")
         page.locator("#notes").fill("Synthetic note body")
+        page.keyboard.press("Escape")
+        page.locator("#discard-choice").wait_for()
+        assert page.locator('[data-a="keep"]').evaluate("e => e === document.activeElement")
+        page.keyboard.press("Escape")
+        page.locator("#notes").wait_for()
+        assert page.locator("#notes").input_value() == "Synthetic note body"
+        assert page.locator("#notes").evaluate("e => e === document.activeElement")
+        for control in (".edit-foot [data-a=cancel]", ".edit-bar [data-a=cancel]", "[data-a=choose]"):
+            page.locator(control).click()
+            page.locator('[data-a="keep"]').click()
+            assert page.locator("#notes").input_value() == "Synthetic note body"
         assert page.locator(".edit-body").evaluate("e=>e.scrollWidth<=e.clientWidth")
         page.locator("#edit .primary").click()
         page.get_by_text("Synthetic note body", exact=True).wait_for()
