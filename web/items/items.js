@@ -186,7 +186,8 @@ function generate(length = 24, numbers = true, symbols = true, avoid = true) {
   }
 }
 function generatorOptions() {
-  return `<details class="password-options">
+  return `<button type="button" class="undo-generation" hidden>Undo password generation</button>
+    <details class="password-options">
     <summary>Password options · <span id="size-label">24</span> characters</summary>
     <label>Length<input id="size" type="range" min="16" max="128" value="24"></label>
     <label><input id="numbers" type="checkbox" checked> Numbers</label>
@@ -194,6 +195,28 @@ function generatorOptions() {
     <label><input id="avoid" type="checkbox" checked> Avoid similar characters</label>
     <small>Includes upper and lowercase letters. Choose Generate to replace the password.</small>
   </details>`;
+}
+// Keep only the pre-generation value on this editor's undo handler.
+// Manual input invalidates it, and closing the editor drops the controls.
+function offerPasswordUndo(input) {
+  const undo = $(".undo-generation");
+  if (!undo.hidden) return;
+  const previous = input.value;
+  const clear = () => {
+    undo.hidden = true;
+    undo.onclick = null;
+    input.removeEventListener("input", clear);
+  };
+  input.addEventListener("input", clear);
+  undo.hidden = false;
+  undo.onclick = () => {
+    if (busy) return;
+    conceal();
+    input.value = previous;
+    clear();
+    input.focus();
+    toast("Previous password restored");
+  };
 }
 function toast(message) {
   clearTimeout(timer);
@@ -831,6 +854,7 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (action === "generate") {
+      offerPasswordUndo($("#password"));
       $("#password").value = generate(
         $("#size").valueAsNumber, $("#numbers").checked,
         $("#symbols").checked, $("#avoid").checked,

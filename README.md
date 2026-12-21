@@ -67,6 +67,10 @@ Bitwarden secure notes match by title, tag and exact text. Login matches use tit
 
 The browser parses the file in memory and encrypts the login contents before saving to your own Vaultwarden server. The server still sees metadata such as item type and favorite status. This is self-hosted storage. It does not provide device-only offline storage. The disposable preview resets on reload.
 
+### Undo a generated password
+
+Use **Undo password generation** to restore the value from before the first press of **Generate** in a series. The browser keeps this one value in the open editor. Typing a password, saving, discarding the draft or locking the vault ends the undo opportunity. This does not change the password at the original website.
+
 ### Choose the primary website
 
 Edit a login and use the up arrow beside a secondary website to move it to the top. Save to keep the new order. The other addresses retain their relative order and matching rules. Reordering an unchanged set of addresses still counts as a match on repeat JSON import.

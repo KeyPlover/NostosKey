@@ -393,6 +393,16 @@ def preview(browser, base):
         page.locator('[data-a="generate"]').click()
         letters = page.locator("#password").input_value()
         assert len(letters) == 128 and letters.isalpha()
+        undo = page.get_by_role("button", name="Undo password generation")
+        page.locator('[data-a="show"]').click()
+        undo.click()
+        assert page.locator("#password").input_value() == old
+        assert page.locator("#password").evaluate("e => e === document.activeElement")
+        assert not undo.count()
+        page.locator('[data-a="generate"]').click()
+        page.locator("#password").fill("edited-example")
+        assert not undo.count()
+        page.locator("#password").fill(letters)
         assert not set("IOlo01").intersection(letters)
         assert page.locator("#password").get_attribute("type") == "password"
         assert page.locator(".edit-body").evaluate("e=>e.scrollWidth<=e.clientWidth")
