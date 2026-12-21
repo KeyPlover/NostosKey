@@ -1835,3 +1835,8 @@ textarea {
 .desk .revision-changes .data div { flex: 1 1 220px; min-width: 0 }
 .desk .revision-changes code { overflow-wrap: anywhere; white-space: pre-wrap }
 .desk .revision-changes small { display: block; margin: 4px 0 }
+.desk .field-choice { margin: 8px 0; padding: 12px; background: #101b29; border-radius: 8px }
+.desk .field-choice p { overflow-wrap: anywhere; margin-bottom: 6px }
+.desk .field-choice select { width: 100%; padding: 9px; background: #192433; color: #daebf9; border: 1px solid #587488; border-radius: 6px }
+.desk #projectForm .primary { background: #83e4d4; color: #102841 }
+.desk #projectForm .primary:hover { background: #a4eee2 }

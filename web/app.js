@@ -402,6 +402,50 @@ function openForm(enroll, purpose = "enroll", target = "") {
   modal.dataset.target = target;
   modal.showModal();
 }
+// Keep the draft in this dialog only. A stale save never retries automatically.
+async function reconcilePreview(form, draft) {
+  const base = data.project, session = data.sid;
+  const fresh = await api("state");
+  if (!form.isConnected || !modal.open || session !== fresh.sid ||
+      session !== data?.sid || !fresh.permissions.includes("edit") ||
+      !fresh.project?.fields || fresh.project.environment !== base.environment ||
+      fresh.project.revision <= base.revision)
+    throw Error("Cannot compare revisions. Close the editor and refresh.");
+  const latest = fresh.project;
+  data = fresh;
+  shell();
+  form.querySelector(".muted").textContent =
+    (latest.title || "Demo") + " · Revision " + latest.revision;
+  form.querySelectorAll(".field-choice").forEach(el => el.remove());
+  let conflicts = 0;
+  for (const key of ["LABEL", "SUFFIX"]) {
+    const field = form.elements.namedItem(key);
+    const before = base.fields[key] ?? "", now = latest.fields[key] ?? "";
+    if (draft[key] === before) field.value = now;
+    else if (now !== before && now !== draft[key]) {
+      conflicts++;
+      field.readOnly = true;
+      field.insertAdjacentHTML("afterend", `<div class="field-choice">
+        <p>Previously <code>${esc(JSON.stringify(before))}</code></p>
+        <p>Latest <code>${esc(JSON.stringify(now))}</code></p>
+        <label for="resolve-${key}">Resolve ${key}</label>
+        <select id="resolve-${key}" required>
+          <option value="">Choose a value</option>
+          <option value="mine">Keep my draft</option>
+          <option value="latest">Use latest</option>
+        </select></div>`);
+      const choice = field.nextElementSibling.querySelector("select");
+      choice.onchange = () => {
+        field.value = choice.value === "latest" ? now : draft[key];
+        field.readOnly = !choice.value;
+      };
+    }
+  }
+  form.querySelector(".error").textContent = conflicts
+    ? "Another editor saved changes. Resolve each conflict, then save again."
+    : "A newer revision was merged into your draft. Review it before saving.";
+  (form.querySelector(".field-choice select") || form.elements.LABEL).focus();
+}
 async function change(action, body = {}) {
   const result = await api(action, body);
   if (!result.name) return signedOut();
@@ -485,7 +529,11 @@ document.addEventListener("submit", async (e) => {
   const form = e.target,
     fields = Object.fromEntries(new FormData(form)),
     submit = form.querySelector(".primary");
+  if (submit.disabled) return;
   submit.disabled = true;
+  if (form.id === "projectForm") {
+    for (const control of form.querySelectorAll("input,select")) control.disabled = true;
+  }
   try {
     if (form.id === "login") {
       if (fields.method === "totp") {
@@ -499,10 +547,22 @@ document.addEventListener("submit", async (e) => {
         target: modal.dataset.target,
       });
     else {
-      await change("edit", {
-        revision: data.project.revision,
-        fields: { ...data.project.fields, ...fields },
-      });
+      const proposal = { ...data.project.fields };
+      for (const key of ["LABEL", "SUFFIX"]) {
+        if (fields[key] !== (proposal[key] ?? "")) proposal[key] = fields[key];
+      }
+      if (JSON.stringify(proposal) === JSON.stringify(data.project.fields)) {
+        modal.close();
+        toast("No changes to save");
+        return;
+      }
+      try {
+        await change("edit", { revision: data.project.revision, fields: proposal });
+      } catch (error) {
+        if (error.message !== "Revision changed. Refresh and retry.") throw error;
+        await reconcilePreview(form, fields);
+        return;
+      }
       modal.close();
       toast("Changes saved");
     }
@@ -517,6 +577,10 @@ document.addEventListener("submit", async (e) => {
       field.value = "";
   } finally {
     submit.disabled = false;
+    if (form.id === "projectForm") {
+      for (const control of form.querySelectorAll("input,select")) control.disabled = false;
+      form.querySelector(".field-choice select:invalid")?.focus();
+    }
   }
 });
 modal.addEventListener("close", () => {

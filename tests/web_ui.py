@@ -377,6 +377,20 @@ def run():
         assert alice.locator('[data-a="nav:lock"]').count() == 0
         click(alice, "editProject")
         alice.locator("#LABEL").fill("Browser trial")
+        mobile = signin("bob", 390)
+        click(mobile, "menu")
+        click(mobile, "nav:folder")
+        click(mobile, "editProject")
+        mobile.locator("#LABEL").fill("Other draft")
+        mobile.locator("#SUFFIX").fill("Mobile edit")
+        mobile.locator("#projectForm .primary").click()
+        mobile.get_by_text("Other draft", exact=True).wait_for()
+        alice.locator("#projectForm .primary").click()
+        alice.locator("#resolve-LABEL").wait_for(timeout=6000)
+        assert alice.locator("#LABEL").input_value() == "Browser trial"
+        assert alice.locator("#SUFFIX").input_value() == "Mobile edit"
+        assert not alice.locator("#projectForm").evaluate("f=>f.checkValidity()")
+        alice.locator("#resolve-LABEL").select_option("mine")
         alice.locator("#projectForm .primary").click()
         alice.get_by_text("Browser trial", exact=True).wait_for()
         click(alice, "submit")
@@ -409,7 +423,8 @@ def run():
         admin.get_by_text("Admin · revoke", exact=False).first.wait_for()
         click(alice, "refresh")
         alice.get_by_text("Pending", exact=True).wait_for()
-        mobile = signin("bob", 390)
+        click(mobile, "menu")
+        click(mobile, "nav:vault")
         assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
         click(mobile, "openVault")
         mobile.frame_locator("#personal").locator(
