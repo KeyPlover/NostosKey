@@ -85,7 +85,21 @@ function importMatches(existing) {
     }
     const variants = matches.map(({ passwords }) => passwords.get(item.password ?? "")).filter(Boolean);
     const sources = [...new Set(matches.map(match => match.source))];
-    return { matching: true, sources, reason: matchReason(item, variants) };
+    const reason = matchReason(item, variants);
+    const result = { matching: true, sources, reason };
+    // Two lookup keys can point to the same details. Only explain differences
+    // when the comparison is unambiguous. Never display field names from a file.
+    if (reason === detailConflict && variants.length && variants.every(set => set.size === 1)) {
+      const [reference] = variants[0];
+      if (variants.every(set => set.has(reference))) {
+        const previous = JSON.parse(reference);
+        const incoming = JSON.parse(importDetails(item));
+        const labels = ["notes", "tags", "favorite status", "websites or matching rules", "custom fields"];
+        result.differences = labels.filter((_, i) =>
+          JSON.stringify(previous[i]) !== JSON.stringify(incoming[i]));
+      }
+    }
+    return result;
   };
   function matchReason(item, variants) {
     if (!variants.length && item.kind !== "note") return passwordConflict;
@@ -887,13 +901,14 @@ function openImport(run) {
         tagFilter.hidden = false;
       }
       const groups = new Map();
-      for (const { record, reason, matching, sources } of result.skipped) {
+      for (const { record, reason, matching, sources, differences } of result.skipped) {
         const group = reason === passwordConflict ? "Password differences"
           : reason === detailConflict ? "Other differences"
           : matching ? "Unchanged matches" : "Unsupported";
         groups.set(group, (groups.get(group) || 0) + 1);
         const li = document.createElement("li");
         li.textContent = `Record ${record} · ${reason}`;
+        if (differences?.length) li.append(" Check " + differences.join(", ") + ".");
         for (const source of sources || []) {
           if (source === null) li.append(" · Active vault match");
           else {

@@ -676,6 +676,7 @@ def preview(browser, base):
             skipped.select_option(group)
             assert records.count() == 1
             assert records.inner_text().startswith(f"Record {number} ·")
+            assert ("Check notes." in records.inner_text()) == (number == 2)
         skipped.select_option("")
         assert records.count() == 3
         page.get_by_text("Tag or folder exceeds the limit of 40 characters", exact=False).wait_for()

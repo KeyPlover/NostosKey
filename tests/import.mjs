@@ -281,6 +281,19 @@ test("migration diagnostics distinguish limits without returning source values",
   assert.equal(parse(header + "private,user,value,,\n".repeat(500), []).duplicates, 499);
 });
 
+test("conflict hints name only fixed categories for a unique comparison", () => {
+  const csv = "Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n" +
+    "Example,,trial,sample,,1,0,omitted-tag,omitted-note";
+  const existing = { title: "Example", username: "trial", password: "sample",
+    custom: [{ type: 1, name: "omitted-name", value: "omitted-value" }] };
+  const [row] = parse(csv, [existing]).skipped;
+  assert.deepEqual(Array.from(row.differences), ["notes", "tags", "favorite status", "custom fields"]);
+  assert.doesNotMatch(JSON.stringify(row), /omitted/);
+  const ambiguous = [existing, { ...existing, notes: "another" }];
+  assert.equal(parse(csv, ambiguous).skipped[0].differences, undefined);
+  assert.equal(parse(csv, [{ ...existing, password: "other" }]).skipped[0].differences, undefined);
+});
+
 test("matching items flag different details without exposing source values", () => {
   const row = { type: 1, name: "Trial", login: { uris: [{ uri: "https://example.test", match: 0 }] } };
   const source = item => JSON.stringify({ encrypted: false, folders: [], items: [item] });
@@ -297,6 +310,8 @@ test("matching items flag different details without exposing source values", () 
     assert.equal(result.duplicates, 1);
     assert.match(result.skipped[0].reason, /different details/);
     assert.doesNotMatch(JSON.stringify(result), /omitted/);
+    if (variant.login !== row.login)
+      assert.deepEqual(Array.from(result.skipped[0].differences), ["websites or matching rules"]);
     const exact = parse(source(variant), []).ready;
     assert.doesNotMatch(parse(source(variant), [...original, ...exact]).skipped[0].reason, /different/);
   }
