@@ -63,6 +63,8 @@ For a synthetic file, choose a UTF-8 CSV with a header row or a plain Bitwarden 
 - KeePass CSV supports Account, Login Name, Password, Web Site and Comments. When a fully quoted classic export contains backslashes, select **KeePass classic** for the original KeePass escape rules or **Standard CSV** for literal backslashes. Check the source format before continuing. Title, User Name, Password, URL and Notes are also recognized.
 - KeePassXC CSV maps Group to a tag and reads Title, Username, Password, URL and Notes. Source icons and timestamps are omitted. Rows containing TOTP secrets are skipped.
 
+**Try favorites first.** Choose the Bitwarden sample, open **Choose items**, check **Favorites only** and click **Select only matches**. Click **Clear filters** to verify that just the favorite login is checked. You can combine this filter with title, item type and folder. It appears when the ready list contains both favorites and other items.
+
 Before saving, open **Check selected items**. The browser counts logins with a missing password, a password under 16 characters, a reused password or an HTTP website. Reuse includes matches with your active vault. Deselect a login to exclude it from the comparison. Filtering alone leaves your selection intact.
 
 If several kinds of records were skipped, open **Review skipped records** and filter by **Password differences**, **Other differences**, **Unchanged matches** or **Unsupported**. The numbers refer to source records, excluding the CSV header. Check those records in the original vault. Changing this filter never adds a skipped record to the import.

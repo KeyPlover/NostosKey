@@ -494,6 +494,7 @@ function sampleExport(source) {
         {
           type: 1,
           name: "Bitwarden demo",
+          favorite: true,
           login: { username: "trial", password, uris: [{ uri: url }] },
         },
         { type: 2, name: "Demo memo", notes: "Sample text", secureNote: { type: 0 } },
@@ -633,11 +634,13 @@ function openImport(run) {
         <option value="note">Secure notes</option>
       </select>
       <select id="import-tag" aria-label="Filter by source tag or folder" hidden></select>
+      <label hidden><input type="checkbox" id="import-favorites"> Favorites only</label>
       <div id="import-matches" aria-live="polite"></div>
       <div id="import-selection" role="group" aria-label="Change matching items" hidden>
         <button id="only-matches">Select only matches</button>
         <button id="add-matches">Select matches</button>
         <button id="remove-matches">Deselect matches</button>
+        <button id="clear-import-filters">Clear filters</button>
       </div>
       <label><input id="select-import" type="checkbox"> Select all items</label>
       <div id="import-options"></div></details>
@@ -663,6 +666,7 @@ function openImport(run) {
     search = $("#import-search"),
     kind = $("#import-kind"),
     tagFilter = $("#import-tag"),
+    favorites = $("#import-favorites"),
     matches = $("#import-matches"),
     selection = $("#import-selection"),
     only = $("#only-matches"),
@@ -701,11 +705,12 @@ function openImport(run) {
     renderCounts(checks, count ? selectionChecks(chosen) : []);
     const term = search.value.trim().toLowerCase();
     const filterTag = tagFilter.selectedIndex > 0;
-    const filtered = !!(term || kind.value || filterTag);
+    const filtered = !!(term || kind.value || filterTag || favorites.checked);
     let shown = 0, hiddenSelected = 0;
     for (const [index, label] of Array.from(options.children).entries()) {
       const entry = pending[index];
       label.hidden = !entry.title.toLowerCase().includes(term) ||
+        (favorites.checked && !entry.favorite) ||
         (filterTag && (entry.tag || "") !== tagFilter.value.slice(1)) ||
         (kind.value !== "" && category(entry) !== kind.value);
       if (!label.hidden) shown++;
@@ -728,6 +733,16 @@ function openImport(run) {
       ? `Import ${count} item${count === 1 ? "" : "s"}`
       : "Import items";
   }
+  function clearFilters() {
+    search.value = kind.value = "";
+    favorites.checked = false;
+    tagFilter.selectedIndex = 0;
+  }
+  $("#clear-import-filters").onclick = () => {
+    clearFilters();
+    updateSelection();
+    search.focus();
+  };
   search.oninput = updateSelection;
   selection.onclick = ({ target }) => {
     if (![only, add, remove].includes(target) || target.disabled) return;
@@ -762,7 +777,8 @@ function openImport(run) {
     coverage.hidden = true;
     checks.open = coverage.open = false;
     coverage.querySelector("p").textContent = "";
-    search.value = kind.value = "";
+    clearFilters();
+    favorites.parentElement.hidden = true;
     tagFilter.replaceChildren();
     tagFilter.hidden = true;
     options.replaceChildren();
@@ -797,6 +813,8 @@ function openImport(run) {
       }
       const result = importRows(text, items, mode);
       pending = result.ready;
+      favorites.parentElement.hidden = !pending.some(entry => entry.favorite) ||
+        pending.every(entry => entry.favorite);
       const tags = [...new Set(pending.map(entry => entry.tag || ""))].sort();
       if (tags.length > 1) {
         tagFilter.append(new Option("All tags and folders", ""));
@@ -845,7 +863,7 @@ function openImport(run) {
         label.append(
           box,
           document.createTextNode(
-            `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}`,
+            `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}`,
           ),
         );
         options.append(label);

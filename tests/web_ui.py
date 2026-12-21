@@ -582,7 +582,22 @@ def preview(browser, base):
             page.locator("#import-coverage summary").click()
             totals = page.locator("#import-coverage dd").all_inner_texts()
             assert totals[:3] == ["1", str(count - 1), "1"]
+            if source == "Bitwarden":
+                page.locator("#choose-import summary").click()
+                page.locator("#import-favorites").check()
+                assert "Favorite" in page.locator("#import-options label:visible").inner_text()
+                assert page.locator("#import-options input:checked").count() == 2
+                page.locator("#only-matches").click()
+                page.locator("#import-kind").select_option("note")
+                assert not page.locator("#import-options label:visible").count()
+                page.locator("#clear-import-filters").click()
+                assert page.locator("#import-options label:visible").count() == 2
+                assert page.locator("#import-options input:checked").count() == 1
+                assert page.locator("#import-search").evaluate("e => e === document.activeElement")
+                page.locator("#import-favorites").check()
             if source == "1Password":
+                assert not page.locator("#import-favorites").is_checked()
+                assert page.locator("#import-favorites").is_hidden()
                 assert "Passkeys" in page.locator("#import-coverage").inner_text()
         assert len(requests) == before_samples
         page.locator("#csv").set_input_files({
