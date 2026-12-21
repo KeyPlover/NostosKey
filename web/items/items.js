@@ -409,6 +409,7 @@ function shell() {
   <div class="sidebar-nav">${nav("vault", "vault", "All items", items.length)}${nav("star", "star", "Favorites", items.filter((i) => i.favorite).length)}
   ${lastImport.size ? nav("imported", "history", "Last import", items.filter(i => lastImport.has(i.id)).length) : ""}
   ${nav("trash", "history", "Trash", trash.length)}
+  <button data-a="sync:menu">${icon("refresh")}Refresh items</button>
   <p class="navlabel">Security</p>
   ${nav("reuse", "shield", "Reused passwords", reused.size)}
   ${nav("short", "key", "Short passwords", items.filter(shortPassword).length)}
@@ -429,6 +430,7 @@ function resetTimer() {
 function lock() {
   document.body.classList.remove("desk");
   generation++;
+  busy = false;
   clearTimeout(idle);
   clearTimeout(mask);
   vault.lock();
@@ -764,10 +766,7 @@ document.addEventListener("submit", async (e) => {
       }
       form.reset();
       await vault.unlock(fields.email, fields.master);
-      if (run !== generation) {
-        vault.lock();
-        return;
-      }
+      if (run !== generation) return;
       account = fields.email || "Alice";
       document.body.classList.remove("desk");
       await refresh(run);
@@ -842,7 +841,7 @@ document.addEventListener("submit", async (e) => {
           "Save not confirmed. Your draft is still open. Check the vault before trying again.";
     }
   } finally {
-    busy = false;
+    if (run === generation) busy = false;
     form.querySelector(".primary").disabled = false;
   }
 });
@@ -1123,7 +1122,7 @@ document.addEventListener("click", async (e) => {
       else toast("Action unavailable. Refresh and retry.");
     }
   } finally {
-    busy = false;
+    if (run === generation) busy = false;
   }
 });
 document.addEventListener("change", (e) => {

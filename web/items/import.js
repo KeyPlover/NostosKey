@@ -562,7 +562,7 @@ function reviewInterruption(run) {
       if (run === generation)
         $(".migration .error").textContent = "Refresh failed. Check your connection and try again.";
     } finally {
-      busy = retry.disabled = false;
+      if (run === generation) busy = retry.disabled = false;
     }
   };
   if (!modal.open) modal.showModal();
@@ -986,7 +986,9 @@ function openImport(run) {
     modal.innerHTML = `<section class="migration">
       <h2 id="import-title">Importing items</h2>
       <p role="status"></p>
-      <div class="actions"><button id="stop-import" class="border">Stop after current item</button></div>
+      <p>Locking ends this import immediately. A save already sent may still finish. Check your vault before importing again.</p>
+      <div class="actions"><button data-a="lock">Lock vault</button>
+        <button id="stop-import" class="border">Stop after current item</button></div>
     </section>`;
     const progress = $(".migration [role=status]");
     const stop = $("#stop-import");
@@ -1046,7 +1048,7 @@ function openImport(run) {
     } finally {
       pending = [];
       input.value = "";
-      busy = false;
+      if (run === generation) busy = false;
     }
   }
   modal.showModal();

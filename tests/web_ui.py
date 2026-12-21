@@ -939,6 +939,47 @@ def preview(browser, base):
         page.locator("dialog").wait_for(state="hidden")
         assert page.evaluate("window.writes") == 2
         assert page.locator(".item").count() == 10
+        # Delay the first response until a new preview has its own import.
+        page.reload()
+        page.locator(".item").first.wait_for()
+        page.evaluate("""() => {
+            const save = vault.save;
+            window.responses = [];
+            vault.save = async entry => {
+                const id = await save(entry);
+                await new Promise(resolve => window.responses.push(resolve));
+                return id;
+            };
+        }""")
+        open_import()
+        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".migration .primary").click()
+        page.wait_for_function("window.responses.length === 1")
+        page.locator('dialog [data-a="lock"]').click()
+        assert not page.locator("dialog").is_visible()
+        assert "Bitwarden demo" not in page.locator("body").inner_text()
+        page.locator("#unlock .primary").click()
+        page.locator(".item").first.wait_for()
+        open_import()
+        page.locator(".samples").get_by_role("button", name="KeePass").click()
+        page.locator(".migration .primary").click()
+        page.wait_for_function("window.responses.length === 2")
+        page.evaluate("window.responses[0]()")
+        page.keyboard.press("Escape")
+        assert page.locator("dialog").is_visible()
+        page.evaluate("window.responses[1]()")
+        page.locator("dialog").wait_for(state="hidden")
+        assert page.evaluate("window.responses.length") == 2
+        if width <= 440:
+            page.locator('header [data-a="menu"]').click()
+            page.locator('[data-a="sync:menu"]').click()
+        else:
+            assert page.locator('[data-a="sync:menu"]').is_hidden()
+            page.locator('header [data-a="sync"]').click()
+        page.get_by_text("Items refreshed", exact=True).wait_for()
+        assert page.locator(".item").count() == 9
+        assert "KeePass demo" in page.locator(".listbody").inner_text()
+        assert "Bitwarden demo" not in page.locator(".listbody").inner_text()
         assert all(req.startswith(base) for req in requests)
         page.close()
     print(

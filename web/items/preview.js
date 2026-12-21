@@ -35,9 +35,10 @@ const vault = (() => {
     ["Tidal", "alice@tidal.test", "Travel", "Ferry tickets and passes."],
     ["Northstar", "alice@northstar.test", "Shopping", "Outdoor equipment."],
   ];
-  let key,
+  let key, serial = 0,
     records = new Map();
   async function save(item) {
+    const run = serial;
     const id = item.id || crypto.randomUUID(),
       iv = crypto.getRandomValues(new Uint8Array(12));
     const payload = new TextEncoder().encode(
@@ -52,17 +53,21 @@ const vault = (() => {
       key,
       payload,
     );
+    if (run !== serial) throw Error("Preview closed");
     records.set(id, { iv, sealed });
     return id;
   }
   return {
     preview: true,
     async unlock() {
-      key = await crypto.subtle.generateKey(
+      const run = ++serial;
+      const next = await crypto.subtle.generateKey(
         { name: "AES-GCM", length: 256 },
         false,
         ["encrypt", "decrypt"],
       );
+      if (run !== serial) throw Error("Preview closed");
+      key = next;
       records.clear();
       for (const [n, [title, username, tag, notes]] of fixtures.entries())
         await save({
@@ -98,6 +103,7 @@ const vault = (() => {
       delete records.get(item.id).deleted;
     },
     lock() {
+      serial++;
       records.clear();
       key = null;
     },

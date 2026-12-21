@@ -329,7 +329,13 @@ aside button[data-view="untagged"] svg {
     display: none;
   }
 }
+aside [data-a="sync:menu"] {
+  display: none;
+}
 @media (max-width: 440px) {
+  aside [data-a="sync:menu"] {
+    display: flex;
+  }
   header [data-a="sync"] {
     display: none;
   }

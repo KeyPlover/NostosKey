@@ -75,6 +75,8 @@ If several kinds of records were skipped, open **Review skipped records** and fi
 
 **Confirm import** appears before saving 10 or more items or when a filter hides a selected entry. Review the total and the number hidden. Press Escape or choose **Back to selection** to keep your checkboxes and filters without saving. Smaller batches with no hidden selections start saving when you choose **Import**.
 
+**Lock vault** closes the vault during import and prevents further items from being sent. A save already in flight can still finish. Unlock again and use **Refresh items** in the toolbar or the phone navigation menu. Check the saved records before resuming.
+
 **Stop after current item** is available while there are still more selected records to write. The browser finishes the current write, checks the confirmed saves and reports how many remain. Saved items stay in your vault. To continue, review **Last import**, reopen the original export and check the selection again. The importer skips matches and does not remember earlier exclusions.
 
 The file limits apply before item selection. Review skipped records for field limits. Titles support 100 characters, usernames 180, passwords 256, websites 500, notes 2,000 and tags or folder names 40. Oversized records are skipped without truncation. Larger exports are rejected as a whole. Try a smaller synthetic export from the source application. An unreadable file clears the previous selection and disables import. You can try another file or a built-in sample without closing the dialog.
