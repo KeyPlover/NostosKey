@@ -193,6 +193,21 @@ def stock(browser, alice, click_action):
             frame.locator("#csv").set_input_files({
                 "name": "sample.csv",
                 "mimeType": "text/csv",
+                "buffer": ("Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n"
+                           f"Sample login,https://example.test,trial,{secret},,1,0,Demo,Sample").encode(),
+            })
+            frame.locator(".migration .primary").click()
+            frame.get_by_role("heading", name="Sample login").wait_for(timeout=6000)
+            click_action(frame, "reveal")
+            assert frame.locator(".password").inner_text() == secret
+            click_action(frame, "editItem")
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            click_action(frame, "import")
+            frame.locator("#csv").set_input_files({
+                "name": "sample.csv",
+                "mimeType": "text/csv",
                 "buffer": ("Account,Login Name,Password,Web Site,Comments\n"
                            f"Imported,trial,{secret},https://example.test,Sample").encode(),
             })
@@ -379,6 +394,14 @@ def preview(browser, base):
         if width < 600:
             page.locator('header [data-a="menu"]').click()
         page.locator('[data-a="import"]').click()
+        before_samples = len(requests)
+        for source, count in [("Bitwarden", 2), ("KeePass", 1), ("1Password", 1)]:
+            page.locator(".samples").get_by_role("button", name=source).click()
+            page.locator(".migration [role=status]").filter(
+                has_text=f"Sample · {source}"
+            ).wait_for()
+            assert page.locator("#import-options input").count() == count
+        assert len(requests) == before_samples
         page.locator("#csv").set_input_files({
             "name": "sample.csv",
             "mimeType": "text/csv",

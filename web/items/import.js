@@ -367,6 +367,36 @@ function importRows(text, existing) {
   return result;
 }
 
+// Exercise the real parser and review path without a plaintext file on disk.
+function sampleExport(source) {
+  const password = crypto.randomUUID();
+  const url = "https://demo.test";
+  if (source === "Bitwarden")
+    return JSON.stringify({
+      encrypted: false,
+      folders: [],
+      items: [
+        {
+          type: 1,
+          name: "Bitwarden demo",
+          login: { username: "trial", password, uris: [{ uri: url }] },
+        },
+        { type: 2, name: "Demo memo", notes: "Sample text", secureNote: { type: 0 } },
+      ],
+    });
+  if (source === "1Password")
+    return (
+      "Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n" +
+      `1Password demo,${url},trial,${password},,1,0,Demo,"A sample, with punctuation"`
+    );
+  if (source === "KeePass")
+    return (
+      "Account,Login Name,Password,Web Site,Comments\n" +
+      `KeePass demo,trial,${password},${url},Sample text`
+    );
+  throw Error();
+}
+
 function openImport(run) {
   conceal();
   $("aside").classList.remove("open");
@@ -376,7 +406,11 @@ function openImport(run) {
     <p>1Password, Bitwarden or KeePass CSV, or Bitwarden personal JSON. UTF-8 · 500 items · 2 MiB.</p>
     <p>Use invented data only. Exports are readable in plain text. Remove the test file afterwards.</p>
     <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "Only encrypted vault entries are sent to your self-hosted server."}</p>
-    <label for="csv">Test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,application/json">
+    <div class="samples" role="group" aria-label="Try a sample export">
+      <span>Try a sample</span>
+      <button>1Password</button><button>Bitwarden</button><button>KeePass</button>
+    </div>
+    <label for="csv">Or choose a test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,application/json">
     <p role="status"></p>
     <details hidden><summary>Review skipped records</summary><ul></ul></details>
     <details id="choose-import" hidden><summary>Choose items</summary>
@@ -411,9 +445,15 @@ function openImport(run) {
         box.checked = all.checked;
     updateSelection();
   };
-  input.onchange = async () => {
-    const current = ++revision,
-      file = input.files[0];
+  input.onchange = () => review(input.files[0]);
+  const samples = $(".samples");
+  samples.onclick = (event) => {
+    if (busy || !event.target.matches("button")) return;
+    input.value = "";
+    review(new Blob([sampleExport(event.target.textContent)]), true);
+  };
+  async function review(file, sample = false) {
+    const current = ++revision;
     pending = [];
     picker.hidden = true;
     picker.open = false;
@@ -441,7 +481,7 @@ function openImport(run) {
         details.querySelector("ul").append(li);
       }
       details.hidden = !result.skipped.length;
-      status.textContent = `${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matches and unsupported records are skipped.`;
+      status.textContent = `${sample ? "Sample · " : ""}${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matches and unsupported records are skipped.`;
       const omitted = new Set(result.skipped.map((row) => row.record));
       let record = 0;
       for (const entry of pending) {
@@ -466,7 +506,7 @@ function openImport(run) {
       error.textContent =
         "Cannot read this export. Check the file format, encoding and size. Encrypted archives are unsupported.";
     }
-  };
+  }
   submit.onclick = async () => {
     if (busy || !pending.length || run !== generation) return;
     const boxes = options.querySelectorAll("input");
@@ -474,6 +514,7 @@ function openImport(run) {
     if (!pending.length) return;
     picker.hidden = true;
     options.replaceChildren();
+    samples.hidden = true;
     busy = input.disabled = submit.disabled = true;
     let saved = 0;
     try {

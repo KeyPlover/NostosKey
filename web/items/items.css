@@ -813,3 +813,13 @@ aside button[data-view="untagged"] svg {
 .extra-tag + .extra-tag { margin-top: 8px }
 .extra-tag button { position: absolute; right: 7px; top: 10px }
 #edit [data-a="addTag"] { justify-self: start; color: #93edda; font-size: 13px; padding: 5px }
+
+.migration .samples:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.migration .samples span { flex-basis: 100%; font-weight: 600 }
+.migration .samples button { flex: auto; padding: 8px; font-size: 13px }
