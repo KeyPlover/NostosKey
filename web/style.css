@@ -1174,8 +1174,7 @@ textarea {
 .desk .search input:focus-visible {
   outline: none;
 }
-.desk #audit-revision,
-.desk #audit-outcome {
+.desk .directory-filters select {
   padding: 6px 10px;
   background: #1f2229;
   color: inherit;

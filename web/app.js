@@ -141,7 +141,7 @@ async function openVault(route) {
 function vaultReturn() {
   return `<div class="vault-return">${btn("menu", "menu", "Workspace menu")}<button data-a="closeVault" title="Close vault and return to workspace" aria-label="Close vault">${brand}${icon("back", 16)}</button></div>`;
 }
-function shell() {
+function shell(previousFilters = null) {
   if (!data) return;
   if (
     (view === "history" && !data.audit) ||
@@ -179,25 +179,55 @@ function shell() {
       for (const number of [...numbers].sort((a, b) => b - a))
         revision.append(new Option("Revision " + number, String(number)));
     }
+    const role = $("#member-role");
+    const access = $("#member-access");
+    if (role) {
+      const teams = new Set(data.members.map(member => member.team));
+      for (const team of [...teams].sort())
+        role.append(new Option(cap(team), team));
+    }
+    const reset = $("#reset-filters");
+    const controls = [filter, revision, outcome, role, access].filter(Boolean);
+    if (previousFilters) {
+      for (const control of controls) {
+        const old = previousFilters.querySelector("#" + control.id);
+        if (!old?.value) continue;
+        control.value = old.value;
+        // An older revision can disappear from the refreshed snapshot.
+        // Keep the exact filter rather than silently showing unrelated rows.
+        if (control.selectedIndex === -1) {
+          control.append(new Option(old.selectedOptions[0].text, old.value));
+          control.value = old.value;
+        }
+      }
+    }
     const rows = document.querySelectorAll(".page .data");
     const update = () => {
       const terms = filter.value.trim().toLowerCase().split(/\s+/);
       let matches = 0;
-      for (const row of rows) {
+      for (const [index, row] of rows.entries()) {
+        const member = role && data.members[index];
         const text = [...row.querySelectorAll("strong, small, span, button")]
           .map(node => node.textContent).join(" ").toLowerCase();
         row.hidden = !terms.every(term => text.includes(term)) ||
+          Boolean(role?.value && member.team !== role.value) ||
+          Boolean(access?.value && !!member.revoked !== (access.value === "revoked")) ||
           Boolean(revision?.value && row.dataset.revision !== revision.value) ||
           Boolean(outcome?.value && row.dataset.outcome !== outcome.value);
         if (!row.hidden) matches++;
       }
+      reset.disabled = !controls.some(control => control.value);
       $("#filter-count").textContent = matches
         ? matches + " of " + rows.length + (outcome ? " events" : " members")
         : "No matches found";
     };
     filter.oninput = update;
-    if (outcome) outcome.onchange = update;
-    if (revision) revision.onchange = update;
+    for (const control of controls.slice(1)) control.onchange = update;
+    reset.onclick = () => {
+      for (const control of controls) control.value = "";
+      update();
+      filter.focus();
+    };
     update();
   }
 }
@@ -317,6 +347,9 @@ function page() {
         ? actionButton("invite", "Invite member", "primary")
         : "") +
       filter("Search members or roles") +
+      '<div class="row wrap directory-filters"><label class="inline">Role <select id="member-role"><option value="">All roles</option></select></label>' +
+      '<label class="inline">Access <select id="member-access"><option value="">All members</option><option value="current">Not revoked</option><option value="revoked">Revoked only</option></select></label>' +
+      '<button class="border" id="reset-filters">Clear filters</button></div>' +
       '<div class="card">' +
       data.members
         .map((m) =>
@@ -340,8 +373,9 @@ function page() {
         "Workspace decisions and account activity, newest first.",
       ) +
       filter("Search events, people or revisions") +
-      '<div class="row wrap"><label class="inline">Revision <select id="audit-revision"><option value="">All events</option><option value="none">No revision</option></select></label>' +
-      '<label class="inline">Outcome <select id="audit-outcome"><option value="">All outcomes</option><option value="allowed">Allowed</option><option value="denied">Denied</option></select></label></div>' +
+      '<div class="row wrap directory-filters"><label class="inline">Revision <select id="audit-revision"><option value="">All events</option><option value="none">No revision</option></select></label>' +
+      '<label class="inline">Outcome <select id="audit-outcome"><option value="">All outcomes</option><option value="allowed">Allowed</option><option value="denied">Denied</option></select></label>' +
+      '<button class="border" id="reset-filters">Clear filters</button></div>' +
       '<div class="card">' +
       [...data.audit]
         .reverse()
@@ -479,11 +513,15 @@ async function reconcilePreview(form, draft) {
     : "A newer revision was merged into your draft. Review it before saving.";
   (form.querySelector(".field-choice select") || form.elements.LABEL).focus();
 }
-async function change(action, body = {}) {
+async function change(action, body = {}, keepFilters = false) {
+  const previous = keepFilters && $("#filter")?.closest(".content");
+  const section = view;
   const result = await api(action, body);
   if (!result.name) return signedOut();
+  const sameView = previous?.isConnected && section === view &&
+    data?.sid === result.sid && data?.name === result.name && data?.team === result.team;
   data = result;
-  shell();
+  shell(sameView ? previous : null);
   if (window.studio && data.setup === "vault") await openVault("register");
   if (window.studio && data.setup === "kit") showKit(null);
   if (window.studio && !data.setup && action === "state") window.studio.guide();
@@ -718,7 +756,7 @@ document.addEventListener("click", async (e) => {
       return await change("state");
     }
     if (a === "refresh") {
-      await change("state");
+      await change("state", {}, true);
       toast("Up to date");
       return;
     }

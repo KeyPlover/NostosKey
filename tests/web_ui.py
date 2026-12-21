@@ -764,6 +764,27 @@ def run():
         admin.get_by_text("Revoked", exact=True).wait_for()
         reviewer.locator("#login").wait_for(timeout=20000)
         assert not reviewer.locator("#personal").count()
+        def refresh_filters():
+            old = admin.locator("#filter").element_handle()
+            click(admin, "refresh")
+            old.wait_for_element_state("hidden")
+
+        for width in [360, 1350]:
+            admin.set_viewport_size({"width": width, "height": 850})
+            admin.locator("#member-role").select_option("reviewers")
+            admin.locator("#member-access").select_option("revoked")
+            admin.locator("#filter").fill("casey")
+            refresh_filters()
+            assert admin.locator("#member-role").input_value() == "reviewers"
+            assert admin.locator("#member-access").input_value() == "revoked"
+            assert admin.locator("#filter").input_value() == "casey"
+            assert "Casey" in admin.locator(".page .data:visible").inner_text()
+            admin.locator("#member-access").select_option("current")
+            admin.get_by_text("No matches found").wait_for()
+            admin.locator("#reset-filters").click()
+            assert admin.locator("#filter").evaluate("e => e === document.activeElement")
+            assert admin.locator("#reset-filters").is_disabled()
+            assert admin.evaluate("document.documentElement.scrollWidth <= innerWidth")
         click(admin, "nav:history")
         admin.get_by_text("Admin · revoke", exact=False).first.wait_for()
         for width in [1350, 360]:
@@ -771,7 +792,14 @@ def run():
             admin.locator("#audit-revision").select_option("1")
             assert admin.locator(".page .data:visible").count()
             assert not admin.locator('.page .data:not([data-revision="1"]):visible').count()
-            admin.locator("#audit-revision").select_option("")
+            admin.locator("#audit-outcome").select_option("allowed")
+            admin.locator("#filter").fill("revision")
+            refresh_filters()
+            assert admin.locator("#audit-revision").input_value() == "1"
+            assert admin.locator("#audit-outcome").input_value() == "allowed"
+            assert admin.locator("#filter").input_value() == "revision"
+            admin.locator("#reset-filters").click()
+            assert admin.locator("#reset-filters").is_disabled()
             admin.locator("#filter").fill("revoke ADMIN")
             admin.locator("#audit-outcome").select_option("allowed")
             assert admin.locator(".page .data:visible").count() >= 1
