@@ -377,6 +377,10 @@ def run():
         assert alice.locator('[data-a="nav:lock"]').count() == 0
         click(alice, "editProject")
         alice.locator("#LABEL").fill("Browser trial")
+        alice.keyboard.press("Escape")
+        alice.locator("#discard-preview").wait_for()
+        click(alice, "keepPreview")
+        assert alice.locator("#LABEL").input_value() == "Browser trial"
         mobile = signin("bob", 390)
         click(mobile, "menu")
         click(mobile, "nav:folder")

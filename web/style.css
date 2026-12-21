@@ -1840,3 +1840,6 @@ textarea {
 .desk .field-choice select { width: 100%; padding: 9px; background: #192433; color: #daebf9; border: 1px solid #587488; border-radius: 6px }
 .desk #projectForm .primary { background: #83e4d4; color: #102841 }
 .desk #projectForm .primary:hover { background: #a4eee2 }
+.desk #projectForm[hidden] { display: none }
+.desk #discard-preview p { margin: 14px 0; color: #c2d8e6 }
+.desk #discard-preview .primary { background: #83e4d4; color: #102841 }

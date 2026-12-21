@@ -583,6 +583,34 @@ document.addEventListener("submit", async (e) => {
     }
   }
 });
+function leavePreview() {
+  const form = $("#projectForm");
+  if (!form) return modal.close();
+  if (form.querySelector(".primary").disabled) return;
+  const prompt = $("#discard-preview");
+  if (prompt) {
+    prompt.remove();
+    form.hidden = false;
+    (form.querySelector("select:invalid") || form.elements.LABEL).focus();
+    return;
+  }
+  if (!["LABEL", "SUFFIX"].some(key =>
+    form.elements.namedItem(key).value !== (data.project.fields[key] ?? "")
+  )) return modal.close();
+  form.hidden = true;
+  modal.insertAdjacentHTML("beforeend", `<section id="discard-preview">
+    <h2>Discard preview changes?</h2>
+    <p>Your unsaved changes will be lost. The saved revision will stay as it is.</p>
+    <div class="row wrap"><button class="primary" data-a="keepPreview">Keep editing</button>
+    <button class="border" data-a="discardPreview">Discard changes</button></div></section>`);
+  $('[data-a="keepPreview"]').focus();
+}
+modal.addEventListener("cancel", event => {
+  if ($("#projectForm")) {
+    event.preventDefault();
+    leavePreview();
+  }
+});
 modal.addEventListener("close", () => {
   if (!modal.open) modal.innerHTML = "";
 });
@@ -635,7 +663,8 @@ document.addEventListener("click", async (e) => {
     if (a === "closeVault") return closeVault();
     if (a === "nav" && $("#personal")) return closeVault(v);
     if (a === "menu") return $("aside").classList.toggle("open");
-    if (a === "close") return modal.close();
+    if (a === "close" || a === "keepPreview") return leavePreview();
+    if (a === "discardPreview") return modal.close();
     if (["enroll", "add", "remove", "rotate"].includes(a))
       return openForm(true, a, v);
     if (window.studio && ["invite", "create"].includes(a))
