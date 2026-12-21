@@ -9,25 +9,37 @@ function importIdentity(i) {
       ]);
 }
 
+// A primary-site change must not duplicate a reimported multi-site login.
+// Compare complete address sets as well as the original primary-site key.
+function importKeys(item) {
+  const keys = [importIdentity(item)];
+  if (item.kind !== "note" && item.sites?.length > 1) {
+    const urls = [...new Set(item.sites.map(s => s.url))].sort();
+    keys.push(JSON.stringify([item.kind || "login", item.title, item.username || "", urls]));
+  }
+  return keys;
+}
+
 const passwordConflict = "Matching login with a different password. Review the original before migrating.";
 
 // Only compare secrets in memory. Report record numbers, never values.
 function importMatches(existing) {
   const seen = new Map();
   function remember(item) {
-    const key = importIdentity(item);
-    if (!seen.has(key)) seen.set(key, new Set());
-    seen.get(key).add(item.password ?? "");
+    for (const key of importKeys(item)) {
+      if (!seen.has(key)) seen.set(key, new Set());
+      seen.get(key).add(item.password ?? "");
+    }
   }
   existing.forEach(remember);
   return (item) => {
-    const passwords = seen.get(importIdentity(item));
-    if (!passwords) {
+    const matches = importKeys(item).map(key => seen.get(key)).filter(Boolean);
+    if (!matches.length) {
       remember(item);
       return "";
     }
     if (item.kind === "note") return "Matching note title, tag and text";
-    return passwords.has(item.password)
+    return matches.some(passwords => passwords.has(item.password))
       ? "Matching title, username and website"
       : passwordConflict;
   };

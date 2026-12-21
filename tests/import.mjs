@@ -251,3 +251,18 @@ test("classic KeePass resolves escapes only after an explicit format choice", ()
   assert.throws(() => parse(header + "Demo,trial,a\\\\b,,", [], "classic"));
   assert.equal(parse(header + "Demo,trial,a\\\\b,,", []).ready[0].password, "a\\\\b");
 });
+test("reordering a multi-site login does not create another import", () => {
+  const source = (addresses, password = "sample") => JSON.stringify({
+    encrypted: false, folders: [],
+    items: [{ type: 1, name: "Trial", login: {
+      username: "test", password, uris: addresses.map(uri => ({ uri })),
+    } }],
+  });
+  const a = "https://first.test", b = "https://second.test", c = "https://third.test";
+  const saved = parse(source([a, b]), []).ready;
+  assert.equal(parse(source([b, a]), saved).duplicates, 1);
+  assert.match(parse(source([b, a], "different"), saved).skipped[0].reason, /different password/);
+  assert.equal(parse(source([b, c]), saved).ready.length, 1);
+  assert.equal(parse(source([a, c]), saved).duplicates, 1);
+  assert.equal(saved[0].sites[0].url, a);
+});

@@ -63,13 +63,13 @@ For a synthetic file, choose a UTF-8 CSV with a header row or a plain Bitwarden 
 - KeePass CSV supports Account, Login Name, Password, Web Site and Comments. When a fully quoted classic export contains backslashes, select **KeePass classic** for the original KeePass escape rules or **Standard CSV** for literal backslashes. Check the source format before continuing. Title, User Name, Password, URL and Notes are also recognized.
 - KeePassXC CSV maps Group to a tag and reads Title, Username, Password, URL and Notes. Source icons and timestamps are omitted. Rows containing TOTP secrets are skipped.
 
-Bitwarden secure notes match by title, tag and exact text. Login matches use title, username and the first website. Review skipped records for password differences. Matching entries are never overwritten and other fields may also differ. Native 1PUX, encrypted JSON and KDBX archives are unsupported. Exporters may omit data. The importer skips rows with unsupported populated fields such as OTP secrets, oversized values or a matching item. Check the original separately. A batch saves one entry at a time. If interrupted, refresh before retrying. Keep your original vault intact.
+Bitwarden secure notes match by title, tag and exact text. Login matches use title, username and either the first website or the same complete set of multiple websites. Review skipped records for password differences. Matching entries are never overwritten and other fields may also differ. Native 1PUX, encrypted JSON and KDBX archives are unsupported. Exporters may omit data. The importer skips rows with unsupported populated fields such as OTP secrets, oversized values or a matching item. Check the original separately. A batch saves one entry at a time. If interrupted, refresh before retrying. Keep your original vault intact.
 
 The browser parses the file in memory and encrypts the login contents before saving to your own Vaultwarden server. The server still sees metadata such as item type and favorite status. This is self-hosted storage. It does not provide device-only offline storage. The disposable preview resets on reload.
 
 ### Choose the primary website
 
-Edit a login and use the up arrow beside a secondary website to move it to the top. Save to keep the new order. The other addresses retain their relative order and matching rules. The first website is part of the import matching key, so review a repeated import carefully after changing it.
+Edit a login and use the up arrow beside a secondary website to move it to the top. Save to keep the new order. The other addresses retain their relative order and matching rules. Reordering an unchanged set of addresses still counts as a match on repeat JSON import.
 
 ### Review saved logins locally
 
