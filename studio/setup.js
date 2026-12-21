@@ -216,19 +216,23 @@ window.studio = {
     modal.showModal();
   },
   passkeyRows(row) {
+    const active = data.sessions.find(s => s.id === data.sid)?.key_slot;
+    const passwordRequired = active?.startsWith("pk-");
     return (
       '<p class="eyebrow">Passkeys</p><div class="card">' +
       row(
         "Passwordless sign-in",
-        "Use your device to sign in to this workspace. Your personal vault stays locked.",
-        actionButton("pkAdd", "Add passkey", "primary"),
+        passwordRequired
+          ? "To add or remove a passkey, sign out and sign back in with your password and second factor."
+          : "Use your device to sign in to this workspace. Your personal vault stays locked.",
+        passwordRequired ? "" : actionButton("pkAdd", "Add passkey", "primary"),
       ) +
       (data.passkeys || [])
         .map((k) =>
           row(
             k.label,
-            "Added " + time(k.created),
-            actionButton("pkRemove:" + k.id, "Remove", "border danger"),
+            (active === k.id ? "Used in this browser · " : "") + "Added " + time(k.created),
+            passwordRequired ? "" : actionButton("pkRemove:" + k.id, "Remove", "border danger"),
           ),
         )
         .join("") +

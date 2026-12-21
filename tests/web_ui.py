@@ -632,6 +632,7 @@ def run():
         click(mobile, "menu")
         click(mobile, "nav:device")
         mobile.get_by_text("This browser").wait_for()
+        mobile.get_by_text("Password and authenticator", exact=False).first.wait_for()
         click(mobile, "menu")
         click(mobile, "logout")
         mobile.locator("#login").wait_for()
@@ -755,6 +756,7 @@ def run():
         registered = begin()["publicKey"]["allowCredentials"]
         assert len(registered) == 2 and registered[0]["id"] == original
         assert alice.get_by_text("Used for this session", exact=False).count() == 1
+        alice.get_by_text("Password and security key", exact=False).first.wait_for()
         shot(alice, "spares")
         remove = alice.locator('[data-a^="remove:"]').first.get_attribute("data-a")
         manage(remove)

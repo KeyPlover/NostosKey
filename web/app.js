@@ -221,6 +221,15 @@ function reviewHint(p) {
     ? "You marked this revision as reviewed. Approve it or request changes."
     : "Check the changes and resolved message, then mark the revision as reviewed. This does not cast a vote.";
 }
+function sessionMethod(session) {
+  const slot = session.key_slot;
+  if (!slot) return "Password and authenticator";
+  if (slot.startsWith("pk-")) {
+    const key = data.passkeys?.find(k => k.id === slot);
+    return key ? "Passkey · " + key.label : "Passkey";
+  }
+  return "Password and security key · " + slot.slice(-6);
+}
 function page() {
   if (view === "vault")
     return `<div class="card unlock"><span class="mark big key">${icon("key")}</span><p class="eyebrow">Personal · Encrypted</p><h1>Your personal vault</h1><p class="muted">Open your encrypted logins with your vault email and master password. If this is your first visit, create a personal vault.</p><div class="row wrap"><button class="primary" data-a="openVault">Open vault ${icon("key", 16)}</button><button class="border" data-a="registerVault">Create personal vault</button></div><p class="foot">Closing the vault ends this view. Vault activity won’t extend the five-minute workspace timer.</p></div>`;
@@ -242,7 +251,7 @@ function page() {
         .map((s) =>
           row(
             s.id === data.sid ? "This browser" : "Browser · " + s.id.slice(-5),
-            "Started " + time(s.started) + " · Last active " + time(s.seen),
+            sessionMethod(s) + " · Started " + time(s.started) + " · Last active " + time(s.seen),
             actionButton("end:" + s.id, "Sign out", "border danger"),
           ),
         )
