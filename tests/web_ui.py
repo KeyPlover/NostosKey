@@ -245,7 +245,19 @@ def preview(browser, base):
         page.locator('[data-a="editItem"]').click()
         old = page.locator("#password").input_value()
         page.locator('[data-a="generate"]').click()
-        assert old != page.locator("#password").input_value()
+        generated = page.locator("#password").input_value()
+        assert old != generated and len(generated) == 24
+        page.locator(".password-options summary").click()
+        page.locator("#size").press("End")
+        page.locator("#symbols").uncheck()
+        page.locator("#numbers").uncheck()
+        assert page.locator("#password").input_value() == generated
+        page.locator('[data-a="generate"]').click()
+        letters = page.locator("#password").input_value()
+        assert len(letters) == 128 and letters.isalpha()
+        assert not set("IOlo01").intersection(letters)
+        assert page.locator("#password").get_attribute("type") == "password"
+        assert page.locator(".edit-body").evaluate("e=>e.scrollWidth<=e.clientWidth")
         page.locator("#title").fill("Test <sample>")
         page.locator("#edit .primary").click()
         page.get_by_role("heading", name="Test <sample>").wait_for()

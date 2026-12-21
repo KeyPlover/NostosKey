@@ -103,13 +103,35 @@ function symbol(i) {
       : ix
   ];
 }
-function generate() {
-  const chars =
-    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-";
-  return Array.from(
-    crypto.getRandomValues(new Uint8Array(24)),
-    (b) => chars[b % chars.length],
-  ).join("");
+function generate(length = 24, numbers = true, symbols = true, avoid = true) {
+  const groups = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"];
+  if (numbers) groups.push("0123456789");
+  if (symbols) groups.push("!@#$%_-");
+  const alphabet = groups.join("");
+  const chars = avoid ? alphabet.replace(/[IOlo01]/g, "") : alphabet;
+  const limit = 256 - (256 % chars.length);
+  // Reject out-of-range bytes and candidates missing a selected group.
+  for (;;) {
+    let candidate = "";
+    while (candidate.length < length) {
+      for (const byte of crypto.getRandomValues(new Uint8Array(length))) {
+        if (byte < limit) candidate += chars[byte % chars.length];
+        if (candidate.length === length) break;
+      }
+    }
+    if (groups.every(group => [...candidate].some(c => group.includes(c))))
+      return candidate;
+  }
+}
+function generatorOptions() {
+  return `<details class="password-options">
+    <summary>Password options · <span id="size-label">24</span> characters</summary>
+    <label>Length<input id="size" type="range" min="16" max="128" value="24"></label>
+    <label><input id="numbers" type="checkbox" checked> Numbers</label>
+    <label><input id="symbols" type="checkbox" checked> Symbols</label>
+    <label><input id="avoid" type="checkbox" checked> Avoid similar characters</label>
+    <small>Includes upper and lowercase letters. Choose Generate to replace the password.</small>
+  </details>`;
 }
 function toast(message) {
   clearTimeout(timer);
@@ -297,6 +319,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     <div class="entry secret-entry">${icon("lock", 17)}<div><label for="password">${secret}</label><input id="password" type="password" name="password" placeholder="Enter ${secret.toLowerCase()}" autocomplete="new-password" maxlength="256"></div>
     <button type="button" class="icon" aria-label="Show password" data-a="show">${icon("eye")}</button>
     ${["login", "wifi", "email"].includes(kind) ? `<button type="button" class="generate" data-a="generate">${icon("refresh", 14)} Generate</button>` : ""}</div></div>
+    ${["login", "wifi", "email"].includes(kind) ? generatorOptions() : ""}
     ${kind === "wifi" ? "" : field("site", "Website", 500, "https://example.com", i?.site || site)}`
     }
     <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…">${esc(i?.notes)}</textarea></div>
@@ -533,7 +556,10 @@ document.addEventListener("click", async (e) => {
       return editor(item);
     }
     if (action === "generate") {
-      $("#password").value = generate();
+      $("#password").value = generate(
+        $("#size").valueAsNumber, $("#numbers").checked,
+        $("#symbols").checked, $("#avoid").checked,
+      );
       $("#edit").dataset.dirty = "true";
       toast("New password generated");
       conceal();
@@ -602,6 +628,10 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("input", (e) => {
   resetTimer();
+  if (e.target.closest(".password-options")) {
+    $("#size-label").textContent = $("#size").value;
+    return;
+  }
   if (e.target.id === "type-search") return;
   if (e.target.form?.id === "edit") {
     e.target.form.dataset.dirty = "true";

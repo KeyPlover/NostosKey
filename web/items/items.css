@@ -746,3 +746,9 @@ aside button[data-view="untagged"] svg {
 .migration .actions { justify-content: flex-end; flex-wrap: wrap }
 .migration .error { color: #ffb59e }
 .migration .primary:disabled { opacity: .55; cursor: default }
+.password-options { font-size: 13px; color: #b6cadd; padding: 2px 6px }
+.password-options summary { cursor: pointer; color: #93edda }
+.password-options label { display: flex; align-items: center; gap: 8px; margin: 10px 0 }
+#edit .password-options input { width: auto; height: 18px; margin: 0; accent-color: #83e4d4 }
+#edit .password-options input[type=range] { flex: 1; min-width: 0 }
+.password-options small { font-size: 12px }
