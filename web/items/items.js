@@ -106,6 +106,8 @@ function list() {
       .join("") ||
     (view === "trash"
       ? `<p class="empty">${active ? "No deleted titles match." : "No items available to restore."}</p>`
+      : view === "missing" && !active
+      ? '<p class="empty">No logins, email accounts or Wi-Fi entries without a password.</p>'
       : view === "short" && !active
       ? '<p class="empty">No saved passwords under 16 characters in these categories.</p>'
       : view === "http" && !active
@@ -117,6 +119,8 @@ function list() {
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across all websites. Ports and paths are ignored. Subdomains are separate.</p>');
   if (view === "imported")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Confirmed saves from your latest import, excluding trash. Locking clears this list. Your saved items stay in the vault.</p>');
+  if (view === "missing" && items.length)
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">An empty password can be intentional. If you imported these items, compare them with your source vault. A new password here will not change the account at the service.</p>');
   if (view === "short")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Saved login, email and Wi-Fi passwords under 16 characters. Length alone cannot establish strength. Change passwords at the service before updating the vault.</p>');
   if (view === "http" && items.length)
@@ -270,11 +274,17 @@ function toast(message) {
   $("#toast").textContent = message;
   timer = setTimeout(() => ($("#toast").textContent = ""), 2600);
 }
+function usesPassword(item) {
+  return ["login", "wifi", "email"].includes(item.kind || "login");
+}
+function missingPassword(item) {
+  return usesPassword(item) && !item.password;
+}
 // Group locally while unlocked. Only item IDs and group numbers survive the scan.
 function passwordGroups(entries) {
   const groups = new Map(), result = new Map();
   for (const i of entries) {
-    if (!i.password || !["login", "wifi", "email"].includes(i.kind || "login")) continue;
+    if (!i.password || !usesPassword(i)) continue;
     if (!groups.has(i.password)) groups.set(i.password, []);
     groups.get(i.password).push(i.id);
   }
@@ -289,8 +299,7 @@ function passwordGroups(entries) {
 let reused = new Map();
 // A length filter for migration review, not a password strength estimate.
 function shortPassword(i) {
-  return ["login", "wifi", "email"].includes(i.kind || "login") &&
-    Boolean(i.password) && Array.from(i.password).length < 16;
+  return usesPassword(i) && Boolean(i.password) && Array.from(i.password).length < 16;
 }
 function plainHttp(url) {
   return /^http:\/\//i.test(url.trim());
@@ -301,6 +310,7 @@ function hasHttp(item) {
 function title() {
   if (view === "imported") return "Last import";
   if (view === "trash") return "Trash";
+  if (view === "missing") return "No saved password";
   if (view === "short") return "Under 16 characters";
   if (view === "http") return "HTTP websites";
   if (view === "reuse") return "Reused passwords";
@@ -315,6 +325,7 @@ function title() {
 function itemsInView() {
   if (view === "imported") return items.filter(i => lastImport.has(i.id));
   if (view === "trash") return trash;
+  if (view === "missing") return items.filter(missingPassword);
   if (view === "short") return items.filter(shortPassword);
   if (view === "http") return items.filter(hasHttp);
   if (view === "reuse") return items.filter(i => reused.has(i.id));
@@ -347,6 +358,7 @@ function shell() {
   <p class="navlabel">Security</p>
   ${nav("reuse", "shield", "Reused passwords", reused.size)}
   ${nav("short", "key", "Short passwords", items.filter(shortPassword).length)}
+  ${nav("missing", "key", "No password", items.filter(missingPassword).length)}
   ${nav("http", "globe", "HTTP websites", items.filter(hasHttp).length)}
   <p class="navlabel">Tags</p>${tags.map((t) => nav("tag:" + t, "tag", t, counts.get(t))).join("")}
   ${untagged || view === "untagged" ? nav("untagged", "tag", "Untagged", untagged) : ""}</div>

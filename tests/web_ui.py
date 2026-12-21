@@ -658,6 +658,16 @@ def preview(browser, base):
         page.locator("#edit .primary").click()
         page.get_by_text("No password saved", exact=True).wait_for()
         assert not page.locator('[data-a="copy:password"],[data-a="reveal"]').count()
+        if width < 600:
+            page.locator('header [data-a="menu"]').click()
+        assert page.locator('[data-view="missing"] .count').inner_text() == "1"
+        page.locator('[data-view="missing"]').click()
+        assert page.locator(".item").count() == 1
+        page.locator("#type-filter").select_option("note")
+        assert not page.locator(".item").count()
+        page.locator("#type-filter").select_option("login")
+        page.locator(".item").click()
+        page.get_by_text("No password saved", exact=True).wait_for()
         # Keep a rejected draft separate from a confirmed write followed by a failed read.
         page.locator('[data-a="editItem"]').click()
         page.locator("#title").fill("Confirmed edit")

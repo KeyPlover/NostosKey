@@ -101,6 +101,8 @@ Edit a login and use the up arrow beside a secondary website to move it to the t
 
 In the unlocked personal vault, open **Security → Reused passwords** to see groups of logins, email accounts and Wi-Fi networks with identical nonempty passwords. The count covers affected items. Change a reused password at the service before updating the saved login. **HTTP websites** lists items with at least one address starting with `http://`, including secondary addresses. Verify the correct destination independently.
 
+**No password** finds logins, email accounts and Wi-Fi entries with an empty password, including after a migration. Compare these with the source vault. Some accounts use passwordless sign-in. Secure notes and trashed entries are excluded.
+
 **Short passwords** lists nonempty login, email and Wi-Fi passwords below 16 Unicode code points to help review migrations. A shorter password can warrant attention. A longer one can still be predictable or reused.
 
 These checks run in the browser on unlocked data. They do not contact saved addresses or breach services. These checks cannot establish password strength or whether a password has been compromised.
