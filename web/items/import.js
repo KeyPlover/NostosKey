@@ -64,31 +64,37 @@ function importDetails(item) {
 // Only compare secrets in memory. Report record numbers, never values.
 function importMatches(existing) {
   const seen = new Map();
-  function remember(item) {
+  function remember(item, source) {
     const password = item.password ?? "";
     const details = importDetails(item);
     for (const key of importKeys(item)) {
-      if (!seen.has(key)) seen.set(key, new Map());
-      const passwords = seen.get(key);
+      if (!seen.has(key)) seen.set(key, { source, passwords: new Map() });
+      const { passwords } = seen.get(key);
       if (!passwords.has(password)) passwords.set(password, new Set());
       passwords.get(password).add(details);
     }
   }
-  existing.forEach(remember);
-  return (item) => {
+  // A key is owned by either the vault or one earlier ready row. A login
+  // with multiple keys can match both, or two different source rows.
+  existing.forEach(item => remember(item, null));
+  return (item, record) => {
     const matches = importKeys(item).map(key => seen.get(key)).filter(Boolean);
     if (!matches.length) {
-      remember(item);
+      remember(item, record);
       return "";
     }
-    const variants = matches.map(passwords => passwords.get(item.password ?? "")).filter(Boolean);
+    const variants = matches.map(({ passwords }) => passwords.get(item.password ?? "")).filter(Boolean);
+    const sources = [...new Set(matches.map(match => match.source))];
+    return { matching: true, sources, reason: matchReason(item, variants) };
+  };
+  function matchReason(item, variants) {
     if (!variants.length && item.kind !== "note") return passwordConflict;
     const details = importDetails(item);
     if (!variants.some(values => values.has(details))) return detailConflict;
     return item.kind === "note"
       ? "Matching note title, tag and text"
       : "Matching title, username and website";
-  };
+  }
 }
 
 // Only fixed field labels and supported limits belong in the skip report.
@@ -161,9 +167,9 @@ function bitwardenItems(text, existing) {
     unsupported: 0,
   };
   for (const [i, record] of data.items.entries()) {
-    const skip = (reason, count = "unsupported") => {
-      result.skipped.push({ record: i + 1, reason, matching: count === "duplicates" });
-      result[count]++;
+    const skip = (reason) => {
+      result.skipped.push({ record: i + 1, reason });
+      result.unsupported++;
     };
     const note = record?.type === 2;
     const payload = note ? record.secureNote : record?.login;
@@ -291,9 +297,10 @@ function bitwardenItems(text, existing) {
       favorite: record.favorite ?? false,
       updated: new Date().toISOString(),
     };
-    const conflict = match(item);
+    const conflict = match(item, i + 1);
     if (conflict) {
-      skip(conflict, "duplicates");
+      result.skipped.push({ record: i + 1, ...conflict });
+      result.duplicates++;
       continue;
     }
     result.ready.push(item);
@@ -471,9 +478,9 @@ function importRows(text, existing, dialect = "") {
       favorite: /^(?:1|true|yes)$/i.test(favorite || ""),
       updated: new Date().toISOString(),
     };
-    const conflict = match(item);
+    const conflict = match(item, index + 1);
     if (conflict) {
-      result.skipped.push({ record: index + 1, reason: conflict, matching: true });
+      result.skipped.push({ record: index + 1, ...conflict });
       result.duplicates++;
       continue;
     }
@@ -699,6 +706,12 @@ function openImport(run) {
   }
   function updateSelection() {
     const chosen = pending.filter((entry, index) => options.children[index].firstElementChild.checked);
+    const selectedRows = new Set(Array.from(options.querySelectorAll("input:checked"), box => box.dataset.record));
+    for (const link of skippedList.querySelectorAll("[data-source]")) {
+      const row = link.dataset.source;
+      const state = selectedRows.has(row) ? "selected for import" : "not selected";
+      link.textContent = `File record ${row} (${state})`;
+    }
     const count = chosen.length;
     renderCounts(coverage, pending.length ? Object.entries(selectionTotals(chosen)) : []);
     checks.hidden = !count;
@@ -738,6 +751,20 @@ function openImport(run) {
     favorites.checked = false;
     tagFilter.selectedIndex = 0;
   }
+  skippedList.onclick = ({ target }) => {
+    if (busy || !target.matches("button[data-source]")) return;
+    const box = Array.from(options.querySelectorAll("input")).find(
+      input => input.dataset.record === target.dataset.source,
+    );
+    if (!box) return;
+    if (box.parentElement.hidden) {
+      clearFilters();
+      updateSelection();
+    }
+    picker.open = true;
+    box.focus();
+    box.scrollIntoView({ block: "nearest" });
+  };
   $("#clear-import-filters").onclick = () => {
     clearFilters();
     updateSelection();
@@ -823,13 +850,22 @@ function openImport(run) {
         tagFilter.hidden = false;
       }
       const groups = new Map();
-      for (const { record, reason, matching } of result.skipped) {
+      for (const { record, reason, matching, sources } of result.skipped) {
         const group = reason === passwordConflict ? "Password differences"
           : reason === detailConflict ? "Other differences"
           : matching ? "Unchanged matches" : "Unsupported";
         groups.set(group, (groups.get(group) || 0) + 1);
         const li = document.createElement("li");
         li.textContent = `Record ${record} · ${reason}`;
+        for (const source of sources || []) {
+          if (source === null) li.append(" · Active vault match");
+          else {
+            const link = document.createElement("button");
+            link.type = "button";
+            link.dataset.source = source;
+            li.append(" · ", link);
+          }
+        }
         li.dataset.group = group;
         skippedList.append(li);
       }
@@ -859,6 +895,7 @@ function openImport(run) {
         const label = document.createElement("label");
         const box = document.createElement("input");
         box.type = "checkbox";
+        box.dataset.record = record;
         box.checked = true;
         label.append(
           box,

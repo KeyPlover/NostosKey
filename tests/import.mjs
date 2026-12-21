@@ -349,3 +349,25 @@ test("read-back verification checks all selected fields by ID, never by order", 
     { custom: [{ type: 1, name: "test", value: "other" }] },
   ]) assert.equal(count([saved[0], { ...saved[1], ...change }]), 1);
 });
+
+test("skipped rows distinguish saved matches from earlier ready records", () => {
+  const csv = header + "Example,trial,sample,,\nExample,trial,changed,,";
+  const fresh = parse(csv, []);
+  assert.deepEqual(Array.from(fresh.skipped[0].sources), [1]);
+  const existing = parse(csv, fresh.ready);
+  for (const row of existing.skipped) assert.deepEqual(Array.from(row.sources), [null]);
+
+  const record = (...addresses) => ({
+    type: 1, name: "Synthetic title",
+    login: { username: "trial", password: "example", uris: addresses.map(uri => ({ uri })) },
+  });
+  const source = items => JSON.stringify({ encrypted: false, folders: [], items });
+  const a = "https://one.test", b = "https://two.test", c = "https://three.test";
+  const saved = parse(source([record(a)]), []).ready;
+  const rows = [record(b, a), record(a, b)];
+  const mixed = parse(source([{ type: 3 }, ...rows]), saved);
+  assert.deepEqual(Array.from(mixed.skipped[1].sources), [null, 2]);
+  const two = parse(source([record(a, c), ...rows]), []);
+  assert.deepEqual(Array.from(two.skipped[0].sources), [1, 2]);
+  assert.doesNotMatch(JSON.stringify(two.skipped), /Synthetic|trial|example|https:/);
+});

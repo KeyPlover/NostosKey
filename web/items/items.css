@@ -796,6 +796,16 @@ aside button[data-view="untagged"] svg {
 #import-checks dl, #import-coverage dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 10px 0 }
 #import-checks dd, #import-coverage dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums }
 .migration summary { cursor: pointer; color: #93edda }
+.migration li button[data-source] {
+  display: inline;
+  white-space: normal;
+  color: #93edda;
+  font: inherit;
+  padding: 6px 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .migration ul { max-height: 22dvh; overflow: auto; padding-left: 22px; font-size: 13px }
 #choose-import label { display: flex; align-items: center; gap: 10px; padding: 7px 4px; overflow-wrap: anywhere }
 #choose-import input[type="checkbox"] { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #83e4d4 }

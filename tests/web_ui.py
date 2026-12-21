@@ -615,6 +615,12 @@ def preview(browser, base):
         page.get_by_text("Password differences found", exact=False).wait_for()
         page.get_by_text("Item details differ", exact=False).wait_for()
         page.get_by_text("Review skipped records", exact=True).click()
+        links = page.locator(".migration li [data-source]")
+        assert links.all_text_contents() == ["File record 1 (selected for import)"] * 2
+        links.first.click()
+        assert page.locator("#import-options input").first.evaluate("e => e === document.activeElement")
+        assert page.locator("#import-options input:checked").count() == 2
+        page.locator("#choose-import summary").click()
         skipped = page.locator("#skip-filter")
         records = page.locator(".migration li:visible")
         assert records.count() == 3
@@ -649,6 +655,7 @@ def preview(browser, base):
         page.locator("#remove-matches").click()
         assert page.locator("#import-options input:checked").count() == 1
         assert page.locator("#remove-matches").is_disabled()
+        assert links.all_text_contents() == ["File record 1 (not selected)"] * 2
         page.locator("#import-kind").select_option("note")
         assert page.locator("#only-matches").is_disabled()
         assert page.locator("#add-matches").is_disabled()
