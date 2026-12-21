@@ -170,17 +170,27 @@ function shell() {
   <div class="page"><div class="content">${page()}</div></div>
   </section></div>`;
   const filter = $("#filter");
-  if (filter)
-    filter.oninput = () => {
-      const term = filter.value.trim().toLowerCase();
-      const rows = document.querySelectorAll(".page .data");
+  if (filter) {
+    const outcome = $("#audit-outcome");
+    const rows = document.querySelectorAll(".page .data");
+    const update = () => {
+      const terms = filter.value.trim().toLowerCase().split(/\s+/);
       let matches = 0;
       for (const row of rows) {
-        row.hidden = !row.textContent.toLowerCase().includes(term);
+        const text = [...row.querySelectorAll("strong, small, span, button")]
+          .map(node => node.textContent).join(" ").toLowerCase();
+        row.hidden = !terms.every(term => text.includes(term)) ||
+          Boolean(outcome?.value && row.dataset.outcome !== outcome.value);
         if (!row.hidden) matches++;
       }
-      $("#noMatches").hidden = matches > 0;
+      $("#filter-count").textContent = matches
+        ? matches + " of " + rows.length + (outcome ? " events" : " members")
+        : "No matches found";
     };
+    filter.oninput = update;
+    if (outcome) outcome.onchange = update;
+    update();
+  }
 }
 const actionButton = (action, label, cls = "border") =>
   `<button class="${cls}" data-a="${action}">${label}</button>`;
@@ -218,9 +228,9 @@ function page() {
     can = (a) => data.permissions.includes(a);
   const heading = (h, t) => `<h1>${h}</h1><p class="muted">${t}</p>`;
   const filter = (label) =>
-    `<label class="search">${icon("search", 16)}<input id="filter" type="search" autocomplete="off" placeholder="${label}" aria-label="${label}"></label><p id="noMatches" role="status" hidden>No matches found</p>`;
-  const row = (head, desc, tail) =>
-    `<div class="data between"><div><strong>${esc(head)}</strong><small>${esc(desc)}</small></div>${tail}</div>`;
+    `<label class="search">${icon("search", 16)}<input id="filter" type="search" autocomplete="off" placeholder="${label}" aria-label="${label}"></label><p id="filter-count" role="status"></p>`;
+  const row = (head, desc, tail, outcome = "") =>
+    `<div class="data between"${outcome ? ` data-outcome="${esc(outcome)}"` : ""}><div><strong>${esc(head)}</strong><small>${esc(desc)}</small></div>${tail}</div>`;
   if (view === "device")
     return (
       heading(
@@ -312,6 +322,7 @@ function page() {
         "Workspace decisions and account activity, newest first.",
       ) +
       filter("Search events, people or revisions") +
+      '<label class="inline">Outcome <select id="audit-outcome"><option value="">All outcomes</option><option value="allowed">Allowed</option><option value="denied">Denied</option></select></label>' +
       '<div class="card">' +
       [...data.audit]
         .reverse()
@@ -322,6 +333,7 @@ function page() {
               (e.revision ? " · Revision " + e.revision : "") +
               (e.subject ? " · " + e.subject : ""),
             `<span class="${e.result === "allowed" ? "pill" : "danger"}">${cap(e.result)}</span>`,
+            e.result,
           ),
         )
         .join("") +

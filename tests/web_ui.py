@@ -607,6 +607,18 @@ def run():
         assert not reviewer.locator("#personal").count()
         click(admin, "nav:history")
         admin.get_by_text("Admin · revoke", exact=False).first.wait_for()
+        for width in [1350, 360]:
+            admin.set_viewport_size({"width": width, "height": 850})
+            admin.locator("#filter").fill("revoke ADMIN")
+            admin.locator("#audit-outcome").select_option("allowed")
+            assert admin.locator(".page .data:visible").count() >= 1
+            admin.locator("#filter").fill("no-such-event")
+            admin.get_by_text("No matches found").wait_for()
+            admin.locator("#filter").clear()
+            admin.locator("#audit-outcome").select_option("denied")
+            assert not admin.locator('.page .data[data-outcome="allowed"]:visible').count()
+            assert admin.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            admin.locator("#audit-outcome").select_option("")
         click(alice, "refresh")
         alice.get_by_text("Pending", exact=True).wait_for()
         click(mobile, "menu")

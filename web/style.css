@@ -1174,8 +1174,15 @@ textarea {
 .desk .search input:focus-visible {
   outline: none;
 }
-.desk #noMatches {
-  margin-top: 20px;
+.desk #audit-outcome {
+  padding: 6px 10px;
+  background: #1f2229;
+  color: inherit;
+  border: 1px solid #494d57;
+  border-radius: 6px;
+}
+.desk #filter-count {
+  margin: 10px 0;
   color: var(--muted);
 }
 .desk .card:has(> .data[hidden]):not(:has(> .data:not([hidden]))) {
