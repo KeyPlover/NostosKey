@@ -171,8 +171,8 @@ function lock() {
   modal.close();
   modal.innerHTML = "";
   $("#toast").textContent = "";
-  root.innerHTML = `<div class="login"><form class="loginbox" id="unlock" autocomplete="off">${brand}<h1>Personal vault</h1><p class="muted">${vault.preview ? "Preview closed. Reopen with fresh synthetic items." : "Use your vault email and separate master password."}</p>${vault.preview ? "" : '<label class="fieldlabel" for="email">Vault email</label><input id="email" name="email" type="email" required maxlength="160"><label class="fieldlabel" for="master">Vault master password</label><input id="master" name="master" type="password" required maxlength="256" autocomplete="off">'}<p class="error" role="alert"></p><button class="primary">${icon("lock")} ${vault.preview ? "Restart preview" : "Unlock vault"}</button><small>Isolated lab · Use invented data only</small></form></div>`;
-  if (setupOrigin) {
+  root.innerHTML = `<div class="login"><form class="loginbox" id="unlock" autocomplete="off">${brand}<h1>Unlock your personal vault</h1><p class="muted">${vault.preview ? "Preview closed. Reopen with fresh synthetic items." : "Use your vault email and separate master password."}</p>${vault.preview ? "" : '<label class="fieldlabel" for="email">Vault email</label><input id="email" name="email" type="email" required maxlength="160"><label class="fieldlabel" for="master">Vault master password</label><input id="master" name="master" type="password" required maxlength="256" autocomplete="off">'}<p class="error" role="alert"></p><button class="primary">${icon("lock")} ${vault.preview ? "Restart preview" : "Unlock vault"}</button><small>Isolated lab · Use invented data only</small></form></div>`;
+  if (setupOrigin || standaloneCreation) {
     const back = document.createElement("button");
     back.className = "border";
     back.type = "button";
@@ -180,7 +180,7 @@ function lock() {
     back.onclick = () => {
       if (!busy) createVaultForm();
     };
-    $("#unlock").append(back);
+    $("#unlock small").before(back);
   }
 }
 async function refresh(run) {
@@ -378,6 +378,7 @@ document.addEventListener("submit", async (e) => {
       account = fields.email || "Alice";
       document.body.classList.remove("desk");
       await refresh(run);
+      if (run === generation) standaloneCreation = false;
       if (run === generation && setupOrigin) {
         window.parent.postMessage("kp:vault-ready", setupOrigin);
         setupOrigin = null;
@@ -581,6 +582,7 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", lock);
 let setupOrigin = null;
+let standaloneCreation = false;
 lock();
 if (
   !vault.preview &&
@@ -593,5 +595,10 @@ if (
     setupOrigin = origin;
     createVaultForm();
   }
+}
+if (!vault.preview && window.parent !== window && location.hash === "#new") {
+  history.replaceState(null, "", location.pathname);
+  standaloneCreation = true;
+  createVaultForm();
 }
 if (vault.preview) $("#unlock").requestSubmit();

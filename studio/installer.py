@@ -56,7 +56,16 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/":
                 return self.reply(
                     200,
-                    b'<!doctype html><title>NostosKey</title><body>Verifying this installation...<script src="/verify.js"></script>',
+                    b"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+                    <title>Verify installation | NostosKey</title>
+                    <style>
+                    body{background:#0b1624;color:#ecfbf7;font:15px system-ui;margin:0;
+                    display:grid;place-content:center;min-height:100vh;text-align:center}
+                    strong{color:#83e4d4;letter-spacing:-.6px;font-size:21px}
+                    p{margin:12px 0;color:#c3d6e5}
+                    </style></head><body><strong>NostosKey</strong>
+                    <p role="status">Verifying this computer&hellip;</p>
+                    <script src="/verify.js"></script></body></html>""",
                     "text/html",
                 )
             if self.path == "/verify.js":

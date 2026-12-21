@@ -1765,3 +1765,66 @@ textarea {
   outline: 2px solid #83e4d4;
   outline-offset: 3px;
 }
+
+/* Shared workspace and vault entry surfaces, including the handoff page. */
+.login:not(.signin) {
+  background: radial-gradient(ellipse at 50% 0, #142d42, #0b1624 70%);
+}
+.login .loginbox:not(#login) {
+  --muted: #b6c8d9;
+  --line: #394d62;
+  --teal: #83e4d4;
+  color: #ecf5fc;
+  background: #192433;
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  box-shadow: 0 24px 70px #0004;
+}
+.loginbox:not(#login) .brand svg {
+  outline: 1px solid #83e4d44d;
+  border-radius: 9px;
+}
+.loginbox:not(#login) :is(input:not([type="checkbox"]),select) {
+  background: #101b29;
+  border-color: #506278;
+}
+.loginbox:not(#login) :focus-visible {
+  outline: 2px solid #83e4d4;
+  outline-offset: 3px;
+}
+.loginbox:not(#login) input[aria-invalid="true"] {
+  border-color: #fa978d;
+  outline-color: #fa978d;
+}
+.loginbox:not(#login) .primary {
+  background: #83e4d4;
+  color: #102841;
+  font-weight: 700;
+}
+.loginbox:not(#login) .primary:hover { background:#a3f6e8 }
+.loginbox:not(#login) .border {
+  background: transparent;
+  color: #dfedf8;
+  border-color: #52657a;
+}
+.loginbox:not(#login) .border:hover {background:#25384d}
+.setup-heading > span {color:#b6c8d9}
+.desk .onboarding .setup-heading + h1 {margin-top:24px}
+.setup-progress {background:#32465b;height:4px;overflow:hidden}
+.setup-progress::before {background:#83e4d4}
+.setup-intro, .setup-hint, .verify-note {color:#b6c8d9}
+.welcome-check [role="status"] + p {margin:14px 0 0;line-height:1.55}
+#unlock .error:empty {display:none}
+#unlock .primary {margin-top:24px}
+#unlock small {text-align:center;color:#b6c8d9}
+#unlock {
+  width: min(478px, calc(100vw - 28px));
+  padding: clamp(22px, 4vw, 36px);
+}
+#unlock h1 {
+  font-size: clamp(21px, 4vw, 25px);
+  letter-spacing: -.7px;
+  margin: 24px 0 7px;
+}
+#unlock .border {width:100%;margin-top:12px}
+#unlock .brand {font-size:19px}

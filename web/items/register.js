@@ -3,8 +3,8 @@
 function createVaultForm() {
   document.body.classList.add("desk");
   root.innerHTML = `<div class="login"><form id="createVault" class="loginbox onboarding" autocomplete="off">
-    <div class="setup-heading">${brand}<span>Step 3 of 4</span></div>
-    <div class="setup-progress" role="progressbar" aria-label="Workspace setup" aria-valuemin="0" aria-valuemax="4" aria-valuenow="3"></div>
+    <div class="setup-heading">${brand}<span>${setupOrigin ? "Step 3 of 4" : "Personal vault"}</span></div>
+    ${setupOrigin ? `<div class="setup-progress" role="progressbar" aria-label="Workspace setup" aria-valuemin="0" aria-valuemax="4" aria-valuenow="3"></div>` : ""}
     <h1>Create your personal vault</h1>
     <p class="setup-intro">Your browser encrypts your logins. Choose a separate master password. Your workspace password can’t unlock this vault.</p>
     <div class="setup-field"><label for="email">Vault email</label>

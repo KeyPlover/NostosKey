@@ -1,1 +1,20 @@
-<!doctype html><meta charset="utf-8"><title>Opening vault</title><script defer src="/gate.js"></script><body>Opening your private vault…</body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personal vault · NostosKey</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="stylesheet" href="/gate.css">
+  <script defer src="/gate.js"></script>
+</head>
+<body class="desk">
+  <main class="login">
+    <section class="loginbox welcome-check">
+      <div class="brand"><svg width="35" height="35" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="30" fill="#102841"/><g transform="translate(14 14)"><path fill="#83E4D4" fill-rule="evenodd" d="M8 87V13H24L69 61V36H85V87H70L24 39V87Z"/><path fill="#FFAB73" fill-rule="evenodd" d="M74 0 L80 14 L95 20 L80 26 L74 40 L68 26 L53 20 L68 14Z M8 97L27 78H46L27 97Z"/></g></svg>NostosKey</div>
+      <div role="status"><h1>Opening your personal vault…</h1></div>
+      <p class="muted" hidden>Return to your workspace and open the vault again. If you’re setting up your account, reload the workspace to continue.</p>
+    </section>
+  </main>
+</body>
+</html>

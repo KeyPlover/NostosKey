@@ -70,7 +70,7 @@ def ceremony(db, body, now, origin, raw, action):
     from .sessions import check_password, derive, session, start_session
 
     server = Fido2Server(
-        PublicKeyCredentialRpEntity(id=urlsplit(origin).hostname, name="KeyPlover lab"),
+        PublicKeyCredentialRpEntity(id=urlsplit(origin).hostname, name="NostosKey lab"),
         verify_origin=lambda value: value == origin,
         verify_top_origin=reject_cross_origin,
     )

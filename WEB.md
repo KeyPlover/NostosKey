@@ -1,4 +1,4 @@
-# KeyPlover web lab
+# NostosKey web lab
 
 Every run starts with an empty stock Vaultwarden and separate synthetic workspace accounts. Only invented data belongs here. The workspace cannot decrypt the personal vault, recover its master password or access OpenBao.
 
@@ -25,8 +25,8 @@ With uv, use `uv venv .venv` and `uv pip install fido2==2.3.0` before activation
 ## Sign in and open the vault
 
 1. Type `alice` at the launcher prompt to show the initial workspace password. In another private terminal, run `./kplo factor RUN_NAME alice` with the printed run name. Sign in with the username, password and six-digit code. Each 30-second step is accepted once.
-2. Choose **Personal vault → Create personal vault**. Register a synthetic account such as `trial@example.com` in the stock web client with a distinct invented master password. Keep the default PBKDF2 settings. Choose **Close setup** after registration.
-3. Choose **Open vault** and unlock the KeyPlover item editor with the vault email and master password. Choose **New item → Login**, add an invented login and save it. Edit, generate, reveal, copy, favorite, filter by tag or move a login to trash. Refresh before editing across profiles. The editor supports personal logins and secure notes with one KeyPlover tag. Wi-Fi, email, membership and software license templates use login records with an encrypted template field. Enter a domain in the chooser to prefill a website without contacting it. Shared items, archived items, protected re-prompts, other record types and trash management are outside this editor.
+2. Choose **Personal vault → Create personal vault**. Register a synthetic account such as `trial@example.com` in the NostosKey form using a distinct invented master password. Your vault opens after registration. Choose **Close setup** to return to the workspace.
+3. Choose **Open vault** and unlock the NostosKey item editor with the vault email and master password. Choose **New item → Login**, add an invented login and save it. Edit, generate, reveal, copy, favorite, filter by tag or move a login to trash. Refresh before editing across profiles. The editor supports personal logins and secure notes with one tag. Wi-Fi, email, membership and software license templates use login records with an encrypted template field. Enter a domain in the chooser to prefill a website without contacting it. Shared items, archived items, protected re-prompts, other record types and trash management are outside this editor.
 4. Use **Lock vault** in the profile area to return to unlock. The editor locks after four idle minutes and masks revealed passwords after twelve seconds or when hidden. The system clipboard is outside the tab. **Close vault** and workspace navigation remove the isolated frame and reload the workspace. Closing the frame does not revoke independent Vaultwarden sessions. Vault activity cannot extend the separate workspace timer. Save edits before leaving.
 5. Type `new` to open a separate temporary profile. Type `quit` to remove the lab. Closing a window alone leaves it running. Images and build cache remain. The full lab publishes no host port.
 

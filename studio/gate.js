@@ -13,7 +13,7 @@
     "/kp/index.html" +
       (route === "login" ? "" : "#create=" + encodeURIComponent(workspace)),
   );
-})().catch(
-  () =>
-    (document.body.textContent = "Close this view and open the vault again."),
-);
+})().catch(() => {
+  document.querySelector("h1").textContent = "Couldn’t open your vault";
+  document.querySelector("p").hidden = false;
+});

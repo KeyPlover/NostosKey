@@ -6,7 +6,7 @@ http://{$WORKSPACE_HOST}:8080 {
  reverse_proxy workspace:8000
 }
 http://{$VAULT_HOST}:8080 {
- @gate path /gate /gate.js /redeem
+ @gate path /gate /gate.js /gate.css /favicon.ico /redeem
  handle @gate {
   reverse_proxy workspace:8000
  }
@@ -20,6 +20,10 @@ http://{$VAULT_HOST}:8080 {
    header_up -*
    header_up Host {$VAULT_HOST}
    header_up Cookie {http.request.header.Cookie}
+  }
+  @vaultHome path / /index.html
+  handle @vaultHome {
+   redir /kp/index.html 302
   }
   reverse_proxy vault:8080 {
    header_up -Cookie

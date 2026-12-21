@@ -22,6 +22,7 @@ from .tunnel import bridge
 
 FILES = {
     "/": ("index.html", "text/html"),
+    "/mark.svg": ("items/mark.svg", "image/svg+xml"),
     "/ui.js": ("items/ui.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
@@ -231,7 +232,7 @@ def interactive():
                 "Enter a name to show its test password. Use 'new' for another profile or 'quit' to tear down."
             )
             while True:
-                prompt = input("KeyPlover › ").strip()
+                prompt = input("NostosKey › ").strip()
                 if prompt == "quit":
                     break
                 if prompt == "new":

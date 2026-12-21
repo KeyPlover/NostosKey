@@ -24,7 +24,7 @@ def stock(browser, alice, click_action):
     secret = secrets.token_urlsafe(24)
     leaks = []
     for restore in (False, True):
-        page = browser.new_page(locale="en-US") if restore else alice
+        page = browser.new_page(locale="en-US")
         page.set_default_timeout(15000)
 
         def inspect(req):
@@ -48,11 +48,23 @@ def stock(browser, alice, click_action):
             page.goto("https://127.0.0.1:8443/#/login")
         else:
             click_action(alice, "registerVault")
-            page = alice.frame_locator("#personal")
-            page.locator("input[type=email]:visible").wait_for()
+            alice.on("request", inspect)
+            frame = alice.frame_locator("#personal")
+            frame.locator("#createVault").wait_for()
+            frame.get_by_role("heading", name="Create your personal vault").wait_for()
             assert alice.evaluate(
                 "document.querySelector('#personal').contentDocument===null"
             )
+
+            frame.locator("#email").fill("first@example.com")
+            frame.locator("#master").fill(master)
+            frame.locator("#repeat").fill(master)
+            frame.locator("#createVault .primary").click()
+            frame.locator('[data-a="new"]').wait_for()
+            click_action(alice, "closeVault")
+            alice.locator('[data-a="openVault"]').wait_for()
+            # The stock client remains an independent interoperability check.
+            page.goto("https://127.0.0.1:8443/#/register")
 
         def click(text, page=page):
             page.get_by_text(text, exact=True).first.click()
@@ -97,8 +109,7 @@ def stock(browser, alice, click_action):
             raise RuntimeError("item mismatch")
         page.get_by_role("button", name="Close").first.click()
         if not restore:
-            click_action(alice, "closeVault")
-            alice.locator('[data-a="openVault"]').wait_for()
+            page.close()
             click_action(alice, "openVault")
             frame = alice.frame_locator("#personal")
             frame.locator("#email").fill("trial@example.com")

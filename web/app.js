@@ -104,8 +104,8 @@ async function openVault(route) {
     throw Error("Use Chromium with isolated frame support.");
   const target = window.studio
     ? "https://127.0.0.1:8443/gate#" + (await api("pass")).ticket + "." + route
-    : "https://127.0.0.1:8443/" +
-      (route === "login" ? "kp/index.html" : "#/register");
+    : "https://127.0.0.1:8443/kp/index.html" +
+      (route === "login" ? "" : "#new");
   if (new URL(target).origin === location.origin)
     throw Error("The vault needs a separate origin.");
   const creating = window.studio && route !== "login";
@@ -437,7 +437,7 @@ async function keyFlow(purpose, fields) {
   if (!result.recovery) return change("state");
   const accountName = data?.name || fields.name;
   signedOut(false);
-  root.innerHTML = `<div class="login"><div class="loginbox">${brand}<h1>Save your recovery code</h1><p class="muted">This view closes in two minutes. Keep this single-use code offline, separate from your password. Use it with your password to replace a lost key, or with your key to reset a password. It cannot unlock Vaultwarden.</p><code id="recovery"></code><button class="primary" data-a="done">I saved my code</button></div></div>`;
+  root.innerHTML = `<div class="login"><div class="loginbox">${brand}<h1>Save your recovery code</h1><p class="muted">This view closes in two minutes. Keep this single-use code offline, separate from your password. Use it with your password to replace a lost key, or with your key to reset a password. Your personal vault still requires its own master password.</p><code id="recovery"></code><button class="primary" data-a="done">I saved my code</button></div></div>`;
   const display = $("#recovery");
   display.textContent = result.recovery;
   if (window.studio) {
@@ -519,7 +519,8 @@ document.addEventListener("click", async (e) => {
     if (a === "kit" && window.studio && data)
       return emergencyKit(data.name, data.keys.length > 0);
     if (a === "done") {
-      signedOut();
+      await signedOut();
+      if (!$("#method")) return;
       $("#method").value = "signin";
       $("#method").onchange();
       return;

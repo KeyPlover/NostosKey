@@ -280,6 +280,10 @@ class Web(Handler):
                     return self.reply(200, b"{}")
                 except Exception:  # noqa: BLE001 - never disclose request details
                     return self.reply(403, b"{}")
+            if self.path == "/gate.css":
+                return self.reply(200, (ROOT / "web/style.css").read_bytes(), "text/css")
+            if self.path == "/favicon.ico":
+                return self.reply(200, (ROOT / "web/items/mark.svg").read_bytes(), "image/svg+xml")
             if self.path in ("/gate", "/gate.js"):
                 return self.reply(
                     200,
