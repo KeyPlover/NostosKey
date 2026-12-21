@@ -74,3 +74,61 @@ test("skipped records explain omissions without revealing source values", () => 
     /demo|private|secret|custom|First|Second|Third|Fourth/i,
   );
 });
+test("personal JSON maps folder, favorite and website rules and skips protected data", () => {
+  const item = {
+    type: 1,
+    name: "Example",
+    folderId: "f",
+    favorite: true,
+    reprompt: 0,
+    organizationId: null,
+    collectionIds: null,
+    login: {
+      username: "test",
+      password: " sample ",
+      uris: [
+        { uri: "https://first.test", match: 0 },
+        { uri: "https://second.test", match: 5 },
+      ],
+      fido2Credentials: [],
+    },
+  };
+  const data = {
+    encrypted: false,
+    folders: [{ id: "f", name: "Test folder" }],
+    items: [
+      item,
+      item,
+      { ...item, reprompt: 1 },
+      { ...item, login: { totp: "private" } },
+      { ...item, fields: [{ value: "private" }] },
+      { ...item, organizationId: "shared" },
+      { ...item, login: { uris: [{ uri: "example", match: 9 }] } },
+      { ...item, login: { password: "\ud800" } },
+      { ...item, login: { fido2Credentials: [{}] } },
+    ],
+  };
+  const result = parse(JSON.stringify(data), []);
+  assert.equal(result.ready.length, 1);
+  assert.equal(result.duplicates, 1);
+  assert.equal(result.unsupported, 7);
+  const entry = result.ready[0];
+  assert.equal(entry.password, " sample ");
+  assert.equal(entry.tag, "Test folder");
+  assert.equal(entry.favorite, true);
+  assert.equal(entry.sites[0].match, 0);
+  assert.equal(entry.sites[1].match, 5);
+  assert.equal(entry.sites[1].url, "https://second.test");
+  assert.doesNotMatch(JSON.stringify(result.skipped), /private|Example|https:/);
+  assert.equal(parse(JSON.stringify(data), result.ready).duplicates, 2);
+  for (const override of [
+    { encrypted: true },
+    { collections: [{}] },
+    { items: Array(501).fill(item) },
+  ])
+    assert.throws(() => parse(JSON.stringify({ ...data, ...override }), []));
+  assert.throws(
+    () => parse('{"private":', []),
+    (e) => e.message === "",
+  );
+});

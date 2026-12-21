@@ -53,12 +53,13 @@ Read [contributing](CONTRIBUTING.md) and the [research](https://github.com/KeyPl
 
 ### Rehearse a migration with invented logins
 
-Unlock the personal vault and choose **Import logins** from its sidebar. Choose a UTF-8 CSV with a header row (500 entries or 2 MiB maximum). Review the counts before confirming. Test with invented records only. Plain CSV exports expose passwords to anyone who can read the file. Keep them out of shared or synchronized folders and remove them after testing.
+Unlock the personal vault and choose **Import logins** from its sidebar. Choose a UTF-8 CSV with a header row or a plain Bitwarden personal JSON export (up to 500 records and 2 MiB). Review the counts before confirming. Test with invented records only. Plain exports expose passwords to anyone who can read the file. Keep them out of shared or synchronized folders and remove them after testing.
 
 - 1Password CSV supports Title, Url, Username, Password, Notes, Tags and Favorite.
 - Bitwarden CSV supports login rows with one website and a folder mapped to a tag.
+- Bitwarden personal JSON supports logins with up to 32 website addresses and their matching rules. The importer skips shared, restricted or deleted records and populated password histories, custom fields, passkeys and one-time codes. It maps folders to tags and creates new item IDs.
 - KeePass CSV supports Account, Login Name, Password, Web Site and Comments. Title, User Name, Password, URL and Notes are also recognized.
 
-This imports login fields only. Native 1PUX, JSON and KDBX archives are unsupported. Exporters may omit data. The importer skips rows with unsupported populated fields such as OTP secrets, oversized values or a matching title, username and website. Check the original separately. A batch saves one entry at a time. If interrupted, refresh before retrying. Keep your original vault intact.
+This imports login fields only. Native 1PUX, encrypted JSON and KDBX archives are unsupported. Exporters may omit data. The importer skips rows with unsupported populated fields such as OTP secrets, oversized values or a matching title, username and website. Check the original separately. A batch saves one entry at a time. If interrupted, refresh before retrying. Keep your original vault intact.
 
 The browser parses the file in memory and encrypts the login contents before saving to your own Vaultwarden server. The server still sees metadata such as item type and favorite status. This is self-hosted storage. It does not provide device-only offline storage. The disposable preview resets on reload.

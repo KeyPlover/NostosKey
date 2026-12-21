@@ -1,5 +1,6 @@
 """Cross-service browser drill. Out-of-band codes enter only through test stdin."""
 
+import json
 import secrets
 import sys
 import time
@@ -37,6 +38,8 @@ def stock(browser, alice, click_action):
                     "Fieldwork",
                     "Studio desk",
                     "alternate.test",
+                    "secondary.test",
+                    "JSON trial",
                     "Changed in KeyPlover",
                     "Synthetic vault interoperability check",
                     "alice@keyplover.test",
@@ -173,6 +176,27 @@ def stock(browser, alice, click_action):
             })
             frame.locator(".migration .primary").click()
             frame.get_by_role("heading", name="Imported").wait_for(timeout=6000)
+            click_action(frame, "reveal")
+            assert frame.locator(".password").inner_text() == secret
+            click_action(frame, "editItem")
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            click_action(frame, "import")
+            export = {"encrypted": False, "folders": [], "items": [{
+                "type": 1, "name": "JSON trial", "login": {
+                    "username": "trial", "password": secret,
+                    "uris": [{"uri": "https://example.test", "match": 0},
+                             {"uri": "https://secondary.test", "match": 5}],
+                },
+            }]}
+            frame.locator("#csv").set_input_files({
+                "name": "trial.json", "mimeType": "application/json",
+                "buffer": json.dumps(export).encode(),
+            })
+            frame.locator(".migration .primary").click()
+            frame.get_by_role("heading", name="JSON trial").wait_for(timeout=6000)
+            frame.get_by_text("https://secondary.test", exact=True).wait_for()
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")

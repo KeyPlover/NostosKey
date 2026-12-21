@@ -1,5 +1,162 @@
+// Accept plain personal exports only. Discard source IDs and report unsupported
+// records without disclosing any source values or user-defined field names.
+function bitwardenLogins(text, existing) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw Error();
+  }
+  if (
+    data?.encrypted !== false ||
+    !Array.isArray(data.items) ||
+    !data.items.length ||
+    data.items.length > 500 ||
+    !Array.isArray(data.folders) ||
+    data.folders.length > 500 ||
+    data.organizationId ||
+    data.collections?.length
+  )
+    throw Error();
+  const valid = (s, max, multiline = false) =>
+    typeof s === "string" &&
+    s.length <= max &&
+    !/[\0\uD800-\uDFFF]/u.test(s) &&
+    (multiline || !/[\r\n]/.test(s));
+  const folders = new Map();
+  for (const folder of data.folders) {
+    if (
+      !valid(folder?.id, 128) ||
+      !folder.id ||
+      folders.has(folder.id) ||
+      !valid(folder.name, 1024)
+    )
+      throw Error();
+    folders.set(folder.id, folder.name);
+  }
+  const hasExtras = (object, allowed) =>
+    Object.entries(object).some(
+      ([key, value]) =>
+        !allowed.includes(key) &&
+        value != null &&
+        value !== "" &&
+        !(Array.isArray(value) && !value.length),
+    );
+  const identity = (i) =>
+    JSON.stringify([i.title, i.username || "", i.site || ""]);
+  const seen = new Set(existing.map(identity));
+  const result = {
+    source: "Bitwarden JSON",
+    ready: [],
+    skipped: [],
+    duplicates: 0,
+    unsupported: 0,
+  };
+  for (const [i, record] of data.items.entries()) {
+    const skip = (reason, count = "unsupported") => {
+      result.skipped.push({ record: i + 1, reason });
+      result[count]++;
+    };
+    if (
+      record?.type !== 1 ||
+      !record.login ||
+      typeof record.login !== "object" ||
+      Array.isArray(record.login)
+    ) {
+      skip("Not a login");
+      continue;
+    }
+    const login = record.login;
+    if (
+      record.organizationId ||
+      record.collectionIds?.length ||
+      record.deletedDate ||
+      (record.reprompt != null && record.reprompt !== 0)
+    ) {
+      skip("Shared, deleted or restricted entry");
+      continue;
+    }
+    if (login.totp || login.fido2Credentials?.length) {
+      skip("Contains a one-time code or passkey");
+      continue;
+    }
+    if (
+      hasExtras(record, [
+        "id",
+        "type",
+        "name",
+        "login",
+        "notes",
+        "favorite",
+        "folderId",
+        "creationDate",
+        "revisionDate",
+        "reprompt",
+      ]) ||
+      hasExtras(login, ["username", "password", "uris", "passwordRevisionDate"])
+    ) {
+      skip("Additional populated fields or history");
+      continue;
+    }
+    const title = record.name,
+      username = login.username ?? "",
+      password = login.password ?? "",
+      notes = record.notes ?? "",
+      tag = record.folderId == null ? "" : folders.get(record.folderId),
+      uris = login.uris ?? [];
+    if (
+      !valid(title, 100) ||
+      !title.trim() ||
+      !valid(username, 180) ||
+      !valid(password, 256) ||
+      !valid(notes, 2000, true) ||
+      !valid(tag, 40) ||
+      typeof (record.favorite ?? false) !== "boolean"
+    ) {
+      skip("Unsupported field value, length or folder");
+      continue;
+    }
+    if (
+      !Array.isArray(uris) ||
+      uris.length > 32 ||
+      uris.some(
+        (u) =>
+          !valid(u?.uri, 500) ||
+          !u.uri.trim() ||
+          hasExtras(u, ["uri", "match"]) ||
+          (u.match != null && ![0, 1, 2, 3, 4, 5].includes(u.match)),
+      )
+    ) {
+      skip("Unsupported website or matching rule");
+      continue;
+    }
+    const sites = uris.map((u) => ({ url: u.uri, match: u.match ?? null }));
+    const item = {
+      kind: "login",
+      title,
+      username,
+      password,
+      notes,
+      tag,
+      sites,
+      site: sites[0]?.url || "",
+      favorite: record.favorite ?? false,
+      updated: new Date().toISOString(),
+    };
+    const id = identity(item);
+    if (seen.has(id)) {
+      skip("Matching title, username and website", "duplicates");
+      continue;
+    }
+    seen.add(id);
+    result.ready.push(item);
+  }
+  return result;
+}
+
 // Parse a bounded, UTF-8 CSV in memory. Never include source values in errors.
 function importRows(text, existing) {
+  if (text.trimStart().startsWith("{")) return bitwardenLogins(text, existing);
   const rows = [];
   let row = [],
     value = "",
@@ -170,10 +327,10 @@ function openImport(run) {
   modal.setAttribute("aria-labelledby", "import-title");
   modal.innerHTML = `<section class="migration">
     <h2 id="import-title">Import logins</h2>
-    <p>Choose a UTF-8 CSV from 1Password, Bitwarden or KeePass. Up to 500 rows and 2 MiB.</p>
-    <p>Use invented data only. CSV files are readable by anyone with access to the file. Remove your test export afterwards.</p>
+    <p>Choose a UTF-8 CSV from 1Password, Bitwarden or KeePass, or a plain Bitwarden personal JSON export. Up to 500 logins and 2 MiB.</p>
+    <p>Use invented data only. Plain exports are readable by anyone with access to the file. Remove your test export afterwards.</p>
     <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "Only encrypted vault entries are sent to your self-hosted server."}</p>
-    <label for="csv">Test export</label><input id="csv" type="file" accept=".csv,text/csv">
+    <label for="csv">Test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,application/json">
     <p role="status"></p>
     <details hidden><summary>Review skipped records</summary><ul></ul></details>
     <p class="error" role="alert"></p>
@@ -215,7 +372,7 @@ function openImport(run) {
       submit.disabled = !pending.length;
     } catch {
       error.textContent =
-        "Cannot read this export. Check the CSV format, headers, encoding and size.";
+        "Cannot read this export. Check the file format, encoding and size. Encrypted archives are unsupported.";
     }
   };
   submit.onclick = async () => {

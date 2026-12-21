@@ -321,14 +321,14 @@ const vault = (() => {
     // Keep each URI tied to its source row even if earlier rows were removed.
     const sites = item.sites ?? (item.site ? [{ url: item.site }] : []);
     const uris = [];
-    for (const { index, url } of sites) {
+    for (const { index, url, match } of sites) {
       const previous = c?.login?.uris?.[index];
       if (previous && existing.original.sites[index].url === url) {
         uris.push(previous);
       } else {
         uris.push({
           ...previous,
-          match: previous?.match ?? null,
+          match: previous ? previous.match ?? null : match ?? null,
           uri: await field(url),
           uriChecksum: await field(b64(await subtle.digest("SHA-256", bytes(url)))),
         });
