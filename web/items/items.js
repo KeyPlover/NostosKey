@@ -12,14 +12,14 @@ function websites(item) {
   return item?.sites ?? (item?.site ? [{ url: item.site }] : []);
 }
 // These are stored client preferences. Never interpret a saved expression here.
+function websiteRule(match) {
+  const rules = ["Base domain", "Host", "Starts with", "Exact", "Regular expression", "Never"];
+  return (Number.isInteger(match) && rules[match]) || "Unknown";
+}
 function websiteLabel({ url, match }, index) {
   const parts = [index ? "Website " + (index + 1) : "Website"];
   if (plainHttp(url)) parts.push("Unencrypted HTTP");
-  if (match != null) {
-    const rules = ["Base domain", "Host", "Starts with", "Exact", "Regular expression", "Never"];
-    const label = Number.isInteger(match) && rules[match];
-    parts.push("Match rule · " + (label || "Unknown"));
-  }
+  if (match != null) parts.push("Match rule · " + websiteRule(match));
   return parts.join(" · ");
 }
 // Local lookup only. Never fetch the address or change saved matching rules.
@@ -576,22 +576,43 @@ function removeDraftRow(row, kind) {
   };
   undo.focus();
 }
+function checkWebsiteRows() {
+  const warning = $("#website-warning");
+  if (!warning) return;
+  const seen = new Map(), messages = [];
+  document.querySelectorAll(".website-row input").forEach((input, i) => {
+    const url = input.value;
+    if (!url.trim()) return;
+    const rule = input.dataset.rule;
+    if (!seen.has(url)) {
+      seen.set(url, { number: i + 1, rule });
+      return;
+    }
+    const first = seen.get(url);
+    const suffix = first.rule === rule ? "." : " with different matching rules.";
+    messages.push("Websites " + first.number + " and " + (i + 1) + " repeat an address" + suffix);
+  });
+  const text = messages.length ? messages.join(" ") + " Saving keeps all entries." : "";
+  if (warning.textContent !== text) warning.textContent = text;
+}
 function numberWebsites() {
   document.querySelectorAll(".website-row").forEach((el, n) => {
     const input = el.querySelector("input"), label = el.querySelector("label");
     input.id = label.htmlFor = n ? "site-" + n : "site";
-    label.textContent = n ? "Website " + (n + 1) : "Primary website";
+    label.textContent = (n ? "Website " + (n + 1) : "Primary website") +
+      (input.dataset.rule ? " · " + input.dataset.rule : "");
     el.querySelector('[data-a="removeSite"]').setAttribute("aria-label", "Remove website " + (n + 1));
     const promote = el.querySelector('[data-a="primarySite"]');
     promote.hidden = !n;
     promote.setAttribute("aria-label", "Make website " + (n + 1) + " primary");
   });
+  checkWebsiteRows();
 }
-function websiteRow(url, source, n) {
+function websiteRow(url, source, n, match) {
   const id = n ? "site-" + n : "site";
   return `<div class="entry website-row">${icon("globe", 17)}
     <label for="${id}">${n ? "Website " + (n + 1) : "Primary website"}</label>
-    <input id="${id}" data-source="${source ?? ""}" value="${esc(url)}"
+    <input id="${id}" data-source="${source ?? ""}" data-rule="${match == null ? "" : websiteRule(match)}" value="${esc(url)}"
       placeholder="https://example.com" maxlength="500" spellcheck="false">
     <button class="icon" type="button" data-a="primarySite" title="Make primary" aria-label="Make website ${n + 1} primary" ${n ? "" : "hidden"}>${icon("back",16)}</button>
     <button class="icon" type="button" aria-label="Remove website ${n + 1}" data-a="removeSite">${icon("close",16)}</button></div>`;
@@ -599,8 +620,9 @@ function websiteRow(url, source, n) {
 function websiteEditor(i, suggestion) {
   const sites = [...websites(i)];
   if (!sites.length) sites.push({url:suggestion});
-  return `<div class="website-list">${sites.map((s,n) => websiteRow(s.url,s.index,n)).join("")}
+  return `<div class="website-list">${sites.map((s,n) => websiteRow(s.url,s.index,n,s.match)).join("")}
     <button type="button" data-a="addSite">${icon("plus",14)} Add website</button></div>
+    <small role="status" id="website-warning"></small>
     <button class="undo-row" type="button" id="undo-site" hidden>Undo website removal</button>`;
 }
 function addCustomField(f) {
@@ -677,6 +699,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
   if ($("#password"))
     $("#password").value =
       i?.password ?? (["login", "email"].includes(kind) ? generate() : "");
+  numberWebsites();
   modal.showModal();
   $("#title").focus();
 }
@@ -1143,6 +1166,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("input", (e) => {
   resetTimer();
+  if (e.target.matches(".website-row input")) checkWebsiteRows();
   if (e.target.closest(".password-options")) {
     const phrase = $("#generator-mode").value === "phrase";
     $("#phrase-options").hidden = !phrase;

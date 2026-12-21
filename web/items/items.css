@@ -792,6 +792,8 @@ aside [data-a="sync:menu"] {
 .vault-filters select:focus-visible { outline: 2px solid #83e4d4 }
 .vault-filters button:disabled { opacity: .4 }
 #results:not(:empty) { font-size: 12px; color: #b6cadd; padding: 0 18px 10px }
+#website-warning:empty { display: none }
+#website-warning { color: #ffd18c; line-height: 1.5 }
 .website-list { display: grid; gap: 7px; min-width: 0 }
 .website-row { padding-right: 48px; min-width: 0 }
 .website-row:not(:first-child) { padding-right: 86px }
