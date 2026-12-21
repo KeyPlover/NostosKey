@@ -55,3 +55,22 @@ test("reject malformed or oversized input without disclosing contents", () => {
     1,
   );
 });
+test("skipped records explain omissions without revealing source values", () => {
+  const csv =
+    "Title,Url,Username,Password,OTPAuth,Archived,PrivateColumn\n" +
+    "First,,demo,private,secret,,\nSecond,,demo,private,,true,\n" +
+    "Third,,demo,private,,,custom\nFourth,,demo,private,,,\nFourth,,demo,private,,,";
+  const { skipped } = parse(csv, []);
+  assert.deepEqual(
+    Array.from(skipped, (r) => r.record),
+    [1, 2, 3, 5],
+  );
+  assert.match(skipped[0].reason, /one-time/);
+  assert.match(skipped[1].reason, /Archived/);
+  assert.match(skipped[2].reason, /Additional/);
+  assert.match(skipped[3].reason, /Matching/);
+  assert.doesNotMatch(
+    JSON.stringify(skipped),
+    /demo|private|secret|custom|First|Second|Third|Fourth/i,
+  );
+});

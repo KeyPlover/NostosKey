@@ -775,3 +775,5 @@ aside button[data-view="untagged"] svg {
 .website-row { padding-right: 48px; min-width: 0 }
 .website-row button { position: absolute; right: 7px; top: 10px }
 .website-list [data-a="addSite"] { justify-self: start; color: #93edda; font-size: 13px; padding: 5px }
+.migration summary { cursor: pointer; color: #93edda }
+.migration ul { max-height: 22dvh; overflow: auto; padding-left: 22px; font-size: 13px }

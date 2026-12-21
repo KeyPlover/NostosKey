@@ -78,35 +78,63 @@ function importRows(text, existing) {
   const identity = (i) =>
     JSON.stringify([i.title, i.username || "", i.site || ""]);
   const seen = new Set(existing.map(identity));
-  const result = { source, ready: [], duplicates: 0, unsupported: 0 };
-  for (const fields of rows) {
+  const result = {
+    source,
+    ready: [],
+    duplicates: 0,
+    unsupported: 0,
+    skipped: [],
+  };
+  for (const [index, fields] of rows.entries()) {
     if (fields.length !== header.length) throw Error();
     const [title, username, password, site, notes, tag, favorite, type] =
       keys.map((k) => fields[header.indexOf(k)] || "");
-    if (
-      !title.trim() ||
+    const get = (name) => fields[header.indexOf(name)];
+    let reason;
+    if (type && type !== "login") reason = "Not a login";
+    else if (!title.trim()) reason = "Missing title";
+    else if (get("otpauth") || get("login_totp") || get("totp"))
+      reason = "Contains a one-time code";
+    else if (
+      source === "Bitwarden" &&
+      get("reprompt") &&
+      get("reprompt") !== "0"
+    )
+      reason = "Requires password confirmation";
+    else if (
+      source === "1Password" &&
+      get("archived") &&
+      !/^(0|false|no)$/i.test(get("archived"))
+    )
+      reason = "Archived entry";
+    else if (source === "Bitwarden" && site.includes(","))
+      reason = "Website list cannot be separated safely";
+    else if (
       title.length > 100 ||
       username.length > 180 ||
       password.length > 256 ||
       site.length > 500 ||
       notes.length > 2000 ||
-      tag.length > 40 ||
-      (type && type !== "login") ||
-      (source === "Bitwarden" && site.includes(",")) ||
+      tag.length > 40
+    )
+      reason = "Exceeds a field length limit";
+    else if (
       !/^(?:0|1|true|false|yes|no)?$/i.test(favorite || "") ||
-      [title, username, password, site, tag].some((x) => /[\r\n]/.test(x)) ||
+      [title, username, password, site, tag].some((x) => /[\r\n]/.test(x))
+    )
+      reason = "Unsupported field format";
+    else if (
       fields.some(
         (x, n) =>
           x &&
           !keys.includes(header[n]) &&
-          !(source === "Bitwarden" && header[n] === "reprompt" && x === "0") &&
-          !(
-            source === "1Password" &&
-            header[n] === "archived" &&
-            /^(0|false|no)$/i.test(x)
-          ),
+          !(source === "Bitwarden" && header[n] === "reprompt") &&
+          !(source === "1Password" && header[n] === "archived"),
       )
-    ) {
+    )
+      reason = "Additional populated fields";
+    if (reason) {
+      result.skipped.push({ record: index + 1, reason });
       result.unsupported++;
       continue;
     }
@@ -123,6 +151,10 @@ function importRows(text, existing) {
     };
     const id = identity(item);
     if (seen.has(id)) {
+      result.skipped.push({
+        record: index + 1,
+        reason: "Matching title, username and website",
+      });
       result.duplicates++;
       continue;
     }
@@ -142,10 +174,13 @@ function openImport(run) {
     <p>Use invented data only. CSV files are readable by anyone with access to the file. Remove your test export afterwards.</p>
     <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "Only encrypted vault entries are sent to your self-hosted server."}</p>
     <label for="csv">Test export</label><input id="csv" type="file" accept=".csv,text/csv">
-    <p role="status"></p><p class="error" role="alert"></p>
+    <p role="status"></p>
+    <details hidden><summary>Review skipped records</summary><ul></ul></details>
+    <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import logins</button></div></section>`;
   const input = $("#csv"),
     status = $(".migration [role=status]"),
+    details = $(".migration details"),
     submit = $(".migration .primary"),
     error = $(".migration .error");
   let pending = [],
@@ -154,6 +189,9 @@ function openImport(run) {
     const current = ++revision,
       file = input.files[0];
     pending = [];
+    details.hidden = true;
+    details.open = false;
+    details.querySelector("ul").replaceChildren();
     submit.disabled = true;
     error.textContent = status.textContent = "";
     if (!file) return;
@@ -167,6 +205,12 @@ function openImport(run) {
         items,
       );
       pending = result.ready;
+      for (const { record, reason } of result.skipped) {
+        const li = document.createElement("li");
+        li.textContent = `Record ${record} · ${reason}`;
+        details.querySelector("ul").append(li);
+      }
+      details.hidden = !result.skipped.length;
       status.textContent = `${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matching titles with the same username and website are skipped. Rows with unsupported fields such as one-time codes are skipped in full.`;
       submit.disabled = !pending.length;
     } catch {
