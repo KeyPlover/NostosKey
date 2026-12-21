@@ -104,6 +104,10 @@ function detail(i) {
  <div class="data between"><div><small>${secret}</small><div class="value password">••••••••••••</div></div><div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div></div>
  </div>`
  }${websites(i).map(({url}, index) => field((index ? "Website " + (index + 1) : "Website") + (plainHttp(url) ? " · Unencrypted HTTP" : ""), url, "url-" + index)).join("")}
+ ${(i.custom || []).map((f,n) => `<div class="data between custom-data">
+   <div><small>${esc(f.name)}</small><div class="value">${f.type === 1 ? "••••••••" : esc(f.value || "—")}</div></div>
+   <div class="actions">${f.type === 1 && f.value ? btn("customReveal:" + n, "eye", "Reveal hidden field") : ""}
+   ${f.value ? btn("copy:custom-" + n, "copy", "Copy custom field") : ""}</div></div>`).join("")}
  ${i.notes ? `<div class="data"><small>Notes</small><div class="note">${esc(i.notes)}</div></div>` : ""}
  ${i.tag ? `<div class="data"><small>Tag</small><span class="pill">${icon("tag", 13)}${esc(i.tag)}</span></div>` : ""}
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
@@ -391,6 +395,20 @@ function websiteEditor(i, suggestion) {
   return `<div class="website-list">${sites.map((s,n) => websiteRow(s.url,s.index,n)).join("")}
     <button type="button" data-a="addSite">${icon("plus",14)} Add website</button></div>`;
 }
+function addCustomField(f) {
+  const row = document.createElement("div");
+  row.className = "custom-row";
+  row.dataset.type = f.type;
+  row.dataset.source = f.index ?? "";
+  row.innerHTML = `<label>Field name<input required maxlength="80" spellcheck="false"></label>
+    <label>${f.type === 1 ? "Hidden value" : "Text value"}<input maxlength="500" spellcheck="false" type="${f.type === 1 ? "password" : "text"}" autocomplete="off"></label>
+    <button class="icon" type="button" aria-label="Remove custom field" data-a="removeField">${icon("close",16)}</button>`;
+  const [name, value] = row.querySelectorAll("input");
+  name.value = f.name || "";
+  value.value = f.value || "";
+  $("#custom-rows").append(row);
+  return name;
+}
 function editor(i, kind = i?.kind || "login", suggestion = "") {
   const [label, , user, secret] = formats[kind];
   const site = /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(suggestion)
@@ -421,12 +439,16 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     ${["login", "wifi", "email"].includes(kind) ? generatorOptions() : ""}
     ${kind === "wifi" ? "" : websiteEditor(i, site)}`
     }
+    <div id="custom-rows"></div>
+    <div class="custom-actions"><button type="button" data-a="addField:0">${icon("plus",14)} Text field</button>
+    <button type="button" data-a="addField:1">${icon("plus",14)} Hidden field</button></div>
     <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…">${esc(i?.notes)}</textarea></div>
     ${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
     <datalist id="tag-options">${tagOptions.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>
     ${i ? '<button type="button" class="danger" data-a="delete">Move to trash</button>' : ""}
     <p class="error" role="alert"></p></div>
     <div class="edit-foot"><span>${icon("vault", 16)} Personal vault</span><button type="button" class="icon" data-a="cancel">Cancel</button><button class="primary">Save</button></div></form>`;
+  for (const field of i?.custom || []) addCustomField(field);
   modal.dataset.id = i?.id || "";
   modal.dataset.kind = kind;
   if ($("#password"))
@@ -437,6 +459,12 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
 }
 function conceal() {
   clearTimeout(mask);
+  for (const b of document.querySelectorAll(".custom-data [data-a^=customReveal]")) {
+    b.closest(".custom-data").querySelector(".value").textContent = "••••••••";
+    b.setAttribute("aria-label", "Reveal hidden field");
+    b.title = "Reveal hidden field";
+    b.innerHTML = icon("eye");
+  }
   const node = $(".password");
   if (node) {
     node.textContent = "••••••••••••";
@@ -508,6 +536,19 @@ document.addEventListener("submit", async (e) => {
         setupOrigin = null;
       }
     } else {
+      fields.custom = [];
+      for (const row of form.querySelectorAll(".custom-row")) {
+        const [name, value] = row.querySelectorAll("input");
+        if (!name.value.trim() || ["KeyPlover template", "KeyPlover tag"].includes(name.value.trim())) {
+          form.querySelector(".error").textContent = "Choose a nonempty, non-reserved field name.";
+          name.focus();
+          return;
+        }
+        fields.custom.push({
+          index: row.dataset.source === "" ? undefined : Number(row.dataset.source),
+          type: Number(row.dataset.type), name: name.value, value: value.value,
+        });
+      }
       if (form.querySelector(".website-list")) {
         fields.sites = Array.from(form.querySelectorAll(".website-row input"), input => ({
           index: input.dataset.source === "" ? undefined : Number(input.dataset.source),
@@ -673,6 +714,30 @@ document.addEventListener("click", async (e) => {
       conceal();
       return editor(item);
     }
+    if (action === "addField") {
+      addCustomField({type:Number(value)}).focus();
+      return;
+    }
+    if (action === "removeField") {
+      const row = button.closest(".custom-row");
+      if (row.dataset.source !== "" || [...row.querySelectorAll("input")].some(input => input.value))
+        $("#edit").dataset.dirty = "true";
+      row.remove();
+      $('[data-a="addField:0"]').focus();
+      return;
+    }
+    if (action === "customReveal") {
+      const showing = button.getAttribute("aria-label") === "Hide field";
+      conceal();
+      if (!showing) {
+        button.closest(".custom-data").querySelector(".value").textContent = item.custom[Number(value)].value;
+        button.setAttribute("aria-label","Hide field");
+        button.title = "Hide field";
+        button.innerHTML = icon("hide");
+        mask = setTimeout(conceal,12000);
+      }
+      return;
+    }
     if (action === "addSite") {
       const n = document.querySelectorAll(".website-row").length;
       button.insertAdjacentHTML("beforebegin", websiteRow("", undefined, n));
@@ -710,6 +775,7 @@ document.addEventListener("click", async (e) => {
           : $(".password").classList.contains("reveal")
       )
         return conceal();
+      conceal();
       if (input) input.type = "text";
       else {
         $(".password").textContent = item.password;
@@ -723,7 +789,7 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (action === "copy") {
-      const text = value.startsWith("url-") ? websites(item)[Number(value.slice(4))].url : item[value];
+      const text = value.startsWith("custom-") ? item.custom[Number(value.slice(7))].value : value.startsWith("url-") ? websites(item)[Number(value.slice(4))].url : item[value];
       await navigator.clipboard.writeText(text);
       if (run === generation) toast("Copied to clipboard");
       return;

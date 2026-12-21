@@ -258,19 +258,25 @@ const vault = (() => {
         continue;
       }
       let kind = c.type === 2 ? "note" : "login";
+      const custom = [];
       let tag = "",
         tagIndex = -1;
       for (const [index, f] of (c.fields || []).entries()) {
-        if (f.type !== 0) continue;
+        if (![0, 1].includes(f.type) || f.linkedId != null) continue;
         const name = await field(f.name);
-        if (name === "KeyPlover template" && c.type === 1) {
+        if (f.type === 0 && name === "KeyPlover template" && c.type === 1) {
           const value = await field(f.value);
           if (["email", "member", "wifi", "license"].includes(value))
             kind = value;
         }
-        if (name === "KeyPlover tag") {
+        if (f.type === 0 && name === "KeyPlover tag") {
           tag = await field(f.value);
           tagIndex = index;
+        } else if (name.trim() && !["KeyPlover template", "KeyPlover tag"].includes(name)) {
+          const value = await field(f.value);
+          // Keep unrepresentable or linked records opaque when editing other data.
+          if (name.length <= 80 && value.length <= 500 && !/[\r\n]/.test(name + value))
+            custom.push({index, name, value, type: f.type});
         }
       }
       const sites = await Promise.all((c.login?.uris || []).map(
@@ -281,6 +287,7 @@ const vault = (() => {
       const i = {
         id: c.id,
         kind,
+        custom,
         title: await field(c.name),
         username: await field(c.login?.username),
         password: await field(c.login?.password),
@@ -312,8 +319,30 @@ const vault = (() => {
     }
     const field = (value) => (value ? seal(key, bytes(value)) : null);
     const c = existing?.c;
-    const fields = [...(c?.fields || [])];
-    if (existing?.tagIndex >= 0) fields.splice(existing.tagIndex, 1);
+    const fields = [];
+    const originals = new Map((existing?.original.custom || []).map(f => [f.index, f]));
+    const edited = new Map();
+    const added = [];
+    for (const f of item.custom || []) {
+      require([0, 1].includes(f.type) && f.name.trim() &&
+        !["KeyPlover template", "KeyPlover tag"].includes(f.name));
+      if (f.index == null) added.push(f);
+      else {
+        require(originals.get(f.index)?.type === f.type && !edited.has(f.index));
+        edited.set(f.index, f);
+      }
+    }
+    const encryptField = async f => ({
+      type: f.type, name: await field(f.name), value: await field(f.value),
+    });
+    for (const [index, raw] of (c?.fields || []).entries()) {
+      if (index === existing.tagIndex) continue;
+      const old = originals.get(index), next = edited.get(index);
+      if (!old) fields.push(raw);
+      else if (next) fields.push(old.name === next.name && old.value === next.value
+        ? raw : {...raw, ...await encryptField(next)});
+    }
+    for (const f of added) fields.push(await encryptField(f));
     if (!existing && ["email", "member", "wifi", "license"].includes(item.kind))
       fields.push({
         type: 0,

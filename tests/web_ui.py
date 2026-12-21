@@ -41,6 +41,8 @@ def stock(browser, alice, click_action):
                     "secondary.test",
                     "JSON trial",
                     "Private migration sample",
+                    "Private field label",
+                    "Synthetic hidden marker",
                     "Changed in KeyPlover",
                     "Synthetic vault interoperability check",
                     "alice@keyplover.test",
@@ -140,6 +142,12 @@ def stock(browser, alice, click_action):
             click_action(frame, "new")
             click_action(frame, "pick:login")
             frame.locator("#title").fill("Studio desk")
+            click_action(frame, "addField:0")
+            click_action(frame, "addField:1")
+            custom = frame.locator(".custom-row input")
+            for n, value in enumerate(("Alias", "Desk", "Private field label", "Synthetic hidden marker")):
+                custom.nth(n).fill(value)
+            assert "Synthetic hidden marker" not in frame.locator("#edit").inner_html()
             click_action(frame, "generate")
             generated = frame.locator("#password").input_value()
             frame.locator("#edit .primary").click()
@@ -150,7 +158,11 @@ def stock(browser, alice, click_action):
             frame.locator("#unlock button").click()
             frame.get_by_role("heading", name="Studio desk").wait_for(timeout=7000)
             assert frame.locator(".item").count() == 2
+            assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
+            click_action(frame, "customReveal:1")
+            frame.get_by_text("Synthetic hidden marker", exact=True).wait_for()
             click_action(frame, "reveal")
+            assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
             assert frame.locator(".password").inner_text() == generated
             click_action(frame, "reveal")
 

@@ -102,6 +102,7 @@ function bitwardenItems(text, existing) {
         note ? "secureNote" : "login",
         "notes",
         "favorite",
+        "fields",
         "folderId",
         "creationDate",
         "revisionDate",
@@ -110,6 +111,23 @@ function bitwardenItems(text, existing) {
       hasExtras(login, ["username", "password", "uris", "passwordRevisionDate"])
     ) {
       skip("Additional populated fields or history");
+      continue;
+    }
+    const custom = record.fields ?? [];
+    if (
+      !Array.isArray(custom) ||
+      custom.length > 32 ||
+      custom.some(
+        (f) =>
+          ![0, 1].includes(f?.type) ||
+          !valid(f.name, 80) ||
+          !f.name.trim() ||
+          ["KeyPlover template", "KeyPlover tag"].includes(f.name.trim()) ||
+          !valid(f.value ?? "", 500) ||
+          hasExtras(f, ["name", "value", "type"]),
+      )
+    ) {
+      skip("Unsupported custom field");
       continue;
     }
     const title = record.name,
@@ -152,6 +170,11 @@ function bitwardenItems(text, existing) {
       password,
       notes,
       tag,
+      custom: custom.map((f) => ({
+        type: f.type,
+        name: f.name,
+        value: f.value ?? "",
+      })),
       sites,
       site: sites[0]?.url || "",
       favorite: record.favorite ?? false,

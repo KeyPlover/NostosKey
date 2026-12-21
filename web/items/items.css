@@ -793,3 +793,15 @@ aside button[data-view="untagged"] svg {
   border-top: 1px solid #456077;
 }
 .migration :is(input,summary) { scroll-margin-bottom: 76px }
+#custom-rows:empty { display: none }
+.custom-row { display: flex; align-items: center; gap: 8px; padding: 10px; background: #101b29; border-radius: 9px }
+.custom-row + .custom-row { margin-top: 6px }
+.custom-row label { min-width: 0; flex: 1; font-size: 12px; color: #b6cadd }
+#edit .custom-row input { width: 100%; margin-top: 5px; padding: 5px; height: 34px }
+.custom-actions { display: flex; flex-wrap: wrap; gap: 10px }
+.custom-actions button { padding: 5px; font-size: 13px; color: #93edda }
+.custom-data small { overflow-wrap: anywhere }
+@media (max-width: 500px) {
+  .custom-row { display: grid; grid-template-columns: minmax(0,1fr) auto }
+  .custom-row button { grid-area: 1 / 2 / 3 / 3 }
+}

@@ -169,8 +169,44 @@ test("secure notes retain multiline text, reject mixed payloads and deduplicate 
   assert.equal(again.ready.length, 0);
 });
 test("reject shared CSV even when a collection cell is empty", () => {
-  assert.throws(() => parse(
-    "collections,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n,note,Example,Sample,,0,,,,",
+  assert.throws(() =>
+    parse(
+      "collections,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n,note,Example,Sample,,0,,,,",
+      [],
+    ),
+  );
+});
+test("custom fields retain visibility and reject reserved and linked data", () => {
+  const item = {
+    type: 2,
+    secureNote: { type: 0 },
+    name: "Sample",
+    notes: "Test",
+  };
+  const plain = { type: 0, name: "Label", value: "Text", linkedId: null };
+  const hidden = { type: 1, name: "Protected", value: "private marker" };
+  const fields = [
+    [plain, hidden],
+    [{ ...hidden, type: 3 }],
+    [{ ...plain, linkedId: 0 }],
+    [{ ...plain, name: "KeyPlover tag" }],
+    [{ ...hidden, value: "line\nbreak" }],
+    Array(33).fill(plain),
+  ];
+  const result = parse(
+    JSON.stringify({
+      encrypted: false,
+      folders: [],
+      items: fields.map((fields) => ({ ...item, fields })),
+    }),
     [],
-  ));
+  );
+  assert.equal(result.ready.length, 1);
+  assert.equal(result.ready[0].custom[1].type, 1);
+  assert.equal(result.ready[0].custom[1].value, hidden.value);
+  assert.equal(result.unsupported, 5);
+  assert.doesNotMatch(
+    JSON.stringify(result.skipped),
+    /private marker|Protected/,
+  );
 });

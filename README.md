@@ -57,7 +57,7 @@ Unlock the personal vault and choose **Import items** from its sidebar. Choose a
 
 - 1Password CSV supports Title, Url, Username, Password, Notes, Tags and Favorite.
 - Bitwarden CSV supports secure notes and login rows with one website and a folder mapped to a tag.
-- Bitwarden personal JSON supports secure notes and logins with up to 32 website addresses and their matching rules. The importer skips shared, restricted or deleted records and populated password histories, custom fields, passkeys and one-time codes. It maps folders to tags and creates new item IDs.
+- Bitwarden personal JSON supports secure notes and logins with up to 32 website addresses and their matching rules. The importer skips shared, restricted or deleted records and populated password histories, unsupported custom fields, passkeys and one-time codes. Each item can include up to 32 single-line text and hidden fields. It maps folders to tags and creates new item IDs.
 - KeePass CSV supports Account, Login Name, Password, Web Site and Comments. Title, User Name, Password, URL and Notes are also recognized.
 
 Bitwarden secure notes match by title, tag and exact text. Login matches use title, username and the first website. Native 1PUX, encrypted JSON and KDBX archives are unsupported. Exporters may omit data. The importer skips rows with unsupported populated fields such as OTP secrets, oversized values or a matching item. Check the original separately. A batch saves one entry at a time. If interrupted, refresh before retrying. Keep your original vault intact.
@@ -73,3 +73,8 @@ Both checks run in the browser on unlocked data. They do not contact saved addre
 ### Restore an item
 
 Choose **Edit → Move to trash**, then confirm. Open **Trash** to search supported, editable personal items by title. Select **Restore item** to return one to the active vault. The client asks the server to restore the original encrypted record by ID. The trash view does not show passwords or notes, and deleted items stay out of normal search and security reports. Availability depends on server retention. Keep separate backups.
+
+
+### Custom fields
+
+In the item editor, choose **Text field** for a visible value or **Hidden field** for a masked one. Both names and values are encrypted in the browser. The detail view conceals a revealed value after 12 seconds or when you leave the tab. Fields are excluded from vault search. The editor supports single-line names up to 80 characters and values up to 500 characters. It preserves unsupported existing fields when saving other changes.
