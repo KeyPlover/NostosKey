@@ -643,6 +643,10 @@ def preview(browser, base):
                 assert not page.locator("#import-favorites").is_checked()
                 assert page.locator("#import-favorites").is_hidden()
                 assert "Passkeys" in page.locator("#import-coverage").inner_text()
+                page.locator("#choose-import summary").click()
+                page.locator("#import-scope").select_option("hostname")
+                page.locator("#import-search").fill("demo.test")
+                assert page.locator("#import-options label:visible").count() == 1
         assert len(requests) == before_samples
         page.locator("#csv").set_input_files({
             "name": "sample.csv",
@@ -714,7 +718,8 @@ def preview(browser, base):
         page.locator("#import-kind").select_option("")
         scope = page.locator("#import-scope")
         scope.select_option("hostname")
-        page.locator("#import-search").fill("other.example.test")
+        # A new file must discard the previous sample's hostname index.
+        page.locator("#import-search").fill("demo.test")
         assert not page.locator("#import-options label:visible").count()
         page.locator("#import-search").fill("https://EXAMPLE.test:8443/path")
         assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()

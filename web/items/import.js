@@ -688,6 +688,20 @@ function openImport(run) {
     options = $("#import-options"),
     submit = $(".migration .primary"),
     error = $(".migration .error");
+  // Preview rows are immutable. Index only on demand and let discarded rows
+  // take their index with them when the user replaces the file or closes.
+  const hostsByRow = new WeakMap();
+  function hasHostname(entry, host) {
+    let hosts = hostsByRow.get(entry);
+    if (!hosts) {
+      hosts = new Set();
+      for (const site of websites(entry)) {
+        if (site.match !== 4) hosts.add(websiteHostname(site.url));
+      }
+      hostsByRow.set(entry, hosts);
+    }
+    return hosts.has(host);
+  }
   let pending = [],
     revision = 0;
   skipFilter.onchange = () => {
@@ -741,7 +755,7 @@ function openImport(run) {
     function matchesTerm(entry, term) {
       if (!term) return true;
       if (scope.value === "hostname")
-        return !!host && websites(entry).some(site => site.match !== 4 && websiteHostname(site.url) === host);
+        return !!host && hasHostname(entry, host);
       if (scope.value === "username") return (entry.username || "").toLowerCase().includes(term);
       return entry.title.toLowerCase().includes(term);
     }
