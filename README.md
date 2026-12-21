@@ -53,7 +53,7 @@ Read [contributing](CONTRIBUTING.md) and the [research](https://github.com/KeyPl
 
 ### Rehearse a migration with invented logins
 
-Unlock the personal vault and choose **Import items** from its sidebar. Under **Try a sample**, select **1Password**, **Bitwarden** or **KeePass**. The browser creates an invented export in memory. Previewing a sample writes nothing. Confirming import saves the selected demo entries in your vault. Repeat to check duplicate detection.
+Unlock the personal vault and choose **Import items** from its sidebar. Under **Try a sample**, select **1Password**, **Bitwarden** or **KeePass**. The browser creates an invented export in memory. Previewing a sample writes nothing. Confirming import saves the selected demo entries in your vault. Open **Last import** to review the latest batch of confirmed saves. This temporary filter uses item IDs in memory. Locking clears the filter and leaves saved items intact. Repeat the sample to check duplicate detection.
 
 For a synthetic file, choose a UTF-8 CSV with a header row or a plain Bitwarden personal JSON export (up to 500 records and 2 MiB). Review the counts and expand **Choose items** to select records by title. All supported, unmatched items are selected initially. Expand **Review skipped records** for the reason each omitted record was skipped. Test with invented records only. Plain exports expose passwords to anyone who can read the file. Keep them out of shared or synchronized folders and remove them after testing.
 

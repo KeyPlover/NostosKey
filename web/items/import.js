@@ -543,7 +543,11 @@ function openImport(run) {
       for (const entry of pending) {
         if (run !== generation) return;
         status.textContent = `Importing ${saved + 1} of ${pending.length}…`;
-        await vault.save(entry);
+        const id = await vault.save(entry);
+        if (run !== generation) return;
+        // Never persist the file name, source, or batch membership.
+        if (!saved) lastImport.clear();
+        lastImport.add(id);
         saved++;
       }
       if (run !== generation) return;
@@ -553,7 +557,7 @@ function openImport(run) {
       await refresh(run);
       if (run !== generation) return;
       closeEditor();
-      toast(`Imported ${saved} item${saved === 1 ? "" : "s"}`);
+      toast(`Imported ${saved} item${saved === 1 ? "" : "s"} · See Last import`);
     } catch {
       if (run !== generation) return;
       status.textContent = "";

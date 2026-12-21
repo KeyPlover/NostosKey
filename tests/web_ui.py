@@ -273,6 +273,11 @@ def stock(browser, alice, click_action):
             assert "Private migration sample" not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
             frame.get_by_text("Private migration sample", exact=True).wait_for(timeout=6000)
+            frame.locator('[data-view="imported"]').click()
+            assert frame.locator(".item").count() == 1
+            assert "Trial memo" in frame.locator(".item").inner_text()
+            frame.locator('[data-view="vault"]').click()
+            frame.locator(".item").filter(has_text="Trial memo").click()
             assert not frame.locator('[data-a="reveal"]').count()
             click_action(frame, "editItem")
             assert not frame.locator("#password").count()
@@ -424,6 +429,11 @@ def preview(browser, base):
         page.locator(".item").filter(has_text="Pick <trial>").wait_for()
         assert page.locator(".item").count() == 9
         assert not page.locator("trial").count()
+        if width < 600:
+            page.locator('header [data-a="menu"]').click()
+        page.locator('[data-view="imported"]').click()
+        assert page.locator(".item").count() == 1
+        assert "Pick <trial>" in page.locator(".item").inner_text()
         if width < 600:
             page.locator('header [data-a="menu"]').click()
         page.locator('[data-view="http"]').click()

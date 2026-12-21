@@ -77,6 +77,8 @@ function list() {
       : view === "reuse" && !reused.size
       ? '<p class="empty">No repeated passwords found in logins, email accounts or Wi-Fi networks.</p>'
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
+  if (view === "imported")
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Confirmed saves from your latest import, excluding trash. Locking clears this list. Your saved items stay in the vault.</p>');
   if (view === "http" && items.length)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">These items include a plain HTTP address. Verify the correct HTTPS address before signing in. No websites were contacted.</p>');
   if (view === "reuse" && items.length)
@@ -116,6 +118,7 @@ function detail(i) {
   `<button class="pill" data-a="nav" data-view="tag:${esc(tag)}">${icon("tag",13)}${esc(tag)}</button>`).join("")}</div></div>` : ""}
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
 }
+let lastImport = new Set();
 let items = [],
   trash = [],
   view = "vault",
@@ -217,6 +220,7 @@ function hasHttp(item) {
   return websites(item).some(site => plainHttp(site.url));
 }
 function title() {
+  if (view === "imported") return "Last import";
   if (view === "trash") return "Trash";
   if (view === "http") return "HTTP websites";
   if (view === "reuse") return "Reused passwords";
@@ -229,6 +233,7 @@ function title() {
         : view.slice(4);
 }
 function itemsInView() {
+  if (view === "imported") return items.filter(i => lastImport.has(i.id));
   if (view === "trash") return trash;
   if (view === "http") return items.filter(hasHttp);
   if (view === "reuse") return items.filter(i => reused.has(i.id));
@@ -256,6 +261,7 @@ function shell() {
   <div class="actions">${btn("sync", "refresh", "Refresh items")}<button class="primary" data-a="new" aria-label="New item">${icon("plus")}<span class="newlabel">New item</span></button></div></header>
   <aside><div class="profile"><span class="avatar">${esc(account[0].toUpperCase())}</span><div><strong>Personal vault</strong><small>${esc(account)}</small></div>${btn("menu", "close", "Close menu", "mobile icon")}</div>
   <div class="sidebar-nav">${nav("vault", "vault", "All items", items.length)}${nav("star", "star", "Favorites", items.filter((i) => i.favorite).length)}
+  ${lastImport.size ? nav("imported", "history", "Last import", items.filter(i => lastImport.has(i.id)).length) : ""}
   ${nav("trash", "history", "Trash", trash.length)}
   <p class="navlabel">Security</p>
   ${nav("reuse", "shield", "Reused passwords", reused.size)}
@@ -280,6 +286,7 @@ function lock() {
   vault.lock();
   items = [];
   trash = [];
+  lastImport.clear();
   reused.clear();
   selected = null;
   view = "vault";
