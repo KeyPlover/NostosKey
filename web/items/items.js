@@ -325,6 +325,7 @@ function lock() {
   items = [];
   trash = [];
   lastImport.clear();
+  interruptedImport = null;
   reused.clear();
   selected = null;
   view = "vault";
@@ -345,9 +346,15 @@ function lock() {
     $("#unlock small").before(back);
   }
 }
-async function refresh(run) {
+async function refresh(run, showAll = false) {
   const next = await vault.read();
   if (run !== generation) return;
+  if (showAll || interruptedImport) {
+    view = "vault";
+    resetSearch();
+    selected = null;
+  }
+  interruptedImport = null;
   trash = next.filter(i => i.deleted);
   items = next.filter(i => !i.deleted);
   reused = passwordGroups(items);

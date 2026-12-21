@@ -471,10 +471,43 @@ function sampleExport(source) {
   throw Error();
 }
 
+// Retain counts only. A lost response can mean a write reached the server.
+let interruptedImport = null;
+function reviewInterruption(run) {
+  const { saved, total } = interruptedImport;
+  modal.innerHTML = `<section class="migration">
+    <h2 id="import-title">${saved === total ? "Vault refresh failed" : "Import interrupted"}</h2>
+    <p role="status">${saved} of ${total} saves confirmed.</p>
+    <p>${saved === total ? "All selected items were saved." : "The last attempted item may also have been saved."}
+    Refresh to check all items before importing again. Refreshing does not retry any saves.</p>
+    <p class="error" role="alert"></p>
+    <div class="actions"><button data-a="cancel">Close</button><button class="primary" id="review-import">Refresh vault</button></div>
+  </section>`;
+  const retry = $("#review-import");
+  retry.onclick = async () => {
+    if (busy || run !== generation) return;
+    busy = retry.disabled = true;
+    try {
+      await refresh(run, true);
+      if (run !== generation) return;
+      closeEditor();
+      toast("Vault refreshed. Review all items before importing again.");
+    } catch {
+      if (run === generation)
+        $(".migration .error").textContent = "Refresh failed. Check your connection and try again.";
+    } finally {
+      busy = retry.disabled = false;
+    }
+  };
+  if (!modal.open) modal.showModal();
+  retry.focus();
+}
+
 function openImport(run) {
   conceal();
   $("aside").classList.remove("open");
   modal.setAttribute("aria-labelledby", "import-title");
+  if (interruptedImport) return reviewInterruption(run);
   modal.innerHTML = `<section class="migration">
     <h2 id="import-title">Import items</h2>
     <p>1Password, Bitwarden, KeePass or KeePassXC CSV, or Bitwarden personal JSON. UTF-8 · 500 items · 2 MiB.</p>
@@ -668,6 +701,7 @@ function openImport(run) {
     dialect.disabled = true;
     busy = input.disabled = submit.disabled = true;
     let saved = 0;
+    lastImport.clear();
     try {
       for (const entry of pending) {
         if (run !== generation) return;
@@ -675,22 +709,18 @@ function openImport(run) {
         const id = await vault.save(entry);
         if (run !== generation) return;
         // Never persist the file name, source, or batch membership.
-        if (!saved) lastImport.clear();
         lastImport.add(id);
         saved++;
       }
       if (run !== generation) return;
-      view = "vault";
-      resetSearch();
-      selected = null;
-      await refresh(run);
+      await refresh(run, true);
       if (run !== generation) return;
       closeEditor();
       toast(`Imported ${saved} item${saved === 1 ? "" : "s"} · See Last import`);
     } catch {
       if (run !== generation) return;
-      status.textContent = "";
-      error.textContent = `Import stopped. ${saved} saves confirmed. Close and refresh your vault before retrying to avoid duplicates.`;
+      interruptedImport = { saved, total: pending.length };
+      reviewInterruption(run);
     } finally {
       pending = [];
       input.value = "";

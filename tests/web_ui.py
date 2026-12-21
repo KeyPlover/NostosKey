@@ -529,6 +529,43 @@ def preview(browser, base):
         page.locator("#edit .primary").click()
         page.get_by_text("No password saved", exact=True).wait_for()
         assert not page.locator('[data-a="copy:password"],[data-a="reveal"]').count()
+        # Simulate a lost response after the second preview write, then a failed read.
+        page.reload()
+        page.locator(".item").first.wait_for()
+        page.evaluate("""() => {
+            const save = vault.save, read = vault.read;
+            window.writes = 0;
+            vault.save = async entry => {
+                const id = await save(entry);
+                if (++window.writes === 2) throw Error("synthetic lost response");
+                return id;
+            };
+            vault.read = async () => {
+                vault.read = read;
+                throw Error("synthetic read failure");
+            };
+        }""")
+        def open_import():
+            if width < 600:
+                page.locator('header [data-a="menu"]').click()
+            page.locator('[data-a="import"]').click()
+        open_import()
+        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".migration .primary").click()
+        page.get_by_text("1 of 2 saves confirmed.", exact=True).wait_for()
+        page.keyboard.press("Escape")
+        open_import()
+        assert not page.locator("#csv").count()
+        page.locator("#review-import").click()
+        page.locator(".migration .error").filter(has_text="Refresh failed").wait_for()
+        page.locator("#review-import").click()
+        page.locator("dialog").wait_for(state="hidden")
+        assert page.locator(".item").count() == 10
+        open_import()
+        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".migration [role=status]").filter(has_text="2 matching").wait_for()
+        assert page.locator(".migration .primary").is_disabled()
+        assert page.evaluate("window.writes") == 2
         assert all(req.startswith(base) for req in requests)
         page.close()
     print(
