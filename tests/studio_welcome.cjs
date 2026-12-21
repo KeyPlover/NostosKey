@@ -15,6 +15,7 @@ async function exercise(browser, width, scenario) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.setDefaultTimeout(4000);
   let release, calls = 0;
+  const preferences = [];
   const gate = new Promise((resolve) => { release = resolve; });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -27,6 +28,16 @@ async function exercise(browser, width, scenario) {
         .replace('<script defer src="/app.js"', '<script defer src="/kit.js"></script><script defer src="/setup.js"></script><script defer src="/app.js"');
       return route.fulfill({ contentType: "text/html", body });
     }
+    if (scenario === "guide" && file === "/api/state")
+      return route.fulfill({ json: {
+        name: "trial", team: "owners", permissions: [], sid: "current",
+        sessions: [{ id: "current", started: 100, seen: 120, key_slot: null }],
+        keys: [], passkeys: [], showGuide: true,
+      } });
+    if (scenario === "guide" && file === "/api/dismiss-guide") {
+      preferences.push(route.request().postDataJSON().hide);
+      return route.fulfill({ json: {} });
+    }
     if (file === "/api/state") return route.fulfill({ status: 401, json: {} });
     if (file === "/api/welcome") {
       calls++;
@@ -38,6 +49,26 @@ async function exercise(browser, width, scenario) {
     if (assets[file]) return route.fulfill({ path: path.join(root, assets[file]) });
     return route.abort();
   });
+  if (scenario === "guide") {
+    await page.goto("https://workspace.test/#device");
+    await page.locator("#hide-guide").waitFor();
+    assert.equal(await page.isChecked("#hide-guide"), false);
+    if (width > 600) await page.check("#hide-guide");
+    await page.click("#guide-later");
+    const replay = page.getByRole("button", { name: "View guide" });
+    await replay.click();
+    assert.equal(await page.locator("#hide-guide").count(), 0);
+    await page.keyboard.press("Escape");
+    await page.locator("dialog").waitFor({ state: "hidden" });
+    await replay.click();
+    assert(await page.evaluate(() => document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth));
+    await page.click("#guide-start");
+    await page.locator("dialog input[name=label]").waitFor();
+    assert.deepEqual(preferences, [width > 600]);
+    assert.deepEqual(errors, []);
+    await page.close();
+    return;
+  }
   const pending = page.waitForRequest("**/api/welcome");
   await page.goto("https://workspace.test/");
   await pending;
@@ -65,8 +96,8 @@ async function exercise(browser, width, scenario) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
   try {
     for (const width of [360, 1440])
-      for (const scenario of ["owner", "member", "retry"])
+      for (const scenario of ["owner", "member", "retry", "guide"])
         await exercise(browser, width, scenario);
-    console.log("Delayed owner, member and keyboard retry checks passed at both widths");
+    console.log("Owner, member, keyboard retry and passkey tutorial checks passed at both widths");
   } finally { await browser.close(); }
 })();

@@ -24,6 +24,8 @@ After verification the native NostosKey form opens automatically. Choose a synth
 
 The setup guide appears after the Emergency Kit or when a member without a passkey signs in. Choose Set up passkey to start directly. Not now skips the current session. Don’t show this again starts unchecked and saves a preference for this account across browsers. A registered passkey also suppresses the guide. If you are in the personal vault, close it to return to the workspace.
 
+Before enrolling your first passkey, open **Sessions → View guide** to replay the tutorial even if you dismissed it permanently. Replaying leaves your reminder preference unchanged.
+
 Sign in with a workspace password and authenticator code or registered security key. Within five minutes open Sessions → Add passkey, name the credential, confirm the workspace password and follow both browser prompts. Sign out and choose Sign in with a passkey. The device must support discoverable credentials and user verification. The browser must support the WebAuthn JSON methods. Keep your password and second factor available for fallback and management. Each workspace account can register up to five passkeys.
 
 Sessions shows how each browser signed in. For passkey sessions, the label is the name you chose at enrollment. A synced passkey may be available on several devices. When you sign in with a passkey, the matching entry is marked **Used in this browser**. Sign out and use your password and second factor to see the add and remove controls again.

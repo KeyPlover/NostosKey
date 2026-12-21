@@ -163,8 +163,8 @@ window.studio = {
       });
     }
   },
-  guide() {
-    if (!data?.showGuide || data.setup || data.passkeys?.length || modal.open)
+  guide(replay = false) {
+    if (!data || (!replay && !data.showGuide) || data.setup || data.passkeys?.length || modal.open)
       return;
     modal.innerHTML = `<section class="pk-tour" aria-labelledby="tour-title">
       <div class="tour-art">${icon("key", 32)}</div>
@@ -176,18 +176,18 @@ window.studio = {
         <li><b>Choose “Sign in with a passkey”</b><span>Your personal vault still uses its own master password.</span></li>
       </ol>
       <p class="tour-path">In the workspace, go to <strong>Sessions → Add passkey</strong>.</p>
-      <label><input id="hide-guide" type="checkbox" autocomplete="off">Don’t show this again</label>
+      ${replay ? "" : '<label><input id="hide-guide" type="checkbox" autocomplete="off">Don’t show this again</label>'}
       <p role="alert" class="error"></p>
-      <div class="tour-actions"><button type="button" class="border" id="guide-later">Not now</button><button type="button" class="primary" id="guide-start">Set up passkey ${icon("back", 16)}</button></div>
+      <div class="tour-actions"><button type="button" class="border" id="guide-later">${replay ? "Close" : "Not now"}</button><button type="button" class="primary" id="guide-start">Set up passkey ${icon("back", 16)}</button></div>
     </section>`;
     const tour = modal.querySelector(".pk-tour");
     const dismiss = async (start) => {
       if (tour.inert) return;
       tour.inert = true;
       try {
-        await api("dismiss-guide", { hide: $("#hide-guide").checked });
+        if (!replay) await api("dismiss-guide", { hide: $("#hide-guide").checked });
         if (!tour.isConnected) return;
-        data.showGuide = false;
+        if (!replay) data.showGuide = false;
         modal.close();
         if (start) this.managePasskey("pkAdd");
       } catch {
@@ -227,6 +227,10 @@ window.studio = {
           : "Use your device to sign in to this workspace. Your personal vault stays locked.",
         passwordRequired ? "" : actionButton("pkAdd", "Add passkey", "primary"),
       ) +
+      (!passwordRequired && !data.passkeys?.length
+        ? row("Passkey setup guide", "Review the steps before enrolling a device.",
+            actionButton("pkGuide", "View guide"))
+        : "") +
       (data.passkeys || [])
         .map((k) =>
           row(

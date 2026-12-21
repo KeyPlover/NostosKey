@@ -659,6 +659,7 @@ document.addEventListener("click", async (e) => {
   }
   const [a, v] = button.dataset.a.split(":");
   try {
+    if (window.studio && data && a === "pkGuide") return window.studio.guide(true);
     if (window.studio && data && ["pkAdd", "pkRemove"].includes(a))
       return window.studio.managePasskey(a, v);
     if (a === "kit" && window.studio && data)
