@@ -484,6 +484,29 @@ function choose() {
   };
   search.focus();
 }
+// Each open editor owns its removed rows. Restore the original inputs, including
+// their source indexes, so a saved website keeps its matching rule.
+function removeDraftRow(row, kind) {
+  const parent = row.parentElement;
+  const position = Array.from(parent.children).indexOf(row);
+  const undo = $("#undo-" + kind);
+  const previous = undo.onclick;
+  if (row.dataset.source || [...row.querySelectorAll("input")].some(input =>
+    input.value || input.dataset.source))
+    $("#edit").dataset.dirty = "true";
+  row.remove();
+  if (kind === "site") numberWebsites();
+  undo.hidden = false;
+  undo.onclick = () => {
+    if (busy) return;
+    parent.insertBefore(row, parent.children[position] || null);
+    if (kind === "site") numberWebsites();
+    undo.onclick = previous;
+    undo.hidden = !previous;
+    row.querySelector("input").focus();
+  };
+  undo.focus();
+}
 function numberWebsites() {
   document.querySelectorAll(".website-row").forEach((el, n) => {
     const input = el.querySelector("input"), label = el.querySelector("label");
@@ -508,7 +531,8 @@ function websiteEditor(i, suggestion) {
   const sites = [...websites(i)];
   if (!sites.length) sites.push({url:suggestion});
   return `<div class="website-list">${sites.map((s,n) => websiteRow(s.url,s.index,n)).join("")}
-    <button type="button" data-a="addSite">${icon("plus",14)} Add website</button></div>`;
+    <button type="button" data-a="addSite">${icon("plus",14)} Add website</button></div>
+    <button class="undo-row" type="button" id="undo-site" hidden>Undo website removal</button>`;
 }
 function addCustomField(f) {
   const row = document.createElement("div");
@@ -567,10 +591,12 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     <div id="custom-rows"></div>
     <div class="custom-actions"><button type="button" data-a="addField:0">${icon("plus",14)} Text field</button>
     <button type="button" data-a="addField:1">${icon("plus",14)} Hidden field</button></div>
+    <button class="undo-row" type="button" id="undo-field" hidden>Undo field removal</button>
     <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…">${esc(i?.notes)}</textarea></div>
     ${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
     <div id="extra-tags"></div>
     <button type="button" data-a="addTag">${icon("plus",14)} Add another tag</button>
+    <button class="undo-row" type="button" id="undo-tag" hidden>Undo tag removal</button>
     <datalist id="tag-options">${tagOptions.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>
     ${i ? '<button type="button" class="danger" data-a="delete">Move to trash</button>' : ""}
     <p class="error" role="alert"></p></div>
@@ -861,25 +887,12 @@ document.addEventListener("click", async (e) => {
       appendTag().focus();
       return;
     }
-    if (action === "removeTag") {
-      const row = button.closest(".extra-tag");
-      if (row.querySelector("input").value) $("#edit").dataset.dirty = "true";
-      row.remove();
-      $('[data-a="addTag"]').focus();
-      return;
-    }
+    if (action === "removeTag") return removeDraftRow(button.closest(".extra-tag"), "tag");
     if (action === "addField") {
       addCustomField({type:Number(value)}).focus();
       return;
     }
-    if (action === "removeField") {
-      const row = button.closest(".custom-row");
-      if (row.dataset.source !== "" || [...row.querySelectorAll("input")].some(input => input.value))
-        $("#edit").dataset.dirty = "true";
-      row.remove();
-      $('[data-a="addField:0"]').focus();
-      return;
-    }
+    if (action === "removeField") return removeDraftRow(button.closest(".custom-row"), "field");
     if (action === "customReveal") {
       const showing = button.getAttribute("aria-label") === "Hide field";
       conceal();
@@ -911,14 +924,7 @@ document.addEventListener("click", async (e) => {
       input.focus();
       return;
     }
-    if (action === "removeSite") {
-      const row = button.closest(".website-row");
-      if (row.querySelector("input").value) $("#edit").dataset.dirty = "true";
-      row.remove();
-      numberWebsites();
-      $('[data-a="addSite"]').focus();
-      return;
-    }
+    if (action === "removeSite") return removeDraftRow(button.closest(".website-row"), "site");
     if (action === "generate") {
       const allowed = $("#allowed-symbols");
       if ($("#symbols").checked && !validSymbols(allowed.value)) {

@@ -842,5 +842,5 @@ aside button[data-view="untagged"] svg {
 #csv-format { margin-top: 16px }
 #csv-dialect, #import-kind, #import-tag:not([hidden]) { display: block; width: 100%; margin: 6px 0; padding: 8px; background: #101b29; color: inherit; border: 1px solid #456077; border-radius: 6px }
 
-#edit .undo-generation { color: #93edda; justify-self: start; padding: 6px; font-size: 13px }
-#edit .undo-generation[hidden] { display: none }
+#edit :is(.undo-generation, .undo-row) { color: #93edda; justify-self: start; padding: 6px; font-size: 13px }
+#edit :is(.undo-generation, .undo-row)[hidden] { display: none }

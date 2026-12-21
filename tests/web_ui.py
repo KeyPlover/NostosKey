@@ -200,8 +200,14 @@ def stock(browser, alice, click_action):
             assert frame.locator("#site").input_value() == "https://alternate.test"
             assert frame.locator("#site-1").input_value() == "https://fieldwork.test"
             frame.locator('[data-a="removeSite"]').last.click()
+            frame.locator("#undo-site").click()
+            assert frame.locator("#site-1").input_value() == "https://fieldwork.test"
+            frame.locator('[data-a="removeSite"]').last.click()
             assert frame.locator("#site").input_value() == "https://alternate.test"
             assert frame.locator("#tag").input_value() == "Design"
+            assert frame.locator("#extra-tags input").input_value() == "Secondary trial tag"
+            click_action(frame, "removeTag")
+            frame.locator("#undo-tag").click()
             assert frame.locator("#extra-tags input").input_value() == "Secondary trial tag"
             click_action(frame, "removeTag")
             frame.locator("#edit .primary").click()
@@ -484,6 +490,12 @@ def preview(browser, base):
         page.locator('[data-a="addField:1"]').click()
         page.locator(".custom-row input").first.fill("Support number")
         page.locator(".custom-row input").last.fill("concealed-example")
+        page.locator('[data-a="removeField"]').click()
+        assert not page.locator(".custom-row").count()
+        page.locator("#undo-field").click()
+        assert page.locator(".custom-row input").last.input_value() == "concealed-example"
+        assert page.locator(".custom-row input").last.get_attribute("type") == "password"
+        assert page.locator(".custom-row input").first.evaluate("e => e === document.activeElement")
         page.locator("#title").fill("Test <sample>")
         page.locator("#edit .primary").click()
         page.get_by_role("heading", name="Test <sample>").wait_for()

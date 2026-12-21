@@ -85,6 +85,10 @@ Use **Undo password generation** to restore the value from before the first pres
 
 Choose the search icon beside a website to find matching items across the personal vault. The **Hostname** filter compares the full hostname of every primary and secondary address. It ignores ports, paths and query strings. Subdomains are separate. Use a hostname or HTTP(S) URL without embedded credentials. Lookup runs in the browser, makes no website requests and leaves saved matching rules intact. **Website** still offers partial text search.
 
+### Undo a removal while editing
+
+Each section offers an undo button after removing a website, custom field or additional tag. Press it again to restore earlier removals in that section. Hidden fields remain masked. Saving, discarding the editor or locking the vault ends undo.
+
 ### Choose the primary website
 
 Edit a login and use the up arrow beside a secondary website to move it to the top. Save to keep the new order. The other addresses retain their relative order and matching rules. Reordering an unchanged set of addresses still counts as a match on repeat JSON import.
