@@ -82,7 +82,7 @@ def offer(db, role, issuer):
 
 
 def qr(name, secret):
-    url = f"otpauth://totp/KeyPlover:{quote(name)}?secret={secret}&issuer=KeyPlover"
+    url = f"otpauth://totp/NostosKey:{quote(name)}?secret={secret}&issuer=NostosKey"
     stream = io.BytesIO()
     qrcode.make(url, image_factory=SvgPathFillImage, box_size=5).save(stream)
     return "data:image/svg+xml;base64," + base64.b64encode(stream.getvalue()).decode()

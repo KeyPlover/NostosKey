@@ -51,4 +51,4 @@ Normal exits, test failures and handled interrupts trigger cleanup by random run
 
 ## Reporting
 
-Use [private vulnerability reporting](https://github.com/KeyPlover/KeyPlover/security/advisories/new) for KeyPlover issues. If unavailable, request a private contact channel from a maintainer without disclosing details publicly. Include the commit, platform and a minimal synthetic reproducer. Do not send live credentials, raw service logs or account data. Follow the relevant upstream security process for upstream issues.
+Use [private vulnerability reporting](https://github.com/KeyPlover/NostosKey/security/advisories/new) for KeyPlover issues. If unavailable, request a private contact channel from a maintainer without disclosing details publicly. Include the commit, platform and a minimal synthetic reproducer. Do not send live credentials, raw service logs or account data. Follow the relevant upstream security process for upstream issues.

@@ -36,7 +36,7 @@ async function showKit(frame) {
   panel.innerHTML = `<div class="loginbox onboarding">${setupHeader(4)}
     <h1>Save your Emergency Kit</h1>
     <p class="setup-intro">Your vault is ready. Save a copy of your sign-in details somewhere safe, away from this device.</p>
-    <div class="kit-summary"><strong>KeyPlover Emergency Kit</strong><br>
+    <div class="kit-summary"><strong>NostosKey Emergency Kit</strong><br>
     Workspace address, account name and verification method<br>
     <span class="muted">Write in your vault email and backup locations by hand. Passwords and keys are left blank.</span></div>
     <button class="primary" id="printKit">Print or save as PDF</button>

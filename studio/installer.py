@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.request import ProxyHandler, Request, build_opener
 
 ORIGIN = "https://" + sys.argv[1]
-LOCAL = "127.0.0.1:18768"
+LOCAL = "127.0.0.1:18778"
 if not re.fullmatch(r"https://[a-z0-9.-]+", ORIGIN):
     raise SystemExit(2)
 SCRIPT = """
@@ -56,7 +56,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/":
                 return self.reply(
                     200,
-                    b'<!doctype html><title>KeyPlover</title><body>Verifying this installation...<script src="/verify.js"></script>',
+                    b'<!doctype html><title>NostosKey</title><body>Verifying this installation...<script src="/verify.js"></script>',
                     "text/html",
                 )
             if self.path == "/verify.js":
@@ -80,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
                     "-oStrictHostKeyChecking=yes",
                     "-oConnectTimeout=5",
                     sys.argv[2],
-                    "export PATH=/opt/homebrew/bin:$HOME/.orbstack/bin:$PATH; docker exec keyplover-workspace-1 python -m studio.server issue",
+                    "export PATH=/opt/homebrew/bin:$HOME/.orbstack/bin:$PATH; docker exec nostoskey-workspace-1 python -m studio.server issue",
                 ],
                 stdin=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -113,7 +113,7 @@ def still_needed():
         return True
 
 
-with Installer(("127.0.0.1", 18768), Handler) as http:
+with Installer(("127.0.0.1", 18778), Handler) as http:
     http.timeout = 2
     check = 0
     while True:

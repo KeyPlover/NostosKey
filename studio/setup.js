@@ -36,7 +36,7 @@ function validateAccount(form, field) {
 }
 window.studio = {
   authorize() {
-    const origin = "http://127.0.0.1:18768";
+    const origin = "http://127.0.0.1:18778";
     return new Promise((resolve, reject) => {
       const popup = window.open(
         origin + "/",
@@ -56,7 +56,7 @@ window.studio = {
         else
           reject(
             Error(
-              "Verification failed. Use the browser on the computer that installed KeyPlover, then try again.",
+              "Verification failed. Use the browser on the computer that installed NostosKey, then try again.",
             ),
           );
       }
@@ -150,7 +150,7 @@ window.studio = {
     modal.innerHTML = `<section class="pk-tour" aria-labelledby="tour-title">
       <div class="tour-art">${icon("key", 32)}</div>
       <h2 id="tour-title">Sign in faster with a passkey</h2>
-      <p>Use your fingerprint, face or device PIN next time you sign in to KeyPlover.</p>
+      <p>Use your fingerprint, face or device PIN next time you sign in to NostosKey.</p>
       <ol>
         <li><b>Give your passkey a name</b><span>Choose a name like “My laptop” and confirm your workspace password.</span></li>
         <li><b>Follow the two device prompts</b><span>Save your passkey, then verify it once to finish.</span></li>
@@ -239,7 +239,7 @@ window.studio = {
     modal.showModal();
   },
   join(first) {
-    document.title = first ? "Set up KeyPlover" : "Join KeyPlover";
+    document.title = first ? "Set up NostosKey" : "Join NostosKey";
     root.innerHTML = `<div class="login"><form class="loginbox onboarding" autocomplete="off" novalidate>
     ${setupHeader(1)}
     <h1>${first ? "Create your owner account" : "Join the workspace"}</h1>

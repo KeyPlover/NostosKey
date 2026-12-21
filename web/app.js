@@ -47,17 +47,25 @@ function signedOut() {
   epoch++;
   data = null;
   view = "vault";
-  document.title = "Sign in · KeyPlover";
+  document.title = "Sign in · NostosKey";
   modal.close();
   modal.innerHTML = "";
   $("#toast").textContent = "";
-  root.innerHTML = `<div class="login"><form id="login" class="loginbox" autocomplete="off">${brand}<h1>Sign in to KeyPlover</h1>
+  root.innerHTML = `<div class="login signin"><div class="signin-panel">
+  <div class="homeward">${brand}<p>Find your<br>way <em>back.</em></p>
+  <div>Sign in to your workspace first. Your personal vault stays locked until you unlock it separately.</div>
+  <svg aria-hidden="true" viewBox="0 0 540 475"><g fill="#83e4d4"><circle cx="92" cy="114" r="3"/><circle cx="318" cy="90" r="2"/><circle cx="234" cy="177" r="3"/><circle cx="486" cy="203" r="3"/><circle cx="147" cy="212" r="2"/><circle cx="179" cy="55" r="2"/></g>
+<circle cx="389" cy="276" r="96" fill="#ffab73"/><path fill="#102841" d="M0 316h540v180H0z"/>
+<g fill="#fff1d8"><path d="M405 35l8 40 33 9-33 8-8 40-9-40-33-8 33-9Z"/></g>
+<path d="M134 291L217 147V282Z" fill="#83e4d4"/><path d="M227 125V282L296 291Z" fill="#ecfbf7"/><path d="M116 300L315 299 288 321H140Z" fill="#ffab73"/>
+<g stroke="#83e4d4" fill="none" stroke-width="2"><path d="M-20 354 Q55 312 145 351 T320 346 T560 342" opacity="0.92"/><path d="M-20 367 Q55 325 145 364 T320 359 T560 355" opacity="0.87"/><path d="M-20 380 Q55 338 145 377 T320 372 T560 368" opacity="0.83"/><path d="M-20 393 Q55 351 145 390 T320 385 T560 381" opacity="0.78"/><path d="M-20 406 Q55 364 145 403 T320 398 T560 394" opacity="0.73"/><path d="M-20 419 Q55 377 145 416 T320 411 T560 407" opacity="0.69"/><path d="M-20 432 Q55 390 145 429 T320 424 T560 420" opacity="0.64"/><path d="M-20 445 Q55 403 145 442 T320 437 T560 433" opacity="0.59"/><path d="M-20 458 Q55 416 145 455 T320 450 T560 446" opacity="0.54"/><path d="M-20 471 Q55 429 145 468 T320 463 T560 459" opacity="0.50"/><path d="M-20 484 Q55 442 145 481 T320 476 T560 472" opacity="0.45"/><path d="M-20 497 Q55 455 145 494 T320 489 T560 485" opacity="0.40"/><path d="M-20 510 Q55 468 145 507 T320 502 T560 498" opacity="0.36"/><path d="M-20 523 Q55 481 145 520 T320 515 T560 511" opacity="0.31"/><path d="M-20 536 Q55 494 145 533 T320 528 T560 524" opacity="0.26"/><path d="M-20 549 Q55 507 145 546 T320 541 T560 537" opacity="0.22"/><path d="M-20 562 Q55 520 145 559 T320 554 T560 550" opacity="0.17"/></g></svg></div>
+  <form id="login" class="loginbox" autocomplete="off">${brand}<h1>Sign in to your workspace</h1>
   <p class="muted">Use your synthetic workspace credentials.</p>
   ${input("name", "Account", "", 24)}${input("password", "Password", "", 128, "password")}
   <label class="fieldlabel" for="method">Verification method</label>
   <select name="method" id="method"><option value="totp">Authenticator code</option><option value="signin">Security key</option><option value="recover">Replace a lost security key</option><option value="reset">Reset a forgotten password</option></select>
   <div id="factor"></div><p class="error" role="alert"></p><button class="primary">Sign in</button>
-  <div class="foot row">${icon("shield", 15)} Isolated lab · Synthetic data only</div></form></div>`;
+  <div class="foot row">${icon("shield", 15)} Isolated lab · Synthetic data only</div></form></div></div>`;
   $("#method").onchange = () => {
     const method = $("#method").value;
     const reset = method === "reset";
@@ -104,7 +112,7 @@ async function openVault(route) {
       : route === "login"
         ? vaultReturn()
         : `<header><div class="row">${btn("menu", "menu", "Menu", "icon")}${brand}<span class="vaultLabel">Personal vault</span></div><button class="border" data-a="closeVault">${icon("lock")} Close setup</button></header>`) +
-    `<iframe id="personal" ${isolated ? "credentialless" : ""} referrerpolicy="no-referrer" title="KeyPlover personal vault" allow="clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms" src="${target}"></iframe>`;
+    `<iframe id="personal" ${isolated ? "credentialless" : ""} referrerpolicy="no-referrer" title="NostosKey personal vault" allow="clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms" src="${target}"></iframe>`;
   if (creating) {
     const frame = $("#personal");
     const origin = new URL(target).origin;
@@ -143,7 +151,7 @@ function shell() {
     device: "Sessions",
   };
   const section = sections[view];
-  document.title = section + " · KeyPlover";
+  document.title = section + " · NostosKey";
   root.innerHTML = `<div class="shell"><aside>
   <div class="between">${brand}${btn("menu", "close", "Close menu", "mobile icon")}</div>
   <div class="profile"><span class="avatar">${esc(cap(data.name[0]))}</span><div><strong>${esc(cap(data.name))}</strong><small>${esc(cap(data.team))}</small></div></div>

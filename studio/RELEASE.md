@@ -1,7 +1,8 @@
-# KeyPlover Studio 0.3.0-alpha.3
+# NostosKey Studio 0.4.0-alpha.1
 
 This pre-release is for isolated testing with invented credentials only.
 
+- This is a separate installation. Use a fresh browser profile and enroll new test factors. There is no automatic migration.
 - Sign in to the workspace with a discoverable passkey. Password and second-factor sign-in remain available.
 - Follow the optional guide after onboarding or sign-in. Choose Not now to skip this session or select Don’t show this again to remember your choice across browsers.
 - Add and remove passkeys in Sessions after signing in with a password and second factor. Removing a passkey ends its sessions.

@@ -35,7 +35,7 @@ const paths = {
 };
 const icon = (k, n = 18) =>
   `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="${k === "field" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
-const brand = `<div class="brand"><svg width="35" height="35" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#8fe5be"/><path d="M5 11Q12 13 18 19Q20 9 28 11L35 15L29 16Q27 29 11 30L15 24Z" fill="#123d3d"/><circle cx="25" cy="14.5" r="1.3" fill="white"/><path d="M10 17L22 22L15 25Z" fill="#f3bf5b"/></svg>KeyPlover</div>`;
+const brand = `<div class="brand"><svg width="35" height="35" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="30" fill="#102841"/><g transform="translate(14 14)"><path fill="#83E4D4" fill-rule="evenodd" d="M8 87V13H24L69 61V36H85V87H70L24 39V87Z"/><path fill="#FFAB73" fill-rule="evenodd" d="M74 0 L80 14 L95 20 L80 26 L74 40 L68 26 L53 20 L68 14Z M8 97L27 78H46L27 97Z"/></g></svg>NostosKey</div>`;
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const cap = (s) => s[0].toUpperCase() + s.slice(1);

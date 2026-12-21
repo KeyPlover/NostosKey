@@ -87,7 +87,7 @@ def request(path, origin, raw, action, body):
 
 def ceremony(db, origin, raw, action, body, now):
     server = Fido2Server(
-        PublicKeyCredentialRpEntity(id=urlsplit(origin).hostname, name="KeyPlover"),
+        PublicKeyCredentialRpEntity(id=urlsplit(origin).hostname, name="NostosKey"),
         verify_origin=lambda value: value == origin,
         verify_top_origin=reject_cross_origin,
     )

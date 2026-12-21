@@ -1725,3 +1725,27 @@ textarea {
 .tour-actions svg {
   transform: rotate(180deg);
 }
+
+/* Workspace sign-in */
+.desk .signin {background:#0b1624;padding:24px 12px}
+.signin-panel {display:grid;grid-template-columns: minmax(0, 390px) minmax(0, 442px);width:min(832px,100%);border-radius:24px;overflow:hidden;border:1px solid #354459;box-shadow:0 24px 70px #0004}
+.homeward {display:flex;flex-direction:column;background:#102841;color:#ecfbf7;padding:36px 36px 0}
+.homeward .brand {font-size:21px}
+.homeward .brand svg {outline:1px solid #83e4d44d;border-radius:9px}
+.homeward p {font:600 52px/1.03 system-ui;letter-spacing:-2.6px;margin:60px 0 20px}
+.homeward em {font:italic 1.09em Georgia,serif;color:#83e4d4}
+.homeward > div:not(.brand) {color:#c3d6e5;font-size:16px;line-height:1.55;margin-bottom:20px}
+.homeward > svg {margin:auto -36px 0;width:calc(100% + 72px)}
+.desk .signin #login {width:100%;max-width:none;border:none;border-radius:0;background:#192433;box-shadow:none}
+.desk .signin #login h1 {margin:0 0 12px;font-size:23px}
+.signin #login .brand {display:none}
+.desk .signin #login :is(input,select) {background:#101b29;border-color:#516278}
+.desk .signin #login :focus-visible {outline:2px solid #83e4d4;outline-offset:2px}
+.desk .signin #login .primary {background:#83e4d4;color:#102841;font-weight:700}
+.desk .signin #login .primary:hover {background:#a3f6e8}
+@media (max-width:760px) {
+  .homeward {display:none}
+  .signin-panel {display:block;max-width:442px;border-radius:16px}
+  .signin #login .brand {display:flex;margin-bottom:22px}
+  .desk .signin {padding:12px}
+}

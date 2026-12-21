@@ -7,7 +7,7 @@ x-base: &base
   tmpfs: ["/tmp:mode=1777,nosuid,nodev"]
 x-app: &app
   <<: *base
-  image: local/keyplover-studio:0.3.0-alpha.3
+  image: local/nostoskey-studio:0.4.0-alpha.1
   cap_drop: [ALL]
   read_only: true
 services:
@@ -50,7 +50,7 @@ services:
     networks:
       private: {}
       proxy:
-        aliases: [keyplover-edge]
+        aliases: [nostoskey-edge]
 networks:
   proxy:
     external: true

@@ -1,8 +1,10 @@
-# KeyPlover
+# NostosKey
 
-[![Synthetic lab](https://github.com/KeyPlover/KeyPlover/actions/workflows/lab.yml/badge.svg)](https://github.com/KeyPlover/KeyPlover/actions/workflows/lab.yml)
+NostosKey continues the [KeyPlover project](https://github.com/KeyPlover/KeyPlover) with its original history. Existing lab command names and encrypted field identifiers are preserved for compatibility. [Studio setup](studio/README.md) uses a separate installation and storage.
 
-**Experimental · synthetic credentials only.** KeyPlover runs stock Vaultwarden and OpenBao side by side. A workload receives one configuration while the personal vault stays locked. The lab tests changes, revocation and recovery by removing the entire source stack, then restoring both services in fresh containers.
+[![Synthetic lab](https://github.com/KeyPlover/NostosKey/actions/workflows/lab.yml/badge.svg)](https://github.com/KeyPlover/NostosKey/actions/workflows/lab.yml)
+
+**Experimental · synthetic credentials only.** NostosKey runs stock Vaultwarden and OpenBao side by side. A workload receives one configuration while the personal vault stays locked. The lab tests changes, revocation and recovery by removing the entire source stack, then restoring both services in fresh containers.
 
 ## Explore the interface
 
@@ -10,15 +12,15 @@
 
 For a visual trial, run `python3 -m lab.preview` and open [the loopback preview](http://127.0.0.1:18765/). It uses the same item interface with eight disposable sample logins and no backend. Reloading resets everything.
 
-Follow the [web walkthrough](WEB.md) to start the isolated desktop lab. A sandboxed KeyPlover item editor encrypts personal logins in Chromium and syncs them to stock Vaultwarden. Workspace users can enroll up to five WebAuthn security keys and recover a lost key or forgotten password with an offline code and their remaining factor. The interface has no machine-secret backend.
+Follow the [web walkthrough](WEB.md) to start the isolated desktop lab. A sandboxed NostosKey item editor encrypts personal logins in Chromium and syncs them to stock Vaultwarden. Workspace users can enroll up to five WebAuthn security keys and recover a lost key or forgotten password with an offline code and their remaining factor. The interface has no machine-secret backend.
 
 ## Try it
 
 Use Linux AMD64 with Python 3.10+ and local Docker Engine on a Unix socket. The host needs no additional Python packages.
 
 ```sh
-git clone https://github.com/KeyPlover/KeyPlover.git
-cd KeyPlover
+git clone https://github.com/KeyPlover/NostosKey.git
+cd NostosKey
 ./kplo validate
 ./kplo plan --environment staging
 ./kplo pull --web

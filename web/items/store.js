@@ -211,7 +211,7 @@ const vault = (() => {
           client_id: "web",
           deviceType: "9",
           deviceIdentifier: crypto.randomUUID(),
-          deviceName: "KeyPlover lab",
+          deviceName: "NostosKey lab",
         }),
       );
       require(
