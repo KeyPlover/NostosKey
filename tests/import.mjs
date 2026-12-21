@@ -28,14 +28,15 @@ test("1Password skips OTP, archived entries and unknown populated fields", () =>
   assert.equal(result.ready[0].favorite, true);
   assert.equal(result.unsupported, 3);
 });
-test("Bitwarden only accepts supported logins without reprompt", () => {
+test("Bitwarden CSV separates notes and skips restricted logins", () => {
   const result = parse(
     "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n" +
       "Group,,login,Example,,,0,,trial,sample,\n,,login,Second,,,1,,trial,sample,\n,,note,Third,,,0,,,,",
     [],
   );
   assert.equal(result.ready[0].tag, "Group");
-  assert.equal(result.unsupported, 2);
+  assert.equal(result.ready[1].kind, "note");
+  assert.equal(result.unsupported, 1);
 });
 test("reject malformed or oversized input without disclosing contents", () => {
   for (const csv of [
@@ -131,4 +132,45 @@ test("personal JSON maps folder, favorite and website rules and skips protected 
     () => parse('{"private":', []),
     (e) => e.message === "",
   );
+});
+test("secure notes retain multiline text, reject mixed payloads and deduplicate by kind", () => {
+  const note = {
+    name: "Shared title",
+    type: 2,
+    secureNote: { type: 0 },
+    notes: "line one\nline two",
+    favorite: true,
+  };
+  const json = (items) =>
+    JSON.stringify({ encrypted: false, folders: [], items });
+  const result = parse(
+    json([
+      note,
+      note,
+      { ...note, notes: "other" },
+      { ...note, login: { username: "x" } },
+      { ...note, secureNote: { type: 2 } },
+      { ...note, fields: [{ type: 1 }] },
+      { ...note, reprompt: 1 },
+    ]),
+    [{ kind: "login", title: note.name }],
+  );
+  assert.equal(result.ready.length, 2);
+  assert.equal(result.ready[0].kind, "note");
+  assert.equal(result.ready[0].notes, note.notes);
+  assert.equal(result.ready[0].favorite, true);
+  assert.equal(result.duplicates, 1);
+  assert.equal(result.unsupported, 4);
+  const csv =
+    'folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n,,note,Shared title,"line one\nline two",,0,,,,\n,,note,Invalid,,,,,user,,';
+  const again = parse(csv, result.ready);
+  assert.equal(again.duplicates, 1);
+  assert.equal(again.unsupported, 1);
+  assert.equal(again.ready.length, 0);
+});
+test("reject shared CSV even when a collection cell is empty", () => {
+  assert.throws(() => parse(
+    "collections,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n,note,Example,Sample,,0,,,,",
+    [],
+  ));
 });

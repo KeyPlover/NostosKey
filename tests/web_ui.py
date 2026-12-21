@@ -40,6 +40,7 @@ def stock(browser, alice, click_action):
                     "alternate.test",
                     "secondary.test",
                     "JSON trial",
+                    "Private migration sample",
                     "Changed in KeyPlover",
                     "Synthetic vault interoperability check",
                     "alice@keyplover.test",
@@ -220,6 +221,25 @@ def stock(browser, alice, click_action):
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            click_action(frame, "import")
+            note_export = {"encrypted": False, "folders": [], "items": [{
+                "type": 2, "name": "Trial memo", "secureNote": {"type": 0},
+                "notes": "Private migration sample",
+            }]}
+            frame.locator("#csv").set_input_files({
+                "name": "memo.json", "mimeType": "application/json",
+                "buffer": json.dumps(note_export).encode(),
+            })
+            frame.locator("#choose-import summary").click()
+            assert "Private migration sample" not in frame.locator("dialog").inner_html()
+            frame.locator(".migration .primary").click()
+            frame.get_by_text("Private migration sample", exact=True).wait_for(timeout=6000)
+            assert not frame.locator('[data-a="reveal"]').count()
+            click_action(frame, "editItem")
+            assert not frame.locator("#password").count()
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)

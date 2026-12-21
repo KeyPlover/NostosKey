@@ -785,3 +785,11 @@ aside button[data-view="untagged"] svg {
 .trash-detail .primary { background: #83e4d4; color: #102841 }
 .vault-filters:has(#type-filter[hidden]) { display: flex; justify-content: flex-end; padding-bottom: 4px }
 .vault-filters:has(#type-filter[hidden]) button:disabled { display: none }
+.migration .actions {
+  position: sticky;
+  bottom: 0;
+  background: #192433;
+  padding: 10px 0;
+  border-top: 1px solid #456077;
+}
+.migration :is(input,summary) { scroll-margin-bottom: 76px }

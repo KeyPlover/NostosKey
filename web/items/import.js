@@ -1,6 +1,17 @@
+function importIdentity(i) {
+  return i.kind === "note"
+    ? JSON.stringify(["note", i.title, i.tag || "", i.notes || ""])
+    : JSON.stringify([
+        i.kind || "login",
+        i.title,
+        i.username || "",
+        i.site || "",
+      ]);
+}
+
 // Accept plain personal exports only. Discard source IDs and report unsupported
 // records without disclosing any source values or user-defined field names.
-function bitwardenLogins(text, existing) {
+function bitwardenItems(text, existing) {
   let data;
   try {
     data = JSON.parse(text);
@@ -42,9 +53,7 @@ function bitwardenLogins(text, existing) {
         value !== "" &&
         !(Array.isArray(value) && !value.length),
     );
-  const identity = (i) =>
-    JSON.stringify([i.title, i.username || "", i.site || ""]);
-  const seen = new Set(existing.map(identity));
+  const seen = new Set(existing.map(importIdentity));
   const result = {
     source: "Bitwarden JSON",
     ready: [],
@@ -57,16 +66,21 @@ function bitwardenLogins(text, existing) {
       result.skipped.push({ record: i + 1, reason });
       result[count]++;
     };
+    const note = record?.type === 2;
+    const payload = note ? record.secureNote : record?.login;
     if (
-      record?.type !== 1 ||
-      !record.login ||
-      typeof record.login !== "object" ||
-      Array.isArray(record.login)
+      (!note && record?.type !== 1) ||
+      !payload ||
+      typeof payload !== "object" ||
+      Array.isArray(payload) ||
+      (note &&
+        ((payload.type !== undefined && payload.type !== 0) ||
+          hasExtras(payload, ["type"])))
     ) {
-      skip("Not a login");
+      skip("Unsupported item type or format");
       continue;
     }
-    const login = record.login;
+    const login = note ? {} : payload;
     if (
       record.organizationId ||
       record.collectionIds?.length ||
@@ -85,7 +99,7 @@ function bitwardenLogins(text, existing) {
         "id",
         "type",
         "name",
-        "login",
+        note ? "secureNote" : "login",
         "notes",
         "favorite",
         "folderId",
@@ -132,7 +146,7 @@ function bitwardenLogins(text, existing) {
     }
     const sites = uris.map((u) => ({ url: u.uri, match: u.match ?? null }));
     const item = {
-      kind: "login",
+      kind: note ? "note" : "login",
       title,
       username,
       password,
@@ -143,9 +157,14 @@ function bitwardenLogins(text, existing) {
       favorite: record.favorite ?? false,
       updated: new Date().toISOString(),
     };
-    const id = identity(item);
+    const id = importIdentity(item);
     if (seen.has(id)) {
-      skip("Matching title, username and website", "duplicates");
+      skip(
+        note
+          ? "Matching note title, tag and text"
+          : "Matching title, username and website",
+        "duplicates",
+      );
       continue;
     }
     seen.add(id);
@@ -156,7 +175,7 @@ function bitwardenLogins(text, existing) {
 
 // Parse a bounded, UTF-8 CSV in memory. Never include source values in errors.
 function importRows(text, existing) {
-  if (text.trimStart().startsWith("{")) return bitwardenLogins(text, existing);
+  if (text.trimStart().startsWith("{")) return bitwardenItems(text, existing);
   const rows = [];
   let row = [],
     value = "",
@@ -230,11 +249,9 @@ function importRows(text, existing) {
         header.includes("tags") ||
         header.includes("otpauth")),
   );
-  if (!format) throw Error();
+  if (!format || header.includes("collections")) throw Error();
   const [source, keys] = format;
-  const identity = (i) =>
-    JSON.stringify([i.title, i.username || "", i.site || ""]);
-  const seen = new Set(existing.map(identity));
+  const seen = new Set(existing.map(importIdentity));
   const result = {
     source,
     ready: [],
@@ -248,7 +265,11 @@ function importRows(text, existing) {
       keys.map((k) => fields[header.indexOf(k)] || "");
     const get = (name) => fields[header.indexOf(name)];
     let reason;
-    if (type && type !== "login") reason = "Not a login";
+    const note = source === "Bitwarden" && type === "note";
+    if (note && (username || password || site))
+      reason = "Note contains login fields";
+    else if (!note && type && type !== "login")
+      reason = "Unsupported item type";
     else if (!title.trim()) reason = "Missing title";
     else if (get("otpauth") || get("login_totp") || get("totp"))
       reason = "Contains a one-time code";
@@ -296,7 +317,7 @@ function importRows(text, existing) {
       continue;
     }
     const item = {
-      kind: "login",
+      kind: note ? "note" : "login",
       title,
       username,
       password,
@@ -306,11 +327,13 @@ function importRows(text, existing) {
       favorite: /^(?:1|true|yes)$/i.test(favorite || ""),
       updated: new Date().toISOString(),
     };
-    const id = identity(item);
+    const id = importIdentity(item);
     if (seen.has(id)) {
       result.skipped.push({
         record: index + 1,
-        reason: "Matching title, username and website",
+        reason: note
+          ? "Matching note title, tag and text"
+          : "Matching title, username and website",
       });
       result.duplicates++;
       continue;
@@ -326,18 +349,18 @@ function openImport(run) {
   $("aside").classList.remove("open");
   modal.setAttribute("aria-labelledby", "import-title");
   modal.innerHTML = `<section class="migration">
-    <h2 id="import-title">Import logins</h2>
-    <p>Choose a UTF-8 CSV from 1Password, Bitwarden or KeePass, or a plain Bitwarden personal JSON export. Up to 500 logins and 2 MiB.</p>
-    <p>Use invented data only. Plain exports are readable by anyone with access to the file. Remove your test export afterwards.</p>
+    <h2 id="import-title">Import items</h2>
+    <p>1Password, Bitwarden or KeePass CSV, or Bitwarden personal JSON. UTF-8 · 500 items · 2 MiB.</p>
+    <p>Use invented data only. Exports are readable in plain text. Remove the test file afterwards.</p>
     <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "Only encrypted vault entries are sent to your self-hosted server."}</p>
     <label for="csv">Test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,application/json">
     <p role="status"></p>
     <details hidden><summary>Review skipped records</summary><ul></ul></details>
-    <details id="choose-import" hidden><summary>Choose logins</summary>
+    <details id="choose-import" hidden><summary>Choose items</summary>
       <label><input id="select-import" type="checkbox"> Select all</label>
       <div id="import-options"></div></details>
     <p class="error" role="alert"></p>
-    <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import logins</button></div></section>`;
+    <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
   const input = $("#csv"),
     status = $(".migration [role=status]"),
     details = $(".migration details"),
@@ -353,11 +376,11 @@ function openImport(run) {
     all.checked = count > 0 && count === pending.length;
     all.indeterminate = count > 0 && count < pending.length;
     picker.querySelector("summary").textContent =
-      `Choose logins · ${count} of ${pending.length} selected`;
+      `Choose items · ${count} of ${pending.length} selected`;
     submit.disabled = !count;
     submit.textContent = count
-      ? `Import ${count} login${count === 1 ? "" : "s"}`
-      : "Import logins";
+      ? `Import ${count} item${count === 1 ? "" : "s"}`
+      : "Import items";
   }
   picker.onchange = (event) => {
     if (event.target === all)
@@ -395,16 +418,23 @@ function openImport(run) {
         details.querySelector("ul").append(li);
       }
       details.hidden = !result.skipped.length;
-      status.textContent = `${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matching titles with the same username and website are skipped. Rows with unsupported fields such as one-time codes are skipped in full.`;
-      const omitted = new Set(result.skipped.map(row => row.record));
+      status.textContent = `${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matches and unsupported records are skipped.`;
+      const omitted = new Set(result.skipped.map((row) => row.record));
       let record = 0;
       for (const entry of pending) {
-        do { record++; } while (omitted.has(record));
+        do {
+          record++;
+        } while (omitted.has(record));
         const label = document.createElement("label");
         const box = document.createElement("input");
         box.type = "checkbox";
         box.checked = true;
-        label.append(box, document.createTextNode(`${record}. ${entry.title}`));
+        label.append(
+          box,
+          document.createTextNode(
+            `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : "Login"}`,
+          ),
+        );
         options.append(label);
       }
       picker.hidden = !pending.length;
@@ -437,7 +467,7 @@ function openImport(run) {
       await refresh(run);
       if (run !== generation) return;
       closeEditor();
-      toast(`Imported ${saved} login${saved === 1 ? "" : "s"}`);
+      toast(`Imported ${saved} item${saved === 1 ? "" : "s"}`);
     } catch {
       if (run !== generation) return;
       status.textContent = "";
