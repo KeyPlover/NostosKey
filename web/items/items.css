@@ -780,3 +780,4 @@ aside button[data-view="untagged"] svg {
 #choose-import label { display: flex; align-items: center; gap: 10px; padding: 7px 4px; overflow-wrap: anywhere }
 #choose-import input { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #83e4d4 }
 #import-options { max-height: 24dvh; overflow: auto; border-top: 1px solid #456077 }
+.reuse-info { margin: 4px 10px 12px; font-size: 13px; line-height: 1.5; color: #b6cadd }

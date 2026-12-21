@@ -63,3 +63,9 @@ Unlock the personal vault and choose **Import logins** from its sidebar. Choose 
 This imports login fields only. Native 1PUX, encrypted JSON and KDBX archives are unsupported. Exporters may omit data. The importer skips rows with unsupported populated fields such as OTP secrets, oversized values or a matching title, username and website. Check the original separately. A batch saves one entry at a time. If interrupted, refresh before retrying. Keep your original vault intact.
 
 The browser parses the file in memory and encrypts the login contents before saving to your own Vaultwarden server. The server still sees metadata such as item type and favorite status. This is self-hosted storage. It does not provide device-only offline storage. The disposable preview resets on reload.
+
+### Review saved logins locally
+
+In the unlocked personal vault, open **Security → Reused passwords** to see groups of logins, email accounts and Wi-Fi networks with identical nonempty passwords. The count covers affected items. Change a reused password at the service before updating the saved login. **HTTP websites** lists items with at least one address starting with `http://`, including secondary addresses. Verify the correct destination independently.
+
+Both checks run in the browser on unlocked data. They do not contact saved addresses or breach services. Neither check establishes password strength or whether a password has been compromised.

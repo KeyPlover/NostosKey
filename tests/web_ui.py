@@ -197,12 +197,19 @@ def stock(browser, alice, click_action):
             frame.locator(".migration .primary").click()
             frame.get_by_role("heading", name="JSON trial").wait_for(timeout=6000)
             frame.get_by_text("https://secondary.test", exact=True).wait_for()
+            frame.locator('[data-view="reuse"]').click()
+            assert frame.locator(".item").count() == 2
+            assert frame.locator(".group").count() == 1
+            assert secret not in frame.locator("body").inner_html()
+            frame.locator('[data-view="vault"]').click()
+            frame.locator(".item").filter(has_text="JSON trial").click()
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            assert frame.locator('[data-view="reuse"] .count').inner_text() == "0"
             frame.locator("#toast").wait_for(state="hidden")
             if Path("/shots").is_dir():
                 alice.screenshot(path="/shots/live-custom.png")
@@ -321,7 +328,7 @@ def preview(browser, base):
         page.locator("#csv").set_input_files({
             "name": "sample.csv",
             "mimeType": "text/csv",
-            "buffer": b"Account,Login Name,Password,Web Site,Comments\nSkip,trial,,,\nPick <trial>,trial,,,",
+            "buffer": b"Account,Login Name,Password,Web Site,Comments\nSkip,trial,,,\nPick <trial>,trial,,http://example.test,",
         })
         page.locator("#choose-import summary").click()
         page.locator("#select-import").uncheck()
@@ -332,6 +339,12 @@ def preview(browser, base):
         page.locator(".item").filter(has_text="Pick <trial>").wait_for()
         assert page.locator(".item").count() == 9
         assert not page.locator("trial").count()
+        if width < 600:
+            page.locator('header [data-a="menu"]').click()
+        page.locator('[data-view="http"]').click()
+        assert page.locator(".item").count() == 1
+        page.locator(".item").click()
+        page.get_by_text("Website · Unencrypted HTTP", exact=True).wait_for()
         assert all(req.startswith(base) for req in requests)
         page.close()
     print(

@@ -43,12 +43,13 @@ function list() {
       ? a.title.localeCompare(b.title)
       : Date.parse(b.updated) - Date.parse(a.updated),
   );
+  if (view === "reuse") items.sort((a,b) => reused.get(a.id) - reused.get(b.id));
   const current = items.find((i) => i.id === selected) || items[0];
   selected = current?.id;
   $(".listtop h1").textContent = title();
   let group;
   function heading(i) {
-    const next = ordered
+    const next = view === "reuse" ? "Group " + reused.get(i.id) : ordered
       ? Array.from(i.title)[0]?.toUpperCase()
       : new Date(i.updated).toLocaleDateString("en-US", {
           month: "long",
@@ -65,7 +66,15 @@ function list() {
           `${heading(i)}<button aria-pressed="${i.id === selected}" class="item ${i.id === selected ? "selected" : ""}" data-a="item:${esc(i.id)}">${mark(i)}<span><strong>${esc(i.title)}</strong><small>${esc(i.username || i.site || formats[i.kind || "login"][0])}</small></span>${i.favorite ? `<span class="gold">${icon("star", 15)}</span>` : ""}</button>`,
       )
       .join("") ||
-    '<p class="empty">No matching items. Try another search or add a new item.</p>';
+    (view === "http" && !active
+      ? '<p class="empty">No saved addresses start with http://.</p>'
+      : view === "reuse" && !reused.size
+      ? '<p class="empty">No repeated passwords found in logins, email accounts or Wi-Fi networks.</p>'
+      : '<p class="empty">No matching items. Try another search or add a new item.</p>');
+  if (view === "http" && items.length)
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">These items include a plain HTTP address. Verify the correct HTTPS address before signing in. No websites were contacted.</p>');
+  if (view === "reuse" && items.length)
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Each group shares one password. Change it with each service first, then update the saved item. Checked in this browser only.</p>');
   $(".detail").innerHTML =
     btn("back", "back", "Back to items", "back") +
     (current
@@ -85,7 +94,7 @@ function detail(i) {
      : `<div class="card">${field(user, i.username, "username")}
  <div class="data between"><div><small>${secret}</small><div class="value password">••••••••••••</div></div><div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div></div>
  </div>`
- }${websites(i).map(({url}, index) => field(index ? "Website " + (index + 1) : "Website", url, "url-" + index)).join("")}
+ }${websites(i).map(({url}, index) => field((index ? "Website " + (index + 1) : "Website") + (plainHttp(url) ? " · Unencrypted HTTP" : ""), url, "url-" + index)).join("")}
  ${i.notes ? `<div class="data"><small>Notes</small><div class="note">${esc(i.notes)}</div></div>` : ""}
  ${i.tag ? `<div class="data"><small>Tag</small><span class="pill">${icon("tag", 13)}${esc(i.tag)}</span></div>` : ""}
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
@@ -166,7 +175,32 @@ function toast(message) {
   $("#toast").textContent = message;
   timer = setTimeout(() => ($("#toast").textContent = ""), 2600);
 }
+// Group locally while unlocked. Only item IDs and group numbers survive the scan.
+function passwordGroups(entries) {
+  const groups = new Map(), result = new Map();
+  for (const i of entries) {
+    if (!i.password || !["login", "wifi", "email"].includes(i.kind || "login")) continue;
+    if (!groups.has(i.password)) groups.set(i.password, []);
+    groups.get(i.password).push(i.id);
+  }
+  let number = 0;
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    number++;
+    for (const id of ids) result.set(id, number);
+  }
+  return result;
+}
+let reused = new Map();
+function plainHttp(url) {
+  return /^http:\/\//i.test(url.trim());
+}
+function hasHttp(item) {
+  return websites(item).some(site => plainHttp(site.url));
+}
 function title() {
+  if (view === "http") return "HTTP websites";
+  if (view === "reuse") return "Reused passwords";
   return view === "vault"
     ? "All items"
     : view === "star"
@@ -176,6 +210,8 @@ function title() {
         : view.slice(4);
 }
 function itemsInView() {
+  if (view === "http") return items.filter(hasHttp);
+  if (view === "reuse") return items.filter(i => reused.has(i.id));
   return items.filter(
     (i) =>
       view === "vault" ||
@@ -197,6 +233,9 @@ function shell() {
   <div class="actions">${btn("sync", "refresh", "Refresh items")}<button class="primary" data-a="new" aria-label="New item">${icon("plus")}<span class="newlabel">New item</span></button></div></header>
   <aside><div class="profile"><span class="avatar">${esc(account[0].toUpperCase())}</span><div><strong>Personal vault</strong><small>${esc(account)}</small></div>${btn("menu", "close", "Close menu", "mobile icon")}</div>
   <div class="sidebar-nav">${nav("vault", "vault", "All items", items.length)}${nav("star", "star", "Favorites", items.filter((i) => i.favorite).length)}
+  <p class="navlabel">Security</p>
+  ${nav("reuse", "shield", "Reused passwords", reused.size)}
+  ${nav("http", "globe", "HTTP websites", items.filter(hasHttp).length)}
   <p class="navlabel">Tags</p>${tags.map((t) => nav("tag:" + t, "tag", t, items.filter((i) => i.tag === t).length)).join("")}
   ${untagged || view === "untagged" ? nav("untagged", "tag", "Untagged", untagged) : ""}</div>
   ${vault.preview ? '<div class="previewLabel"><b>Local preview</b>Synthetic items only. Reload to reset your changes.</div>' : ""}
@@ -216,6 +255,7 @@ function lock() {
   clearTimeout(mask);
   vault.lock();
   items = [];
+  reused.clear();
   selected = null;
   view = "vault";
   account = "";
@@ -239,6 +279,7 @@ async function refresh(run) {
   const next = await vault.read();
   if (run !== generation) return;
   items = next;
+  reused = passwordGroups(items);
   shell();
   resetTimer();
 }
