@@ -244,9 +244,20 @@ function onePasswordItems(data, existing, currentOnly) {
     const note = record?.categoryUuid === "003";
     const standalone = record?.categoryUuid === "005";
     const login = record?.categoryUuid === "001";
-    if ((!note && !standalone && !login) || record.state !== "active" ||
-        !info || !details || (login && !Array.isArray(details.loginFields))) {
-      skip("Expected an active login, password or secure note");
+    if (record?.state !== "active") {
+      skip(record?.state === "archived" ? "Archived entry" : "Missing or unsupported item state");
+      continue;
+    }
+    if (!note && !standalone && !login) {
+      skip("Unsupported item type");
+      continue;
+    }
+    if (!info || !details) {
+      skip("Missing item overview or details");
+      continue;
+    }
+    if ((login || details.loginFields != null) && !Array.isArray(details.loginFields)) {
+      skip("Invalid form fields");
       continue;
     }
     if (standalone && (typeof details.password !== "string" || !details.password ||

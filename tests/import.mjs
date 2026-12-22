@@ -481,6 +481,27 @@ test("1Password form usernames stay literal and empty extra text inputs carry no
   }
 });
 
+test("1Password malformed notes and inactive items never block valid logins", () => {
+  const login = demoLogin();
+  const result = parse(privateExport([
+    login,
+    { ...login, state: "archived" },
+    { ...login, categoryUuid: "002" },
+    { ...login, state: "private-marker" },
+    { ...login, categoryUuid: "003", details: { notesPlain: "private-marker", loginFields: "" } },
+    { ...login, overview: null },
+  ]), []);
+  assert.equal(result.ready.length, 1);
+  assert.equal(result.unsupported, 5);
+  assert.deepEqual(Array.from(result.skipped, row => [row.record, row.reason]), [
+    [2, "Archived entry"],
+    [3, "Unsupported item type"],
+    [4, "Missing or unsupported item state"],
+    [5, "Invalid form fields"],
+    [6, "Missing item overview or details"],
+  ]);
+});
+
 test("1Password data never merges vaults or imports ambiguous or partial logins", () => {
   for (const type of ["U", "E", null])
     assert.throws(() => parse(privateExport([demoLogin()], type), []), { code: "private" });
