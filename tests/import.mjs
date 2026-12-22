@@ -450,6 +450,24 @@ test("1Password data preserves private login details and checks all tags", () =>
   assert.match(conflict.skipped[0].reason, /different details/);
 });
 
+test("1Password form usernames stay literal and empty extra text inputs carry no data", () => {
+  for (const [type, value] of [["N", "000123"], ["U", "https://demo.test/user"]]) {
+    const item = demoLogin();
+    item.details.loginFields[0] = { type, value, designation: "username" };
+    const extra = { type: "T", name: "optional", value: "" };
+    item.details.loginFields.unshift(extra);
+    const read = () => parse(privateExport([item]), []);
+    assert.equal(read().ready[0].username, value);
+    for (const change of [{ value: " " }, { value: "fixture" }, { type: "P" },
+        { fieldType: "N" }, { designation: "username" }, { other: "extra" }]) {
+      item.details.loginFields[0] = { ...extra, ...change };
+      assert.equal(read().ready.length, 0);
+    }
+    item.details.loginFields = [extra];
+    assert.equal(read().ready.length, 0);
+  }
+});
+
 test("1Password data never merges vaults or imports ambiguous or partial logins", () => {
   for (const type of ["U", "E", null])
     assert.throws(() => parse(privateExport([demoLogin()], type), []), { code: "private" });

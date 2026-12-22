@@ -387,7 +387,8 @@ def stock(browser, alice, click_action):
                 },
                 "details": {
                     "loginFields": [
-                        {"designation": "username", "fieldType": "T", "value": "trial"},
+                        {"type": "T", "name": "optional", "value": ""},
+                        {"designation": "username", "type": "N", "value": "000123"},
                         {"designation": "password", "fieldType": "P", "value": secret},
                     ],
                     "sections": [{"title": "Trial", "fields": [
@@ -421,6 +422,7 @@ def stock(browser, alice, click_action):
             frame.get_by_role("heading", name="Private demo login").wait_for(timeout=6000)
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
+            assert "000123" in frame.locator(".item").filter(has_text="Private demo login").inner_text()
             assert "Migration line two" in frame.locator(".note").inner_text()
             assert "Nested/Demo" in frame.locator(".item-tags").inner_text()
             assert frame.locator(".custom-data small").all_inner_texts() == [

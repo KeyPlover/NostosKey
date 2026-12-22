@@ -249,18 +249,23 @@ function onePasswordItems(data, existing, currentOnly) {
       continue;
     }
     const fields = new Map();
-    for (const field of details.loginFields ?? []) {
-      const key = field?.designation;
-      const types = key === "username" ? ["T", "E", "TEL"] : ["P"];
-      if (!["username", "password"].includes(key) || fields.has(key) ||
-          !types.includes(field.fieldType ?? field.type) ||
-          (field.type != null && !types.includes(field.type)) ||
-          typeof field.value !== "string" ||
+    const validForm = (details.loginFields ?? []).every(field => {
+      if (typeof field?.value !== "string" ||
           hasImportExtras(field, ["id", "name", "fieldType", "type", "designation", "value"]))
-        break;
+        return false;
+      const key = field.designation;
+      const type = field.fieldType ?? field.type;
+      if (field.type != null && field.type !== type) return false;
+      // Web Form Details can include empty controls alongside the login.
+      // Never infer a username from a name, type or position.
+      const text = ["T", "E", "TEL", "N", "U"].includes(type);
+      if (key == null || key === "") return text && field.value === "";
+      if (fields.has(key) || !(key === "username" ? text : key === "password" && type === "P"))
+        return false;
       fields.set(key, field.value);
-    }
-    if (login && (!fields.size || fields.size !== details.loginFields.length)) {
+      return true;
+    });
+    if (login && (!fields.size || !validForm)) {
       skip("Ambiguous or unsupported form fields");
       continue;
     }
