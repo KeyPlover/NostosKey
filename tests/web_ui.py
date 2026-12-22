@@ -1105,6 +1105,10 @@ def preview(browser, base):
         for filename, payload, expected in [
             ("private.1pux", b"private", "Archives"),
             ("private.csv", b"\xff", "UTF-8"),
+            ("private.csv", b'Account,Login Name,Password,Web Site,Comments\n'
+             b'first,user,trial,,"two\nlines"\n\nprivate,second', "Record 2 · Found 2 fields. The header has 5."),
+            ("private.csv", b'Account,Login Name,Password,Web Site,Comments\nprivate,"broken',
+             "Record 1 · Cannot read this CSV"),
             ("private.csv", b"Account,Login Name,Password,Web Site,Comments\nprivate,a,b,,\n"
              b"Account,Login Name,Password,Web Site,Comments", "another header row"),
             ("private.csv", b"Title,Username,Password,URL,Tags,Group\nprivate,a,b,,,", "multiple export formats"),

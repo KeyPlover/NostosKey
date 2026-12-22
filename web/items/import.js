@@ -16,20 +16,35 @@ const importGuidance = new Map([
   ["duplicate", "CSV header has a repeated column name. Choose a fresh export with unique columns."],
   ["repeated", "CSV contains another header row. Choose one original test export at a time."],
   ["ambiguous", "CSV header matches multiple export formats. Choose one original test export at a time."],
+  ["nul", "CSV contains a null character. Choose a fresh UTF-8 test export."],
+  ["wide", "CSV supports up to 64 columns. Check the original export format."],
+  ["quotes", "Cannot read this CSV. Check quoting and separators."],
+  ["escape", "Cannot read this KeePass escape sequence. Check the original CSV format choice."],
   ["columns", "The number of CSV fields differs from the header. Check quoting and separators."],
   ["json", "Cannot read this JSON. Choose Bitwarden personal JSON or 1Password export.data."],
 ]);
 
 class ImportProblem extends Error {
-  constructor(code) {
+  constructor(code, record, expected, actual) {
     super();
     this.code = code;
+    // Keep diagnostics numeric. Never attach a source row to an error.
+    if (Number.isInteger(record) && record >= 0 && record <= 501) this.record = record;
+    if ([expected, actual].every(n => Number.isInteger(n) && n > 0 && n <= 64)) {
+      this.expected = expected;
+      this.actual = actual;
+    }
   }
 }
 
 function importMessage(error) {
-  return (error instanceof ImportProblem && importGuidance.get(error.code)) ||
-    "Cannot read this export. Check the file format and CSV quoting.";
+  if (!(error instanceof ImportProblem) || !importGuidance.has(error.code))
+    return "Cannot read this export. Check the file format and CSV quoting.";
+  const where = error.record === undefined ? "" :
+    error.record === 0 ? "Header · " : `Record ${error.record} · `;
+  if (error.code === "columns" && error.actual)
+    return where + `Found ${error.actual} field${error.actual === 1 ? "" : "s"}. The header has ${error.expected}. Check quoting and separators.`;
+  return where + importGuidance.get(error.code);
 }
 
 function importIdentity(i) {
@@ -550,20 +565,20 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
     quoted = false,
     closed = false;
   function endField() {
-    if (classic && !closed && (row.length || value)) throw Error();
-    if (row.length >= 64) throw Error();
+    if (classic && !closed && (row.length || value)) throw new ImportProblem("quotes", rows.length);
+    if (row.length >= 64) throw new ImportProblem("wide", rows.length);
     row.push(value);
     value = "";
     closed = false;
   }
-  if (text.includes("\0")) throw Error();
   for (let i = 0; i <= text.length; i++) {
     const ch = text[i];
+    if (ch === "\0") throw new ImportProblem("nul", rows.length);
     if (quoted) {
-      if (ch === undefined) throw Error();
+      if (ch === undefined) throw new ImportProblem("quotes", rows.length);
       if (classic && ch === "\\") {
         const next = text[++i];
-        if (next !== "\\" && next !== '"') throw Error();
+        if (next !== "\\" && next !== '"') throw new ImportProblem("escape", rows.length);
         value += next;
       } else if (ch !== '"') value += ch;
       else if (!classic && text[i + 1] === '"') {
@@ -574,7 +589,7 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
         closed = true;
       }
     } else if (ch === ",") {
-      if (classic && !closed) throw Error();
+      if (classic && !closed) throw new ImportProblem("quotes", rows.length);
       endField();
     } else if (ch === "\n" || ch === "\r" || ch === undefined) {
       endField();
@@ -582,11 +597,11 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
       if (rows.length > 501) throw new ImportProblem("count");
       row = [];
       if (ch === "\r" && text[i + 1] === "\n") i++;
-    } else if (closed) throw Error();
+    } else if (closed) throw new ImportProblem("quotes", rows.length);
     else if (ch === '"') {
-      if (value) throw Error();
+      if (value) throw new ImportProblem("quotes", rows.length);
       quoted = true;
-    } else if (classic) throw Error();
+    } else if (classic) throw new ImportProblem("quotes", rows.length);
     else value += ch;
   }
   if (rows.length < 2) throw new ImportProblem("empty");
@@ -647,12 +662,12 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
     skipped: [],
   };
   for (const [index, fields] of rows.entries()) {
-    if (fields.length !== header.length) throw new ImportProblem("columns");
+    if (fields.length !== header.length) throw new ImportProblem("columns", index + 1, header.length, fields.length);
     // A second export pasted below the first could otherwise create a login
     // called Account and misassign later values if its columns were reordered.
     if (header.includes(fields[0].trim().toLowerCase())) {
       const names = new Set(fields.map(field => field.trim().toLowerCase()));
-      if (header.every(name => names.has(name))) throw new ImportProblem("repeated");
+      if (header.every(name => names.has(name))) throw new ImportProblem("repeated", index + 1);
     }
     const [title, username, password, site, notes, tag, favorite, type] =
       keys.map((k) => fields[header.indexOf(k)] || "");

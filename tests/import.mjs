@@ -726,3 +726,30 @@ test("an extra login tag preserves source identity and refuses overflow", () => 
   for (const invalid of [" ", "a".repeat(41), "one\ntwo", "\ud800"])
     assert.ok(tag(source, invalid).error);
 });
+
+test("CSV diagnostics count logical records without retaining source values", () => {
+  const start = header + 'First,user,trial,,"two\r\nlines"\r\n\r\nSecond,user,trial,,\r\n';
+  for (const [row, code] of [
+    ["Third,marker", "columns"],
+    ['Third,user,"marker,,', "quotes"],
+    ["Third,user,marker\0,,", "nul"],
+    [Array(65).fill("marker").join(","), "wide"],
+    [header, "repeated"],
+  ]) {
+    assert.throws(() => parse(start + row, []), error => {
+      assert.equal(error.code, code);
+      assert.equal(error.record, 3);
+      if (code === "columns") {
+        assert.equal(error.expected, 5);
+        assert.equal(error.actual, 2);
+      }
+      assert.equal(error.message, "");
+      assert.doesNotMatch(JSON.stringify(error), /marker|First|Second|Third/);
+      return true;
+    });
+  }
+  assert.throws(() => parse('"broken', []), error => error.record === 0);
+  const classic = '"Account","Login Name","Password","Web Site","Comments"\n';
+  assert.throws(() => parse(classic + '"A","B","a\\q","",""', [], "classic"),
+    error => error.code === "escape" && error.record === 1);
+});
