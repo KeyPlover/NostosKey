@@ -178,6 +178,8 @@ In the login editor, open **Password options**, select **Passphrase**, choose 6â
 
 The bundled [EFF Long Wordlist](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) by the Electronic Frontier Foundation is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). NostosKey removes the dice indices and reformats whitespace, preserving all 7,776 words in their original order. See [EFFâ€™s guide](https://www.eff.org/dice).
 
+**Restore generator defaults** resets both modes, clears exclusions and returns to 24 characters. It leaves the draft password and its Undo action intact. Enter in a generator input keeps the editor open.
+
 ### Undo a generated password
 
 Use **Undo password generation** to restore the value from before the first press of **Generate** in a series. The browser keeps this one value in the open editor. Typing a password, saving, discarding the draft or locking the vault ends the undo opportunity. This does not change the password at the original website.

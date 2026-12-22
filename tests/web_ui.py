@@ -1066,6 +1066,10 @@ def preview(browser, base):
             assert separator.evaluate("e => document.activeElement === e")
             assert page.locator("#password").input_value() == hyphenated
         separator.fill("#")
+        separator.press("Enter")
+        page.locator("#word-count").press("Enter")
+        page.locator("#phrase-digit").press("Enter")
+        assert page.locator("#password").input_value() == hyphenated
         page.locator('[data-a="generate"]').click()
         assert len(page.locator("#password").input_value().split("#")) == 12
         mode.select_option("random")
@@ -1111,6 +1115,15 @@ def preview(browser, base):
         letters = page.locator("#password").input_value()
         assert len(letters) == 128 and letters.isalpha()
         assert not set("aAbBcCdD").intersection(letters)
+        page.locator("#size").press("Enter")
+        page.locator("#avoid").press("Enter")
+        page.get_by_role("button", name="Restore generator defaults").press("Enter")
+        assert exact.input_value() == "24" and excluded.input_value() == ""
+        assert page.locator("#numbers").is_checked() and page.locator("#symbols").is_checked()
+        assert page.locator("#min-numbers").input_value() == "1"
+        assert page.locator("#word-count").input_value() == "8"
+        assert page.locator("#separator").input_value() == "."
+        assert page.locator("#password").input_value() == letters
         undo = page.get_by_role("button", name="Undo password generation")
         page.locator('[data-a="show"]').click()
         undo.click()

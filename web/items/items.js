@@ -525,6 +525,7 @@ function generatorOptions() {
   return `<button type="button" class="undo-generation" hidden>Undo password generation</button>
     <details class="password-options">
     <summary>Password options · <span id="size-label">24 characters</span></summary>
+    <button type="button" class="border" data-a="restoreGenerator">Restore generator defaults</button>
     <label>Generate<select id="generator-mode"><option value="random">Characters</option><option value="phrase">Passphrase</option></select></label>
     <div id="phrase-options" hidden>
       <label>Words<input id="word-count" type="range" min="6" max="12" value="8"></label>
@@ -1448,6 +1449,17 @@ document.addEventListener("click", async (e) => {
       toast("Username suggested. Availability hasn’t been checked.");
       return;
     }
+    if (action === "restoreGenerator") {
+      const options = button.closest(".password-options");
+      for (const field of options.querySelectorAll("input, select")) {
+        if (field.tagName === "SELECT") field.selectedIndex = 0;
+        else if (field.type === "checkbox") field.checked = field.defaultChecked;
+        else field.value = field.defaultValue;
+      }
+      $("#generator-mode").dispatchEvent(new Event("input", { bubbles: true }));
+      toast("Generator defaults restored. Password unchanged.");
+      return;
+    }
     if (action === "generate") {
       const allowed = $("#allowed-symbols");
       const phrase = $("#generator-mode").value === "phrase";
@@ -1599,10 +1611,6 @@ document.addEventListener("change", (e) => {
   $(".split").classList.remove("viewing");
   list();
 });
-// Enter in the length control must not submit an unrelated item draft.
-document.addEventListener("keydown", event => {
-  if (event.target.id === "exact-size" && event.key === "Enter") event.preventDefault();
-});
 document.addEventListener("input", (e) => {
   resetTimer();
   if (e.target.id === "username") updateEmailTag();
@@ -1695,7 +1703,8 @@ function navigateResults(e) {
 }
 document.addEventListener("keydown", (e) => {
   resetTimer();
-  if (["allowed-symbols", "excluded"].includes(e.target.id) && e.key === "Enter") e.preventDefault();
+  // Generator inputs share the item form. Enter must never save the draft.
+  if (e.key === "Enter" && e.target.matches(".password-options input")) e.preventDefault();
   if (!account || modal.open || $("#saved-refresh")) return;
   navigateResults(e);
   if (e.key === "/" && e.target.type !== "search" && !e.ctrlKey && !e.metaKey && !e.altKey) {
