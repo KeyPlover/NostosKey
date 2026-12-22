@@ -23,6 +23,7 @@ from .tunnel import bridge
 FILES = {
     "/": ("index.html", "text/html"),
     "/mark.svg": ("items/mark.svg", "image/svg+xml"),
+    "/qr.js": ("items/qr.js", "text/javascript"),
     "/ui.js": ("items/ui.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),

@@ -20,7 +20,7 @@ from lab.channel import call
 from lab.common import Failure, require
 from lab.profiles import load
 from lab.web import Handler, LocalServer
-from studio import passkeys
+from studio import passkeys, rotation
 
 DB = Path("/data/workspace.db")
 HOST = os.environ["WORKSPACE_HOST"]
@@ -145,6 +145,11 @@ def custom(db, raw, a, b):
         return {}, sessions.start_session(db, name, now, raw)
     sid, name, role = sessions.session(db, raw, now)
     require(b.get("session") == sid, "Session ended")
+    if a in ("replace-begin", "replace-finish"):
+        result = rotation.replace(db, sid, name, b, now, a == "replace-begin")
+        if "secret" in result:
+            result["qr"] = qr(name, result["secret"])
+        return result, None
     if a == "dismiss-guide":
         passkeys.dismiss_guide(db, name, sid, b.get("hide"))
         return {}, None
@@ -203,6 +208,8 @@ def api(raw, a, body):
         "vault-ready",
         "setup-done",
         "dismiss-guide",
+        "replace-begin",
+        "replace-finish",
         "invite",
         "create",
     ):

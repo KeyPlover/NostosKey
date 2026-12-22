@@ -313,13 +313,22 @@ window.studio = {
     <p class="muted">Scan this code in your test authenticator. Save the entry and verify within 10 minutes.</p>
     <img width="196" height="196" alt="Authenticator QR code" src="${qr}">
     <details><summary>Enter a setup key manually</summary><code id="recovery">${esc(secret)}</code></details>
-    <button class="border kit-button" type="button" id="printBackup">Print emergency kit / Save PDF</button>
-    <p class="setup-help">Save the manual setup key offline now. It won’t appear again. You can print your Emergency Kit here or after vault creation.</p>
-    <label class="fieldlabel" for="code">Six-digit code</label><input id="code" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6">
+    ${backupChoice()}
+    <label class="fieldlabel" for="code">Six-digit code</label><input id="code" name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" spellcheck="false" title="Enter six digits">
     <p class="error" role="alert"></p><button class="primary">Verify and create vault</button></form></div>`;
-      $("#printBackup").onclick = () => emergencyKit(fields.name, false);
+      prepareAuthenticatorCode($("#code"));
+      $("#printBackup").onclick = () => emergencyKit(fields.name, false, $("#includeSeed").checked ? secret : "");
       this.submit($("form"), async ({ code }) => {
-        await api("finish", { ticket, code });
+        const field = $("#code");
+        field.readOnly = true;
+        try {
+          await api("finish", { ticket, code });
+        } catch (error) {
+          field.readOnly = false;
+          field.value = "";
+          if (field.isConnected) field.focus();
+          throw error;
+        }
         history.replaceState(null, "", "/");
         location.reload();
       });

@@ -56,6 +56,14 @@ function signedOut(showForm = true) {
   if (window.studio) return window.studio.start();
   renderLogin();
 }
+// Some authenticators copy two groups of three digits. Let the pattern
+// reject longer values instead of silently truncating a pasted code.
+function prepareAuthenticatorCode(field) {
+  field.addEventListener("input", () => {
+    const groups = /^([0-9]{3})[ \u00a0\u202f]([0-9]{3})$/.exec(field.value);
+    if (groups) field.value = groups[1] + groups[2];
+  });
+}
 function renderLogin() {
   root.innerHTML = `<div class="login signin"><div class="signin-panel">
   <div class="homeward">${brand}<p>Find your<br>way <em>back.</em></p>
@@ -81,10 +89,11 @@ function renderLogin() {
     $("#factor").innerHTML = reset
       ? '<label class="fieldlabel" for="code">One-time recovery code</label><input id="code" name="code" type="password" maxlength="64" required><label class="fieldlabel" for="newPassword">New password · 16 characters minimum</label><input id="newPassword" name="newPassword" type="password" minlength="16" maxlength="128" required><small>Verify with your registered key. All sessions will end.</small>'
       : method === "totp"
-        ? '<label class="fieldlabel" for="code">Authenticator code</label><input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>'
+        ? '<label class="fieldlabel" for="code">Authenticator code</label><input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" spellcheck="false" title="Enter six digits" required>'
         : method === "recover"
           ? '<label class="fieldlabel" for="code">One-time recovery code</label><input id="code" name="code" type="password" maxlength="64" required><small>Connect a replacement key. This signs out every session and retires ALL previous keys. If you have a spare, sign in with it instead.</small>'
           : '<p class="muted">Connect your security key and follow the browser prompt.</p>';
+    if (method === "totp") prepareAuthenticatorCode($("#code"));
     $("#login .primary").textContent = reset
       ? "Reset with security key"
       : method === "recover"
@@ -138,6 +147,16 @@ async function openVault(route) {
     window.addEventListener("message", receive);
   }
 }
+// Keep the vault frame sandboxed. The parent only receives a fixed
+// print request, never the vault address, Secret Key or QR payload.
+window.addEventListener("message", event => {
+  const frame = $("#personal");
+  if (event.data !== "nk:print-card" || !frame ||
+      event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return;
+  document.body.classList.add("printing-card");
+  try { window.print(); }
+  finally { document.body.classList.remove("printing-card"); }
+});
 function vaultReturn() {
   return `<div class="vault-return">${btn("menu", "menu", "Workspace menu")}<button data-a="closeVault" title="Close vault and return to workspace" aria-label="Close vault">${brand}${icon("back", 16)}</button></div>`;
 }
@@ -458,6 +477,9 @@ function page() {
         .join("") +
       "</div>" +
       (window.studio?.passkeyRows(row) || "") +
+      (window.studio && !data.keys.length ? '<div class="card">' +
+        row("Authenticator backup", "Create a replacement and print its setup key while you still have access.",
+          actionButton("replaceAuthenticator", "Replace authenticator")) + "</div>" : "") +
       '<p class="eyebrow">Account security</p><div class="card">' +
       row(
         data.keys.length ? "Security key" : "Authenticator code",
@@ -897,6 +919,8 @@ document.addEventListener("click", async (e) => {
     if (window.studio && data && a === "pkGuide") return window.studio.guide(true);
     if (window.studio && data && ["pkAdd", "pkRemove"].includes(a))
       return window.studio.managePasskey(a, v);
+    if (a === "replaceAuthenticator" && window.studio && data && !data.keys.length)
+      return replaceAuthenticator();
     if (a === "kit" && window.studio && data)
       return emergencyKit(data.name, data.keys.length > 0);
     if (a === "done") {

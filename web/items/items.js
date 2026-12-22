@@ -766,6 +766,7 @@ function lock() {
   modal.innerHTML = "";
   $("#toast").textContent = "";
   root.innerHTML = `<div class="login"><form class="loginbox" id="unlock" autocomplete="off">${brand}<h1>Unlock your personal vault</h1><p class="muted">${vault.preview ? "Preview closed. Reopen with fresh synthetic items." : "Use your vault email and separate master password."}</p>${vault.preview ? "" : '<label class="fieldlabel" for="email">Vault email</label><input id="email" name="email" type="email" required maxlength="160"><label class="fieldlabel" for="master">Vault master password</label><input id="master" name="master" type="password" required maxlength="256" autocomplete="off">'}<p class="error" role="alert"></p><button class="primary">${icon("lock")} ${vault.preview ? "Restart preview" : "Unlock vault"}</button><small>Isolated lab · Use invented data only</small></form></div>`;
+  if (!vault.preview) addKeyInput($("#unlock"));
   if (setupOrigin || standaloneCreation) {
     const back = document.createElement("button");
     back.className = "border";
@@ -1135,6 +1136,23 @@ document.addEventListener("submit", async (e) => {
   form.querySelector(".primary").disabled = true;
   try {
     if (form.id === "unlock" || form.id === "createVault") {
+      const creating = form.id === "createVault";
+      const keyed = creating ? $("#useSecret").checked : $("#vaultKey")?.closest("details").open;
+      let password = fields.master;
+      if (keyed) {
+        const field = creating ? $("#keyProof") : $("#vaultKey");
+        const key = parseKey(field.value);
+        if (!key || (creating && key !== $("#generatedKey").textContent)) {
+          form.querySelector(".error").textContent = "Check your Secret Key against the vault card.";
+          field.focus();
+          return;
+        }
+        password = key + ":" + fields.master;
+        if (password.length > 256) {
+          form.querySelector(".error").textContent = "With a Secret Key, use at most 212 master password characters.";
+          return;
+        }
+      }
       if (form.id === "createVault") {
         if (fields.master !== fields.repeat) {
           form.querySelector(".error").textContent =
@@ -1144,17 +1162,19 @@ document.addEventListener("submit", async (e) => {
         }
         form.querySelector(".error").textContent = "";
         form.querySelector(".primary").textContent = "Encrypting your vault…";
-        await vault.register(fields.email, fields.master);
+        form.inert = true;
+        await vault.register(fields.email, password);
         if (run !== generation) return;
         form.dataset.created = "true";
       }
       if (form.id === "unlock") {
+        form.querySelector(".error").textContent = "";
         form.querySelector(".primary").textContent = "Unlocking…";
         form.setAttribute("aria-busy", "true");
         for (const control of form.elements) control.disabled = true;
       }
       form.reset();
-      await vault.unlock(fields.email, fields.master);
+      await vault.unlock(fields.email, password);
       if (run !== generation) return;
       account = fields.email || "Alice";
       document.body.classList.remove("desk");
@@ -1243,6 +1263,7 @@ document.addEventListener("submit", async (e) => {
     }
   } finally {
     if (run === generation) busy = false;
+    if (form.id === "createVault") form.inert = false;
     if (form.id === "edit" && form.isConnected) {
       form.querySelector(".edit-body").inert = false;
       form.querySelector(".primary").textContent = "Save";

@@ -928,3 +928,25 @@ aside [data-a="sync:menu"] {
   width: 58px; height: 34px; padding: 6px; border: 1px solid #526079;
   border-radius: 6px; text-align: center; font-variant-numeric: tabular-nums;
 }
+.key-entry {
+  border: 1px solid #526782;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 14px 0;
+  color: #d7e5fa;
+  overflow-wrap: anywhere;
+}
+.key-entry[hidden] { display: none }
+.key-entry h2 { font-size: 16px; margin: 0 }
+.key-entry p { font-size: 13px; line-height: 1.5; margin: 10px 0 }
+.key-entry summary { cursor: pointer; font-weight: 600 }
+.key-entry code { display: block; font-size: 15px; line-height: 1.6; user-select: all }
+.key-entry .kit-qr { display: block; width: min(100%, 180px); margin: 12px auto }
+.key-entry button { margin: 8px 0 16px; width: 100% }
+.loginbox .key-entry input { width: 100%; margin-top: 6px }
+@media print {
+  .embedded .paper-kit header { padding: 5mm 6mm }
+  .paper-kit header .brand { width: auto; display: flex }
+  .paper-kit .kit-seed { font-size: 12pt; letter-spacing: .2pt }
+  .paper-kit .kit-qr { width: 40mm; height: 40mm }
+}

@@ -9,6 +9,7 @@ FILES = {
     "/": "items/index.html",
     "/base.css": "style.css",
     "/items.css": "items/items.css",
+    "/qr.js": "items/qr.js",
     "/ui.js": "items/ui.js",
     "/import.js": "items/import.js",
     "/words.js": "items/words.js",

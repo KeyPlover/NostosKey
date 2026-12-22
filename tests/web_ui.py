@@ -81,10 +81,37 @@ def stock(browser, alice, click_action):
             )
 
             frame.locator("#email").fill("first@example.com")
+            frame.locator("#useSecret").check()
+            key = frame.locator("#generatedKey").inner_text()
+            assert key.startswith("NK1-") and len(key) == 43
+            def check_key(req):
+                if key.encode() in (req.post_data_buffer or b"") or key in req.url:
+                    leaks.append(True)
+            alice.on("request", check_key)
+            frame.locator("#keyProof").fill(key)
             frame.locator("#master").fill(master)
             frame.locator("#repeat").fill(master)
             frame.locator("#createVault .primary").click()
             frame.locator('[data-a="new"]').wait_for()
+            click_action(frame, "lock")
+            frame.locator("#email").fill("first@example.com")
+            frame.locator("#master").fill(master)
+            frame.locator("#unlock .primary").click()
+            frame.locator("#unlock .error").filter(has_text="Unlock failed").wait_for()
+            frame.locator(".key-entry summary").click()
+            wrong = key[:-1] + ("1" if key[-1] == "0" else "0")
+            frame.locator("#vaultKey").fill(wrong + "|first%40example.com")
+            frame.locator("#master").fill(master)
+            frame.locator("#unlock .primary").click()
+            frame.locator("#unlock[aria-busy=true]").wait_for(state="hidden")
+            frame.locator("#unlock .error").filter(has_text="Unlock failed").wait_for()
+            frame.locator(".key-entry summary").click()
+            frame.locator("#vaultKey").fill(key + "|first%40example.com")
+            assert frame.locator("#email").input_value() == "first@example.com"
+            frame.locator("#master").fill(master)
+            frame.locator("#unlock .primary").click()
+            frame.locator('[data-a="new"]').wait_for()
+            assert not leaks
             start = frame.locator(".vault-start")
             start.get_by_role("button", name="Try a sample import").click()
             sample = frame.locator(".samples button").first

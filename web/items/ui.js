@@ -48,3 +48,17 @@ const time = (s) =>
   });
 const btn = (a, k, title, cls = "icon") =>
   `<button class="${cls}" data-a="${a}" title="${title}" aria-label="${title}">${icon(k)}</button>`;
+
+// Generate a vector QR locally. Only numeric module coordinates enter the SVG.
+function kitQR(value, description) {
+  const qr = qrcode(0, "M");
+  qr.addData(value, "Byte");
+  qr.make();
+  const count = qr.getModuleCount();
+  let path = "";
+  for (let y = 0; y < count; y++)
+    for (let x = 0; x < count; x++)
+      if (qr.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
+  return `<svg class="kit-qr" role="img" aria-label="${esc(description)}" viewBox="-4 -4 ${count + 8} ${count + 8}" shape-rendering="crispEdges">
+    <rect x="-4" y="-4" width="100%" height="100%" fill="white"/><path fill="#101d32" d="${path}"/></svg>`;
+}

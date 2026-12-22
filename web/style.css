@@ -1391,58 +1391,49 @@ textarea {
       10.5pt/1.45 Arial,
       sans-serif;
   }
+  .paper-kit {
+    --ink: #122541;
+    --accent: #214bb8;
+    color: var(--ink);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
   .paper-kit header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: white;
-    color: #163f42;
-    padding: 0 0 4mm;
-    min-height: 0;
-    border-bottom: 1pt solid #899fa3;
+    background: var(--ink);
+    padding: 5mm 6mm;
+    color: white;
+    border-radius: 3mm;
     font-size: 8pt;
-    letter-spacing: 1pt;
+    font-weight: 700;
+    letter-spacing: 1.4pt;
   }
-  .paper-kit header .brand {
-    font-size: 15pt;
-    letter-spacing: -0.4pt;
+  .paper-kit header .brand { color: white; font-size: 16pt; letter-spacing: -.5pt }
+  body .paper-kit h1 { font-size: 26pt; margin: 6mm 0 1mm; color: var(--ink); letter-spacing: -1pt }
+  body .paper-kit h2 { font-size: 12pt; font-weight: 700; color: var(--accent); margin: 0 0 2mm; letter-spacing: -.2pt }
+  body .paper-kit p { color: var(--ink); margin: 0; font-size: 10pt; line-height: 1.45 }
+  .paper-kit .kit-block {
+    display: flex;
+    gap: 5mm;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4mm 5mm;
+    margin-top: 5mm;
+    background: #eff4ff;
+    border: .3mm solid #d5dff2;
+    border-radius: 3mm;
   }
-  .desk .paper-kit h1 {
-    font-size: 24pt;
-    margin: 6mm 0 1mm;
-  }
-  .desk .paper-kit h2 {
-    font-size: 13pt;
-    margin: 7mm 0 2mm;
-    letter-spacing: 0;
-    color: #155e59;
-  }
-  .paper-kit dl {
-    display: grid;
-    grid-template-columns: 37mm 1fr;
-    gap: 1mm;
-    margin: 2mm 0;
-  }
-  .paper-kit dt,
-  .paper-kit .write-in {
-    color: #475968;
-    font-size: 9pt;
-  }
-  .paper-kit dd {
-    margin: 0;
-    font-weight: bold;
-    overflow-wrap: anywhere;
-  }
-  .paper-kit .write-in {
-    height: 16mm;
-    margin-top: 3mm;
-    border-bottom: 0.8pt solid #788e94;
-  }
-  .paper-kit footer {
-    font-size: 8.5pt;
-    color: #485a64;
-    margin-top: 7mm;
-  }
+  .paper-kit .kit-block > div:first-child { flex: 1; min-width: 0 }
+  .kit-scan { text-align: center; font-size: 8pt; flex: 0 0 39mm }
+  .paper-kit .kit-qr { display: block; width: 35mm; height: 35mm; margin: 0 auto 1mm }
+  .paper-kit dl { display: grid; grid-template-columns: 25mm 1fr; gap: 1mm; margin: 0 }
+  .paper-kit dt, .paper-kit .write-in { color: #435572; font-size: 9pt }
+  .paper-kit dd { margin: 0; font-weight: bold; overflow-wrap: anywhere }
+  .paper-kit .write-in { height: 12mm; margin: 2mm 0 3mm; border-bottom: .3mm solid #879bb7 }
+  .paper-kit .kit-seed { font: bold 10pt/1.45 monospace; background: white; padding: 2mm; margin-top: 2mm; overflow-wrap: anywhere }
+  .paper-kit footer { margin-top: 5mm; color: #435572; font-size: 8.5pt }
 }
 .desk .onboarding {
   width: min(478px, calc(100vw - 28px));
@@ -1861,4 +1852,27 @@ textarea {
 
 @media (max-width: 520px) {
   .desk .member-actions { width: 100%; justify-content: space-between }
+}
+
+.desk .factor-change { display: grid; gap: 10px; min-width: 0 }
+.desk .factor-change img { margin: auto; border-radius: 10px }
+.desk .factor-change code { overflow-wrap: anywhere }
+.desk .factor-change p { line-height: 1.5 }
+.desk label.backup-choice, .desk label.secret-choice { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; font-size: 14px; cursor: pointer }
+.desk .backup-choice input, .desk .secret-choice input { width: 18px; height: 18px; flex: none; margin: 0 }
+@media print {
+  body.printing-card::before { display: none !important }
+  body.printing-card > #app, body.printing-card #app > .shell,
+  body.printing-card .shell > .workspace, body.printing-card .workspace > #personal {
+    display: block !important;
+    position: static !important;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+    height: 245mm !important;
+    background: white;
+    border: 0;
+  }
+  body.printing-card .shell > :not(.workspace),
+  body.printing-card .workspace > :not(#personal) { display: none !important }
 }
