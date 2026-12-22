@@ -665,12 +665,11 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
   };
   for (const [index, fields] of rows.entries()) {
     if (fields.length !== header.length) throw new ImportProblem("columns", index + 1, header.length, fields.length);
-    // A second export pasted below the first could otherwise create a login
-    // called Account and misassign later values if its columns were reordered.
-    if (header.includes(fields[0].trim().toLowerCase())) {
-      const names = new Set(fields.map(field => field.trim().toLowerCase()));
-      if (header.every(name => names.has(name))) throw new ImportProblem("repeated", index + 1);
-    }
+    // A pasted second export may have the same width but put its password
+    // under the original title column. Check every supported core layout.
+    const names = new Set(fields.map(field => field.trim().toLowerCase()));
+    if (formats.some(([, columns]) => columns.slice(0, 4).every(name => names.has(name))))
+      throw new ImportProblem("repeated", index + 1);
     const [title, username, password, site, notes, tag, favorite, type] =
       keys.map((k) => fields[header.indexOf(k)] || "");
     const get = (name) => fields[header.indexOf(name)];

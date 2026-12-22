@@ -1116,6 +1116,8 @@ def preview(browser, base):
              "Record 1 · Cannot read this CSV"),
             ("private.csv", b"Account,Login Name,Password,Web Site,Comments\nprivate,a,b,,\n"
              b"Account,Login Name,Password,Web Site,Comments", "another header row"),
+            ("private.csv", b"Account,Login Name,Password,Web Site,Comments\nprivate,a,b,,\n"
+             b"Password,Username,Title,URL,Notes\nprivate,a,c,,", "Record 2 · CSV contains another header row"),
             ("private.csv", b"Title,Username,Password,URL,Tags,Group\nprivate,a,b,,,", "multiple export formats"),
             ("private.csv", b"Title,Username,Password,URL, Password \nprivate,a,b,,", "repeated column"),
             ("private.csv", b"Account,Login Name,Password,Web Site,\nprivate,a,b,,", "blank column"),

@@ -741,6 +741,9 @@ test("CSV diagnostics count logical records without retaining source values", ()
     ["Third,user,marker\0,,", "nul"],
     [Array(65).fill("marker").join(","), "wide"],
     [header, "repeated"],
+    ["Password,Username,Title,URL,Notes\nmarker,demo,Other,,", "repeated"],
+    ["other,login_username,name,login_uri,login_password", "repeated"],
+    [" Title, User Name, PASSWORD, URL, Extra", "repeated"],
   ]) {
     assert.throws(() => parse(start + row, []), error => {
       assert.equal(error.code, code);
