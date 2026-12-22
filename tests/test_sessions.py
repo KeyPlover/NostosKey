@@ -148,7 +148,10 @@ class Sessions(unittest.TestCase):
         self.assertEqual(self.send(admin, "state")["project"]["eligibleReviewers"], 1)
         with transaction(self.db) as db:
             db.execute("UPDATE members SET expires=0 WHERE name='drew'")
-        self.assertEqual(self.send(admin, "state")["project"]["eligibleReviewers"], 0)
+        state = self.send(admin, "state")
+        self.assertEqual(state["project"]["eligibleReviewers"], 0)
+        self.assertEqual([m["member"] for m in state["members"] if m["expired"]], ["drew"])
+        self.assertNotIn("members", reviewer[1])
 
     def test_isolated_rows_and_roles(self):
         a, b = self.signin(), self.signin("admin")

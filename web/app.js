@@ -221,7 +221,7 @@ function shell(previousFilters = null) {
       for (const { row, member, event, text } of rows) {
         row.hidden = !terms.every(term => text.includes(term)) ||
           Boolean(role?.value && member.team !== role.value) ||
-          Boolean(access?.value && !!member.revoked !== (access.value === "revoked")) ||
+          Boolean(access?.value && memberAccess(member) !== access.value) ||
           Boolean(actor?.value && event.actor !== actor.value) ||
           Boolean(action?.value && event.action !== action.value) ||
           Boolean(revision?.value && row.dataset.revision !== revision.value) ||
@@ -262,6 +262,9 @@ const voteChoices = new Map([
   ["request-changes", ["Request changes", "Review stops until an editor saves a new revision."]],
   ["withdraw", ["Withdraw vote", "Your approval will no longer count toward the required total."]],
 ]);
+function memberAccess(member) {
+  return member.revoked ? "revoked" : member.expired ? "expired" : "current";
+}
 function reviewerCapacity(project, required) {
   const count = project.eligibleReviewers;
   if (!Number.isInteger(count)) return "";
@@ -406,19 +409,20 @@ function page() {
         : "") +
       filter("Search members or roles") +
       '<div class="row wrap directory-filters"><label class="inline">Role <select id="member-role"><option value="">All roles</option></select></label>' +
-      '<label class="inline">Access <select id="member-access"><option value="">All members</option><option value="current">Not revoked</option><option value="revoked">Revoked only</option></select></label>' +
+      '<label class="inline">Access <select id="member-access"><option value="">All members</option><option value="current">Active only</option><option value="expired">Expired only</option><option value="revoked">Revoked only</option></select></label>' +
       '<button class="border" id="reset-filters">Clear filters</button></div>' +
       '<div class="card">' +
       data.members
         .map((m) =>
           row(
             cap(m.member),
-            cap(m.team),
+            cap(m.team) + (m.expires == null || m.revoked ? "" :
+              (m.expired ? " · Expired " : " · Expires ") + new Date(m.expires * 1000).toLocaleString()),
             m.revoked
               ? '<span class="muted">Revoked</span>'
               : can("revoke") && !["admins", "owners"].includes(m.team)
                 ? actionButton("revoke:" + m.member, "Revoke", "border danger")
-                : '<span class="pill">Active</span>',
+                : m.expired ? '<span class="muted">Expired</span>' : '<span class="pill">Active</span>',
           ),
         )
         .join("") +

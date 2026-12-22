@@ -129,6 +129,21 @@ def stock(browser, alice, click_action):
             raise RuntimeError("item mismatch")
         page.get_by_role("button", name="Close").first.click()
         if not restore:
+            # Stock client exports stay in the disposable browser container.
+            click("Tools")
+            click("Export")
+            downloads = []
+            for extension, mime in [(".json", "application/json"), (".csv", "text/csv")]:
+                page.locator("select:visible").select_option(label=extension)
+                page.get_by_role("button", name="Export", exact=True).click()
+                page.locator("input[type=password]:visible").fill(master)
+                with page.expect_download(timeout=7000) as pending:
+                    click("Continue")
+                download = pending.value
+                content = download.path().read_bytes()
+                download.delete()
+                assert secret.encode() in content
+                downloads.append({"name": "sample" + extension, "mimeType": mime, "buffer": content})
             page.close()
             click_action(alice, "openVault")
             frame = alice.frame_locator("#personal")
@@ -139,6 +154,26 @@ def stock(browser, alice, click_action):
             frame.locator("#master").fill(master)
             frame.locator("#unlock button").click()
             frame.locator(".item").first.wait_for(timeout=7000)
+            click_action(frame, "import")
+            preview_requests = []
+            vault_frame = frame.locator("#csv").element_handle().owner_frame()
+
+            def track_preview(req):
+                if req.frame == vault_frame:
+                    preview_requests.append(True)
+
+            alice.on("request", track_preview)
+            for payload, source in zip(downloads, ("Bitwarden JSON", "Bitwarden"), strict=True):
+                frame.locator("#csv").set_input_files(payload)
+                frame.locator(".migration [role=status]").filter(
+                    has_text=f"{source} · 0 ready · 1 matching · 0 unsupported"
+                ).wait_for()
+                assert "Matching title, username and website" in frame.locator(".migration li").text_content()
+                assert frame.locator(".migration .primary").is_disabled()
+            alice.remove_listener("request", track_preview)
+            assert not preview_requests
+            alice.keyboard.press("Escape")
+            print("PASS  stock JSON and CSV exports matched locally without preview requests")
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "reveal")
@@ -1176,6 +1211,8 @@ def run():
 
         for width in [360, 1350]:
             admin.set_viewport_size({"width": width, "height": 850})
+            admin.locator("#member-access").select_option("expired")
+            admin.get_by_text("No matches found").wait_for()
             admin.locator("#member-role").select_option("reviewers")
             admin.locator("#member-access").select_option("revoked")
             admin.locator("#filter").fill("casey")
