@@ -704,6 +704,20 @@ def preview(browser, base):
         username = page.locator("#username")
         original_user = username.input_value()
         before_suggestion = len(requests)
+        tag_address = page.get_by_role("button", name="Add random email tag")
+        for invalid in ("demo", "a..b@example.test", "a+b@example.test", "a@b@c.test",
+                        "a@example", "a" * 56 + "@example.test"):
+            username.fill(invalid)
+            assert not tag_address.count()
+        username.fill("sample@example.test")
+        tag_address.click()
+        tagged = username.input_value()
+        assert tagged.startswith("sample+") and tagged.endswith("@example.test")
+        assert len(tagged) == len("sample@example.test") + 9
+        assert not tag_address.count()
+        page.locator("#undo-user").click()
+        assert username.input_value() == "sample@example.test"
+        username.fill(original_user)
         suggest = page.get_by_role("button", name="Suggest username")
         suggest.click()
         suggest.click()

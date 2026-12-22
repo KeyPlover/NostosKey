@@ -887,3 +887,4 @@ aside [data-a="sync:menu"] {
 
 #edit :is(.undo-generation, .undo-row) { color: #93edda; justify-self: start; padding: 6px; font-size: 13px }
 #edit :is(.undo-generation, .undo-row)[hidden] { display: none }
+#email-tag small { display: block; padding: 0 6px; color: #b6cadd; line-height: 1.5 }

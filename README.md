@@ -106,6 +106,8 @@ The copy button beside a login field or note writes its value to the system clip
 
 In a login editor, choose **Suggest** beside Username. The browser combines two short words from the bundled list with three digits. It sends no availability check to the website. Use **Undo username suggestion** to restore your original username after one or more suggestions. Typing in the field or closing the editor ends this undo opportunity. Password generation has a separate undo. Saving the item does not register or rename an account on the website.
 
+For a simple email username such as `trial@example.test`, **Add random email tag** inserts a plus sign and eight random hexadecimal characters before the @ sign. Use only with a test mailbox that accepts plus tags. The original address remains apparent. NostosKey does not contact a mail provider, verify delivery or create a forwarding address. Existing tags are left alone.
+
 ### Generate a password for a site's rules
 
 Expand **Password options** in the login, email or Wi-Fi editor. Set a length from 16 to 128 and enter only the ASCII punctuation the site accepts in **Allowed symbols**. Repeating a symbol does not increase its chance of selection. Turn off **Symbols** for a letters-and-digits policy. Both letter cases and every enabled group are required. Changing options leaves the password untouched until you choose **Generate**. Options reset when the editor closes.

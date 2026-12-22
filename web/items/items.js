@@ -316,6 +316,21 @@ function generateUsername() {
   const word = () => words[randomIndex(words.length)];
   return word() + word() + String(randomIndex(1000)).padStart(3, "0");
 }
+// Offer plus tags only for simple untagged addresses that still fit the
+// username field and the local-part limit. This never queries a provider.
+function canAddEmailTag(value) {
+  if (value.length > 171) return false;
+  const [local, domain, extra] = value.split("@");
+  if (extra !== undefined || !domain || local.length > 55 ||
+      !/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(local)) return false;
+  const labels = domain.split(".");
+  return labels.length >= 2 && labels.every(label =>
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
+}
+function updateEmailTag() {
+  const section = $("#email-tag");
+  if (section) section.hidden = !canAddEmailTag($("#username").value);
+}
 function generatePhrase(count, separator, capitalize, addDigit) {
   if (!Number.isInteger(count) || count < 6 || count > 12 ||
       ![".", "_", " "].includes(separator) || phraseWords.length !== 7776) throw Error();
@@ -365,6 +380,7 @@ function offerGenerationUndo(input, undo) {
     if (busy) return;
     conceal();
     input.value = previous;
+    if (input.id === "username") updateEmailTag();
     clear();
     input.focus();
     toast(input.id === "username" ? "Previous username restored" : "Previous password restored");
@@ -761,7 +777,10 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     <div class="entry secret-entry">${icon("lock", 17)}<div><label for="password">${secret}</label><input id="password" type="password" name="password" placeholder="Enter ${secret.toLowerCase()}" autocomplete="new-password" maxlength="256"></div>
     <button type="button" class="icon" aria-label="Show password" data-a="show">${icon("eye")}</button>
     ${["login", "wifi", "email"].includes(kind) ? `<button type="button" class="generate" data-a="generate">${icon("refresh", 14)} Generate</button>` : ""}</div></div>
-    ${kind === "login" ? '<button type="button" class="undo-row" id="undo-user" hidden>Undo username suggestion</button>' : ""}
+    ${kind === "login" ? `<div id="email-tag" hidden>
+      <button type="button" class="undo-row" data-a="addEmailTag" aria-describedby="tag-help">Add random email tag</button>
+      <small id="tag-help">Use only if your mailbox accepts +tags. Your original address stays visible.</small>
+    </div><button type="button" class="undo-row" id="undo-user" hidden>Undo username suggestion</button>` : ""}
     ${["login", "wifi", "email"].includes(kind) ? generatorOptions() : ""}
     ${kind === "wifi" ? "" : websiteEditor(i, site)}`
     }
@@ -782,6 +801,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
   for (const field of i?.custom || []) addCustomField(field);
   modal.dataset.id = i?.id || "";
   modal.dataset.kind = kind;
+  updateEmailTag();
   if ($("#password"))
     $("#password").value =
       i?.password ?? (["login", "email"].includes(kind) ? generate() : "");
@@ -1125,11 +1145,17 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (action === "removeSite") return removeDraftRow(button.closest(".website-row"), "site");
-    if (action === "generateUser") {
+    if (action === "generateUser" || action === "addEmailTag") {
       const input = $("#username");
-      const next = generateUsername();
+      const tagged = action === "addEmailTag";
+      if (tagged && !canAddEmailTag(input.value)) return;
+      const next = tagged
+        ? input.value.replace("@", "+" + crypto.randomUUID().slice(0, 8) + "@")
+        : generateUsername();
       offerGenerationUndo(input, $("#undo-user"));
       input.value = next;
+      updateEmailTag();
+      if (tagged) input.focus();
       $("#edit").dataset.dirty = "true";
       conceal();
       toast("Username suggested. Availability hasn’t been checked.");
@@ -1268,6 +1294,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("input", (e) => {
   resetTimer();
+  if (e.target.id === "username") updateEmailTag();
   if (e.target.matches(".website-row input")) checkWebsiteRows();
   if (e.target.closest(".password-options")) {
     const phrase = $("#generator-mode").value === "phrase";
