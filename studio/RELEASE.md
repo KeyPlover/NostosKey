@@ -1,21 +1,17 @@
-# NostosKey Studio 0.5.0-alpha.3
+# NostosKey Studio 0.5.0-alpha.4
 
 For isolated testing with invented credentials only. Independent review is outstanding.
 
-## Vault Health
+## Live codes and item details
 
-Unlock your personal vault and choose **Vault Health** below Favorites. Select **Show items** on a card to review the matching records. Change a password at the service before updating its saved login. Hiding a check lasts until lock and does not change the score. **Copy score** copies only the score and scale.
+- Open a saved login with a NostosKey **One-Time Password** field. Its six digits appear in two groups alongside a countdown ring and seconds remaining. The code renews automatically every 30 seconds. The final five seconds use an amber indicator.
+- Use the eye to hide the code or the copy button to copy six digits without separators. The code is visible to anyone who can see your active screen. It hides when the vault loses focus, a dialog opens or the vault locks. The setup key stays out of the item detail markup.
+- Use **Edit → Add more → One-Time Password** with a synthetic Base32 key for a six-digit SHA-1 authenticator. Keep workspace MFA separate. This change covers existing NostosKey code fields. It adds no new import formats or authentication methods.
+- Login initials, the Vault Health strength estimate and a saved passkey indicator help distinguish entries. **Last updated** shows the weekday, full date, local time with seconds and time zone. The timestamp comes from the item revision.
+- Vault Health remains available below Favorites.
 
-- The score out of 1,000 is the fraction of saved primary login, email and Wi-Fi passwords that are unique, at least 16 characters long and pass basic pattern checks. Missing passwords, custom fields and trash are excluded. With no passwords, the score is unrated.
-- Strength is a local estimate based on length and basic predictable patterns. A long reused password can still be flagged for reuse. This release has no breach feed or compromised-password database.
-- Expiration alerts include overdue dates and the next 30 calendar days. Use **Add more → Date** and name the field **Expiry**. Other recognized names are Expires, Expiration, Expiry date, Expiration date and Valid until.
-- HTTP alerts highlight saved addresses that start with http://. The scanner contacts no websites and does not send passwords, hashes or hostnames anywhere.
-- Passkey and two-factor suggestions use a small offline list of exact service hosts. They cannot confirm account eligibility or settings on another device. A saved passkey suppresses both suggestions, and a stored authenticator key suppresses the two-factor suggestion. Keep your workspace authenticator separate.
+## Upgrade from alpha.3
 
-The initial provider list draws on the account guidance from [GitHub](https://docs.github.com/en/authentication/authenticating-with-a-passkey/about-passkeys), [Google](https://support.google.com/accounts/answer/13548313?hl=en), [Microsoft](https://support.microsoft.com/en-us/accounts-billing/security/create-save-passkey), [Apple](https://support.apple.com/guide/icloud/sign-in-and-use-icloudcom-mm281e3e7d/icloud) and [Dropbox](https://help.dropbox.com/account-access/passkey-log-in).
+Verify a complete backup before upgrading. Keep both hostnames, the state directory and existing vaults. Update and verify the complete web assets together. This release adds no database migration or network permissions.
 
-## Upgrade from alpha.2
-
-Verify a complete backup before upgrading. Keep both hostnames, the state directory and existing vaults. Update the full web assets together, including web/items/health.js, and verify the vault container serves the new files. No database migration or new network permissions are required.
-
-See the [Studio guide](https://github.com/KeyPlover/NostosKey/blob/v0.5.0-alpha.3/studio/README.md) for setup and recovery.
+See the [Studio guide](https://github.com/KeyPlover/NostosKey/blob/v0.5.0-alpha.4/studio/README.md) for setup and recovery.

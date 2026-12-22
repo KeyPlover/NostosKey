@@ -131,35 +131,77 @@ async function rollingCode(seed, time) {
   const n = digest.getUint32(digest.getUint8(19) & 15) & 0x7fffffff;
   return String(n % 1000000).padStart(6,"0");
 }
-let activeCode;
-function stopCode() {
-  if (!activeCode) return;
-  clearTimeout(activeCode.timer);
-  activeCode.node.textContent = "••••••";
-  activeCode = null;
+// One clock for the visible detail pane. Never cache the seed in the DOM.
+// Each refresh invalidates in-flight WebCrypto results, including after lock.
+let codeTimer, codeEpoch = 0;
+function maskCode(row) {
+  row.querySelector(".digits").textContent = "••• · •••";
+  row.querySelector(".countdown").hidden = true;
+  delete row.dataset.period;
 }
-async function showCode(button, f) {
-  const node = button.closest(".custom-data").querySelector(".value");
-  const toggling = activeCode?.node === node;
-  conceal();
-  if (toggling) return;
-  const current = activeCode = {node};
-  const now = Date.now(), end = now + 30000 - now % 30000;
-  const code = await rollingCode(f.value, now);
+function stopCode() {
+  clearTimeout(codeTimer);
+  codeEpoch++;
+  document.querySelectorAll(".code-row").forEach(maskCode);
+}
+function resumeCodes() {
+  stopCode();
+  const epoch = codeEpoch;
+  const rows = [...document.querySelectorAll(".code-row")];
+  if (!rows.length) return;
+  const current = items.find(i => i.id === selected);
+  if (!current) return;
   function tick() {
-    if (activeCode !== current) return;
-    const left = Math.ceil((end-Date.now())/1000);
-    if (!node.isConnected || left <= 0 || left > 30 || document.hidden) return stopCode();
-    node.textContent = code + " · " + left + "s";
-    current.timer = setTimeout(tick, 250);
+    if (epoch !== codeEpoch) return;
+    if (document.hidden || !document.hasFocus() || modal.open || current.id !== selected ||
+        !rows[0].isConnected || !rows[0].getClientRects().length) return stopCode();
+    const now = Date.now(), period = Math.floor(now / 30000);
+    const left = Math.ceil((30000 - now % 30000) / 1000);
+    for (const row of rows) {
+      if (row.dataset.masked) continue;
+      const timer = row.querySelector(".countdown");
+      timer.querySelector("span").textContent = left + "s";
+      timer.querySelector("circle:last-child").setAttribute("stroke-dasharray", left + " 30");
+      timer.classList.toggle("ending",left <= 5);
+      if (Number(row.dataset.period) === period) continue;
+      maskCode(row);
+      row.dataset.period = period;
+      const field = current.custom[Number(row.dataset.code)];
+      rollingCode(field.value,now).then(code => {
+        if (epoch !== codeEpoch || !row.isConnected || modal.open || !document.hasFocus() ||
+            document.hidden || Math.floor(Date.now()/30000) !== period || row.dataset.masked) return;
+        row.querySelector(".digits").textContent = code.slice(0,3) + " · " + code.slice(3);
+        timer.hidden = false;
+      }).catch(() => {
+        if (epoch === codeEpoch && row.isConnected && Number(row.dataset.period) === period)
+          row.querySelector(".digits").textContent = "Unavailable";
+      });
+    }
+    codeTimer = setTimeout(tick, 1000 - Date.now() % 1000);
   }
   tick();
 }
+function toggleCode(button) {
+  const row = button.closest(".code-row");
+  if (row.dataset.masked) delete row.dataset.masked;
+  else row.dataset.masked = "true";
+  button.title = row.dataset.masked ? "Show current code" : "Hide current code";
+  button.setAttribute("aria-label",button.title);
+  button.innerHTML = icon(row.dataset.masked ? "eye" : "hide");
+  resumeCodes();
+}
+window.addEventListener("focus",resumeCodes);
+window.addEventListener("resize",resumeCodes);
+document.addEventListener("visibilitychange",resumeCodes);
+new MutationObserver(resumeCodes).observe(modal,{attributes:true,attributeFilter:["open"]});
 function extraDetail(f,n) {
   const {kind,label} = extraInfo(f);
   if (kind === "section") return `<h3 class="extra-section">${esc(label)}</h3>`;
-  if (kind === "otp") return `<div class="data between custom-data"><div><small>${esc(label)}</small><div class="value">••••••</div></div>
-    <div class="actions">${btn("showCode:"+n,"history","Show current code")}${btn("copyCode:"+n,"copy","Copy current code")}</div></div>`;
+  if (kind === "otp") return `<div class="data between code-row" data-code="${n}">
+    <div><small>${esc(label)}</small><div class="code-line"><span class="digits">••• · •••</span>
+      <span class="countdown" hidden role="timer"><svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="8" pathLength="30"/></svg><span></span></span>
+    </div></div><div class="actions">${btn("showCode:"+n,"hide","Hide current code")}${btn("copyCode:"+n,"copy","Copy current code")}</div></div>`;
   return `<div class="data between custom-data">
    <div><small>${esc(label)}</small><div class="value">${f.type === 1 ? "••••••••" : esc(f.value || "—")}</div></div>
    <div class="actions">${f.type === 1 && f.value ? btn("customReveal:" + n, "eye", "Reveal hidden field") : ""}

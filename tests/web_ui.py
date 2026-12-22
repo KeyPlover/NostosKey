@@ -328,7 +328,17 @@ def stock(browser, alice, click_action):
             assert frame.locator(".detail .value").first.inner_text() == suggestion
             assert frame.locator(".extra-section").inner_text() == "Support"
             assert seed not in frame.locator("body").inner_html()
-            assert frame.locator('[data-a="showCode:4"]').count() == 1
+            code = frame.locator(".digits")
+            countdown = frame.locator(".countdown")
+            countdown.wait_for(state="visible", timeout=5000)
+            assert all(len(part) == 3 and part.isdigit() for part in code.inner_text().split(" · "))
+            assert 1 <= int(countdown.inner_text().strip().removesuffix("s")) <= 30
+            assert frame.locator(".foot time").evaluate("""e => e.textContent ===
+                new Date(e.dateTime).toLocaleString("en-US",{dateStyle:"full",timeStyle:"long"})""")
+            click_action(frame, "showCode:4")
+            assert code.inner_text() == "••• · •••" and countdown.is_hidden()
+            click_action(frame, "showCode:4")
+            countdown.wait_for(state="visible", timeout=5000)
             click_action(frame, "customReveal:5")
             assert frame.locator(".custom-data .value").last.text_content() == content
             assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
@@ -349,6 +359,7 @@ def stock(browser, alice, click_action):
             frame.get_by_text("Synthetic hidden marker", exact=True).wait_for()
             workspace_control = alice.locator('[data-a="closeVault"]:visible')
             workspace_control.focus()
+            assert code.inner_text() == "••• · •••" and countdown.is_hidden()
             assert frame.locator("body").evaluate("e => !e.ownerDocument.hidden")
             assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
             click_action(frame, "customReveal:1")

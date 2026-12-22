@@ -4,7 +4,7 @@ if (window.self !== window.top)
 const mark = (i, big = false) =>
   i.kind && i.kind !== "login"
     ? badge(i.kind)
-    : `<span class="mark ${symbol(i)} ${big ? "big" : ""}">${icon(symbol(i))}</span>`;
+    : `<span aria-hidden="true" class="mark item-initials ${symbol(i)} ${big ? "big" : ""}">${esc(Array.from(i.title.trim()).slice(0,2).join("") || "•")}</span>`;
 function itemTags(i) {
   return i.tags ?? (i.tag ? [i.tag] : []);
 }
@@ -177,6 +177,7 @@ function filters() {
   </div>`;
 }
 function list() {
+  stopCode();
   const terms = query.toLowerCase().trim().split(/\s+/);
   const byRecord = view === "imported" && fieldFilter === "record";
   const records = byRecord && query.trim() ? recordNumbers(query) : undefined;
@@ -335,6 +336,7 @@ function list() {
       : emptyVault
       ? '<p class="empty">Preview samples in this browser. Nothing is saved until you choose to import.</p>'
       : '<p class="empty">Select an item to see its details.</p>');
+  requestAnimationFrame(resumeCodes);
   $(".detail .matches")?.addEventListener("toggle", () => matchingLogins(current));
 
 }
@@ -352,6 +354,12 @@ function matchingLogins(item) {
   }
   section.querySelector("div").innerHTML = links.join("");
 }
+function updatedLabel(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Update time unavailable";
+  const label = date.toLocaleString("en-US", {dateStyle:"full", timeStyle:"long"});
+  return `Last updated <time datetime="${date.toISOString()}">${esc(label)}</time>`;
+}
 function detail(i) {
   if (i.deleted)
     return `<div class="content trash-detail">
@@ -360,6 +368,11 @@ function detail(i) {
       <p>Restore this item to view or edit it. Items in trash may expire under your server’s retention policy.</p>
       <button class="primary" data-a="restore">Restore item</button></div>`;
   const [label, symbol, user, secret] = formats[i.kind || "login"];
+  const codes = [], others = [];
+  (i.custom || []).forEach((f,n) => {
+    (extraInfo(f).kind === "otp" ? codes : others).push(extraDetail(f,n));
+  });
+  const strength = i.password && usesPassword(i) ? healthBand(i.password) : null;
   const field = (title, value, action, extra = "") =>
     `<div class="data between"><div><small>${title}</small><div class="value">${esc(value || "—")}</div></div><div class="actions">${extra}${value ? btn("copy:" + action, "copy", "Copy " + title.toLowerCase()) : ""}</div></div>`;
   return `<div class="detailbar between"><div class="row">${icon("vault", 16)} Personal <span> / </span> ${icon(symbol, 16)} ${label}</div>
@@ -370,19 +383,20 @@ function detail(i) {
      ? ""
      : `<div class="card">${field(user, i.username, "username",
         exactUsername(i, "") ? btn("sameUser", "search", "Find items with this exact username") : "")}
- <div class="data between"><div><small>${secret}</small>${i.password
+ ${i.hasPasskey ? `<div class="data between saved-key"><div><small>Passkey</small><div class="value">Saved with this login</div></div>${icon("key",18)}</div>` : ""}
+ <div class="data between password-line"><div><small>${secret}</small>${i.password
    ? '<div class="value password">••••••••••••</div>'
    : `<div class="value muted">${secret === "Password" ? "No password saved" : "No value saved"}</div>`}</div>
-   ${i.password ? `<div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div>` : ""}</div>
- </div>`
- }${websites(i).map((site, index) => field(websiteLabel(site, index), site.url, "url-" + index,
+   ${i.password ? `<div class="actions">${strength === null ? "" : `<span class="strength band-${strength}" title="Vault Health estimate">${["Weak","Fair","Good","Strong"][strength]}</span>`}${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div>` : ""}</div>
+ ${codes.join("")}</div>`
+ }${i.kind === "note" ? codes.join("") : ""}${websites(i).map((site, index) => field(websiteLabel(site, index), site.url, "url-" + index,
    literalHostname(site) ? btn("sameHost:" + index, "search", "Find items on the same hostname as website " + (index + 1)) : "")).join("")}
- ${(i.custom || []).map(extraDetail).join("")}
+ ${others.join("")}
  ${i.notes ? `<div class="data between"><div><small>Notes</small><div class="note">${esc(i.notes)}</div></div>${btn("copy:notes", "copy", "Copy notes")}</div>` : ""}
  ${itemTags(i).length ? `<div class="data"><small>Tags</small><div class="item-tags">${itemTags(i).map(tag =>
   `<button class="pill" data-a="nav" data-view="tag:${esc(tag)}">${icon("tag",13)}${esc(tag)}</button>`).join("")}</div></div>` : ""}
  ${relatedAccounts.has(i.id) ? '<details class="matches"><summary>Other logins with this username and site</summary><div></div></details>' : ""}
- <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
+ <div class="foot row">${icon("history", 15)} <span>${updatedLabel(i.updated)}</span></div></div>`;
 }
 const lastImport = new Map();
 let lastImportTotals = null;
@@ -677,6 +691,7 @@ function itemsInView() {
   );
 }
 function shell() {
+  stopCode();
   const nav = (v, k, t, n) =>
     `<button data-a="nav" data-view="${esc(v)}" class="${view === v ? "active" : ""} ${k === "tag" ? "navtag" : ""}">${icon(k)}<span class="navtext">${esc(t)}</span><span class="count">${n}</span></button>`;
   const counts = new Map();
@@ -751,6 +766,7 @@ function resetTimer() {
   if (account) idle = setTimeout(lock, 240000);
 }
 function lock() {
+  stopCode();
   document.body.classList.remove("desk");
   generation++;
   busy = false;
@@ -1059,7 +1075,6 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
   ($("#title") || $("#notes")).focus();
 }
 function conceal() {
-  stopCode();
   for (const b of document.querySelectorAll('[data-a="extraReveal"]')) {
     b.closest(".custom-row").querySelectorAll("input")[1].type = "password";
     b.setAttribute("aria-label","Reveal answer or password");
@@ -1460,7 +1475,7 @@ document.addEventListener("click", async (e) => {
       field.focus();
       return;
     }
-    if (action === "showCode") return await showCode(button,item.custom[Number(value)]);
+    if (action === "showCode") return toggleCode(button);
     if (action === "copyCode") {
       const now = Date.now();
       const code = await rollingCode(item.custom[Number(value)].value, now);
@@ -1772,6 +1787,7 @@ function openRelatedItem(id, destination, focus = true) {
   }
 }
 function returnToList() {
+  if (matchMedia("(max-width:660px)").matches) stopCode();
   conceal();
   $(".split").classList.remove("viewing");
   $('.item[aria-pressed="true"]')?.focus();
@@ -1823,7 +1839,7 @@ document.addEventListener("keydown", (e) => {
 });
 // A workspace control or another window can take focus while the vault
 // remains visible. Listen on the window only, not individual form fields.
-window.addEventListener("blur", conceal);
+window.addEventListener("blur", () => { stopCode(); conceal(); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) conceal();
 });
