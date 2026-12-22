@@ -800,6 +800,7 @@ function openImport(run) {
         <option value="title">Title</option>
         <option value="username">Username</option>
         <option value="hostname">Exact hostname</option>
+        <option value="tree">Tag and subtags</option>
         <option value="record">File record or range</option>
       </select>
       <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false" maxlength="500">
@@ -957,7 +958,7 @@ function openImport(run) {
     if (!reuse) reuseGroup.value = "";
     reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
     $("#reuse-scope").hidden = !reuse;
-    const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL", record: "File record, e.g. 3 or 10-25" };
+    const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL", tree: "Parent path, e.g. Work or Work/Team", record: "File record, e.g. 3 or 10-25" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
     const count = options.querySelectorAll("input:checked").length;
@@ -976,6 +977,7 @@ function openImport(run) {
       }
       if (scope.value === "hostname")
         return !!host && hasHostname(entry, host);
+      if (scope.value === "tree") return inTagTree(entry, term);
       if (scope.value === "username") return (entry.username || "").toLowerCase().includes(term);
       return entry.title.toLowerCase().includes(term);
     }

@@ -64,6 +64,8 @@ For a synthetic file, choose a UTF-8 CSV with a header row, plain Bitwarden pers
 - KeePass CSV supports Account, Login Name, Password, Web Site and Comments. When a fully quoted classic export contains backslashes, select **KeePass classic** for the original KeePass escape rules or **Standard CSV** for literal backslashes. Check the source format before continuing. Title, User Name, Password, URL and Notes are also recognized.
 - KeePassXC CSV maps Group to a tag and reads Title, Username, Password, URL and Notes. Source icons and timestamps are omitted. Rows containing TOTP secrets are skipped.
 
+Select **Tag and subtags** under **Choose items** or in vault search. Enter `Work` to match both `Work` and `Work/Team`, including secondary tags, while excluding `Workshop`. Matching ignores case. Enter `Work/` for descendants of that path. The source paths remain ordinary tags. The exact tag dropdown still selects a single tag.
+
 Under **Choose items**, search by **Title**, **Username** or **Exact hostname**. Try `demo.test` with a built-in sample. Hostname search includes secondary addresses, skips regular expression rules and never contacts the website. Passwords, notes and custom field values stay out of search. Check the selection count before confirming.
 
 **Bitwarden JSON with password history.** For a synthetic login with a current password and previous passwords, choose **Review current passwords only**. Changing this option clears the selection. Check the desired items again and confirm that previous passwords will be omitted. Other unsupported entries stay excluded. The next file starts with the default skip setting.

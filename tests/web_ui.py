@@ -351,6 +351,13 @@ def stock(browser, alice, click_action):
             assert frame.locator(".password").inner_text() == secret
             assert "Migration line two" in frame.locator(".note").inner_text()
             assert "Nested/Demo" in frame.locator(".item-tags").inner_text()
+            frame.locator("#field-filter").select_option("tree")
+            frame.locator(".search input").fill("Nest")
+            assert not frame.locator(".item").count()
+            frame.locator(".search input").fill("nested")
+            assert "Private demo login" in frame.locator(".item").inner_text()
+            click_action(frame, "resetSearch")
+            frame.locator(".item").filter(has_text="Private demo login").click()
             assert "secondary.test" in frame.locator("body").inner_text()
             click_action(frame, "editItem")
             click_action(frame, "delete")
@@ -789,6 +796,11 @@ def preview(browser, base):
                 assert totals[:3] == ["1", "0", "2"]
                 assert "1 unsupported" in page.locator(".migration [role=status]").first.inner_text()
                 page.locator("#choose-import summary").click()
+                page.locator("#import-scope").select_option("tree")
+                page.locator("#import-search").fill("Wor")
+                assert not page.locator("#import-options label:visible").count()
+                page.locator("#import-search").fill("WORK")
+                assert page.locator("#import-options label:visible").count() == 1
                 page.locator("#import-tag").select_option(label="Tag · Work/Trial")
                 assert page.locator("#import-options label:visible").count() == 1
                 continue

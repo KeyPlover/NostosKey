@@ -8,6 +8,17 @@ const mark = (i, big = false) =>
 function itemTags(i) {
   return i.tags ?? (i.tag ? [i.tag] : []);
 }
+// Source folders remain ordinary tags. Match complete slash-delimited paths,
+// including secondary tags, without conflating e.g. Work and Workshop.
+function inTagTree(item, query) {
+  const path = query.trim().toLowerCase();
+  if (!path) return itemTags(item).length > 0;
+  const prefix = path.endsWith("/") ? path : path + "/";
+  return itemTags(item).some(tag => {
+    const value = tag.toLowerCase();
+    return value === path || value.startsWith(prefix);
+  });
+}
 function websites(item) {
   return item?.sites ?? (item?.site ? [{ url: item.site }] : []);
 }
@@ -40,7 +51,7 @@ function literalHostname(site) {
   return site.match === 4 ? "" : websiteHostname(site.url);
 }
 const searchFields = {
-  title: "Title", username: "Username", site: "Website", hostname: "Hostname", pattern: "URL pattern", tag: "Tag", custom: "Field name",
+  title: "Title", username: "Username", site: "Website", hostname: "Hostname", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
 };
 // Explicitly allow searchable data. Neither hidden nor text field values are searched.
 function searchableText(item, scope) {
@@ -94,6 +105,7 @@ function list() {
   const items = itemsInView().filter((i) => {
     if (view === "imported" && importFilter && !importChecks[importFilter][1](i)) return false;
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
+    if (fieldFilter === "tree") return inTagTree(i, query);
     if (exactHost) return websites(i).some(site => {
       const candidate = literalHostname(site);
       return candidate && (host ? candidate === host : !query.trim());
@@ -149,6 +161,8 @@ function list() {
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
   if (exactHost)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across saved addresses. Patterns, ports and paths are ignored. Subdomains are separate.</p>');
+  if (fieldFilter === "tree")
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Work includes Work/Team. Use Work/ to search only below Work.</p>');
   if (fieldFilter === "pattern")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Search saved regular expressions as plain text. Patterns never run here.</p>');
   if (view === "imported") {
