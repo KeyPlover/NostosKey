@@ -664,6 +664,15 @@ def stock(browser, alice, click_action):
             frame.locator("#batch-tag").select_option(":Demo")
             frame.locator("#import-filter").select_option("favorite")
             assert frame.locator(".item").count() == 5
+            sort = frame.locator("#sort-order")
+            assert sort.input_value() == "file"
+            assert frame.locator(".item strong").all_inner_texts() == [
+                f"Batch fixture {i:02}" for i in range(1, 10, 2)
+            ]
+            sort.select_option("desc")
+            assert frame.locator(".item strong").first.inner_text() == "Batch fixture 09"
+            sort.select_option("file")
+            assert frame.locator(".item strong").first.inner_text() == "Batch fixture 01"
             click_action(frame, "resetSearch")
             assert frame.locator("#batch-tag").input_value() == ""
             assert frame.locator(".item").count() == 10

@@ -97,6 +97,11 @@ function resetSearch() {
 const options = (entries, current) => Object.entries(entries).map(([key, label]) =>
     `<option value="${key}" ${key === current ? "selected" : ""}>${label}</option>`).join("");
 const orders = { recent: "Newest", oldest: "Oldest", asc: "Title A–Z", desc: "Title Z–A" };
+function sortOptions() {
+  return view === "imported"
+    ? options({ file: "File order", ...orders }, batchOrder)
+    : options(orders, order);
+}
 function batchTags(batch) {
   const counts = new Map();
   for (const item of batch) {
@@ -165,9 +170,11 @@ function list() {
   $("#results").textContent = active ? `${items.length} ${items.length === 1 ? "match" : "matches"}` : "";
   $("#field-filter").hidden = $("#type-filter").hidden = view === "trash";
   $(".search input").placeholder = view === "trash" ? "Search deleted titles" : byRecord ? "File records, e.g. 3, 10-25, 42" : fieldFilter ? "Search by " + searchFields[fieldFilter].toLowerCase() : "Search personal vault";
-  const byTitle = order === "asc" || order === "desc";
-  const direction = order === "oldest" || order === "asc" ? 1 : -1;
-  items.sort((a, b) => direction * (byTitle
+  const sort = view === "imported" ? batchOrder : order;
+  const byTitle = sort === "asc" || sort === "desc";
+  const direction = sort === "oldest" || sort === "asc" ? 1 : -1;
+  if (sort === "file") items.sort((a, b) => lastImport.get(a.id) - lastImport.get(b.id));
+  else items.sort((a, b) => direction * (byTitle
     ? a.title.localeCompare(b.title)
     : Date.parse(a.updated) - Date.parse(b.updated)));
   const grouping = view === "reuse" ? reused : view === "similar" ? relatedAccounts : null;
@@ -177,6 +184,7 @@ function list() {
   $(".listtop h1").textContent = title();
   let group;
   function heading(i) {
+    if (sort === "file") return "";
     const next = grouping ? (view === "reuse" ? "Group " : "Username ") + grouping.get(i.id) : byTitle
       ? Array.from(i.title)[0]?.toUpperCase()
       : new Date(i.updated).toLocaleDateString("en-US", {
@@ -306,6 +314,7 @@ let items = [],
   view = "vault",
   selected,
   order = "recent",
+  batchOrder = "file",
   query = "",
   fieldFilter = "",
   typeFilter = "",
@@ -572,7 +581,7 @@ function shell() {
   ${vault.preview ? '<div class="previewLabel"><b>Local preview</b>Synthetic items only. Reload to reset your changes.</div>' : ""}
   <button data-a="import">${icon("plus")}Import items</button>
   <button data-a="lock">${icon("lock")}Lock vault</button></aside>
-  <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><select id="sort-order" aria-label="Sort by last update or title">${options(orders, order)}</select></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
+  <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><select id="sort-order" aria-label="Sort items">${sortOptions()}</select></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
   list();
   const filter = $("#tag-search");
   if (!filter) return;
@@ -627,6 +636,7 @@ function lock() {
   view = "vault";
   account = "";
   order = "recent";
+  batchOrder = "file";
   resetSearch();
   modal.close();
   modal.innerHTML = "";
@@ -1381,7 +1391,8 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.id === "sort-order") {
     resetTimer();
-    order = e.target.value;
+    if (view === "imported") batchOrder = e.target.value;
+    else order = e.target.value;
     list();
     $(".listbody").scrollTop = 0;
     return;
