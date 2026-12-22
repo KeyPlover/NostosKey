@@ -816,6 +816,9 @@ function numberWebsites() {
       (input.dataset.rule ? " · " + input.dataset.rule : "");
     el.querySelector('[data-a="removeSite"]').setAttribute("aria-label", "Remove website " + (n + 1));
     const promote = el.querySelector('[data-a="primarySite"]');
+    const earlier = el.querySelector('[data-a="earlierSite"]');
+    earlier.hidden = n < 2;
+    earlier.setAttribute("aria-label", "Move up one position for website " + (n + 1));
     promote.hidden = !n;
     promote.setAttribute("aria-label", "Make website " + (n + 1) + " primary");
   });
@@ -828,6 +831,7 @@ function websiteRow(url, source, n, match) {
     <input id="${id}" data-source="${source ?? ""}" data-rule="${match == null ? "" : websiteRule(match)}" value="${esc(url)}"
       placeholder="https://example.com" maxlength="500" spellcheck="false">
     <button class="icon" type="button" data-a="primarySite" title="Make primary" aria-label="Make website ${n + 1} primary" ${n ? "" : "hidden"}>${icon("back",16)}</button>
+    <button type="button" data-a="earlierSite" hidden>Move up</button>
     <button class="icon" type="button" aria-label="Remove website ${n + 1}" data-a="removeSite">${icon("close",16)}</button></div>`;
 }
 function websiteEditor(i, suggestion) {
@@ -1235,17 +1239,22 @@ document.addEventListener("click", async (e) => {
     if (action === "addSite") {
       const n = document.querySelectorAll(".website-row").length;
       button.insertAdjacentHTML("beforebegin", websiteRow("", undefined, n));
+      numberWebsites();
       button.previousElementSibling.querySelector("input").focus();
       return;
     }
-    if (action === "primarySite") {
+    if (action === "primarySite" || action === "earlierSite") {
       const row = button.closest(".website-row"), input = row.querySelector("input");
       if (!input.value.trim()) {
         input.focus();
         toast("Enter a website first");
         return;
       }
-      row.parentElement.prepend(row);
+      if (action === "earlierSite") {
+        const previous = row.previousElementSibling;
+        if (!previous?.previousElementSibling) return;
+        previous.before(row);
+      } else row.parentElement.prepend(row);
       numberWebsites();
       $("#edit").dataset.dirty = "true";
       input.focus();

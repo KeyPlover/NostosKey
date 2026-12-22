@@ -669,12 +669,19 @@ def stock(browser, alice, click_action):
             click_action(frame, "restore")
             frame.get_by_text("https://secondary.test", exact=True).wait_for(timeout=6000)
             click_action(frame, "editItem")
-            frame.get_by_role("button", name="Make website 2 primary").click()
+            frame.get_by_role("button", name="Move up one position for website 3").press("Enter")
+            assert frame.locator("#site").input_value() == "https://example.test"
+            assert frame.locator("#site-1").input_value() == "http://pattern.test/.*"
+            assert "Regular expression" in frame.locator('label[for="site-1"]').inner_text()
+            assert frame.locator("#site-1").evaluate("e => e === document.activeElement")
+            frame.get_by_role("button", name="Make website 3 primary").click()
             assert "Never" in frame.locator('label[for="site"]').inner_text()
             assert "Base domain" in frame.locator('label[for="site-1"]').inner_text()
+            frame.get_by_role("button", name="Move up one position for website 3").click()
             frame.locator("#edit .primary").click()
             frame.get_by_text("Website · Match rule · Never", exact=True).wait_for(timeout=6000)
-            frame.get_by_text("Website 2 · Match rule · Base domain", exact=True).wait_for()
+            frame.get_by_text("Website 2 · HTTP pattern · Match rule · Regular expression", exact=True).wait_for()
+            frame.get_by_text("Website 3 · Match rule · Base domain", exact=True).wait_for()
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")

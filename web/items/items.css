@@ -814,7 +814,8 @@ aside [data-a="sync:menu"] {
 .website-row:not(:first-child) { padding-right: 86px }
 .website-row [data-a="primarySite"] { right: 45px; transform: rotate(90deg) }
 .website-row [data-a="primarySite"][hidden] { display: none }
-.website-row button { position: absolute; right: 7px; top: 10px }
+.website-row [data-a="earlierSite"] { color: #93edda; font-size: 13px; padding: 5px 0 }
+.website-row :where(.icon) { position: absolute; right: 7px; top: 10px }
 .website-list [data-a="addSite"] { justify-self: start; color: #93edda; font-size: 13px; padding: 5px }
 #import-checks dl, #import-coverage dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 10px 0 }
 #import-checks dd, #import-coverage dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums }
