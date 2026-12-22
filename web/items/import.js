@@ -870,6 +870,7 @@ function openImport(run) {
       <select id="import-scope" aria-label="Search ready items by">
         <option value="title">Title</option>
         <option value="username">Username</option>
+        <option value="exactUser">Exact username</option>
         <option value="hostname">Exact hostname</option>
         <option value="tree">Tag and subtags</option>
         <option value="record">File record or range</option>
@@ -1034,17 +1035,18 @@ function openImport(run) {
     if (!reuse) reuseGroup.value = "";
     reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
     $("#reuse-scope").hidden = !reuse;
-    const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
+    const hint = { title: "Filter by item title", username: "Filter by username", exactUser: "Full username, case-sensitive", hostname: "Hostname or website URL", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
     const count = options.querySelectorAll("input:checked").length;
     const host = scope.value === "hostname" ? websiteHostname(search.value) : "";
-    const term = search.value.trim().toLowerCase();
+    const term = scope.value === "exactUser" ? search.value : search.value.trim().toLowerCase();
     const byRecord = scope.value === "record" && !!term;
     const numbers = byRecord ? recordNumbers(term) : null;
     const invalid = byRecord && !numbers;
     search.setAttribute("aria-invalid", String(invalid));
     function matchesTerm(entry, box) {
+      if (scope.value === "exactUser" && term) return exactUsername(entry, term);
       if (!term) return true;
       if (byRecord) {
         const number = Number(box.dataset.record);

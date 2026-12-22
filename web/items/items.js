@@ -50,8 +50,12 @@ function websiteHostname(value) {
 function literalHostname(site) {
   return site.match === 4 ? "" : websiteHostname(site.url);
 }
+function exactUsername(item, value) {
+  return ["login", "email"].includes(item.kind || "login") &&
+    Boolean(item.username) && (!value || item.username === value);
+}
 const searchFields = {
-  title: "Title", username: "Username", site: "Website", hostname: "Hostname", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
+  title: "Title", username: "Username", exactUser: "Exact username", site: "Website", hostname: "Hostname", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
 };
 // Explicitly allow searchable data. Neither hidden nor text field values are searched.
 function searchableText(item, scope) {
@@ -114,6 +118,7 @@ function list() {
   const items = itemsInView().filter((i) => {
     if (view === "imported" && importFilter && !importFilters[importFilter][1](i)) return false;
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
+    if (fieldFilter === "exactUser") return exactUsername(i, query);
     if (fieldFilter === "tree") return inTagTree(i, query);
     if (exactHost) return websites(i).some(site => {
       const candidate = literalHostname(site);
@@ -170,6 +175,8 @@ function list() {
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
   if (exactHost)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across saved addresses. Patterns, ports and paths are ignored. Subdomains are separate.</p>');
+  if (fieldFilter === "exactUser")
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Full login usernames and email addresses only. Case, spaces and email tags must match.</p>');
   if (fieldFilter === "tree")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Work includes Work/Team. Use Work/ to search only below Work.</p>');
   if (fieldFilter === "pattern")
@@ -217,7 +224,8 @@ function detail(i) {
  ${
    i.kind === "note"
      ? ""
-     : `<div class="card">${field(user, i.username, "username")}
+     : `<div class="card">${field(user, i.username, "username",
+        exactUsername(i, "") ? btn("sameUser", "search", "Find items with this exact username") : "")}
  <div class="data between"><div><small>${secret}</small>${i.password
    ? '<div class="value password">••••••••••••</div>'
    : `<div class="value muted">${secret === "Password" ? "No password saved" : "No value saved"}</div>`}</div>
@@ -1045,14 +1053,15 @@ document.addEventListener("click", async (e) => {
       resetSearch();
       return shell();
     }
-    if (action === "sameHost") {
-      const host = literalHostname(websites(item)[Number(value)]);
-      if (!host) return;
+    if (action === "sameHost" || action === "sameUser") {
+      const byUser = action === "sameUser";
+      const term = byUser ? item.username : literalHostname(websites(item)[Number(value)]);
+      if (!term) return;
       conceal();
       view = "vault";
       resetSearch();
-      fieldFilter = "hostname";
-      query = host;
+      fieldFilter = byUser ? "exactUser" : "hostname";
+      query = term;
       shell();
       $(".search input").focus();
       return;

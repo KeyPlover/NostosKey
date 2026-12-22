@@ -689,6 +689,15 @@ def preview(browser, base):
         page.locator(".item").click()
         page.get_by_role("heading", name="Orbit Mail").wait_for()
         before_lookup = len(requests)
+        page.locator('[data-a="sameUser"]').click()
+        assert search.input_value() == "alice@orbit.test"
+        assert page.locator("#field-filter").input_value() == "exactUser"
+        assert rows.count() == 1
+        for term in ("alice", "Alice@orbit.test", "alice+test@orbit.test", "alice@orbit.test "):
+            search.fill(term)
+            assert not rows.count()
+        search.fill("alice@orbit.test")
+        rows.first.click()
         page.locator('[data-a="sameHost:0"]').click()
         assert search.input_value() == "orbit.test"
         assert page.locator("#field-filter").input_value() == "hostname"
@@ -1025,6 +1034,11 @@ def preview(browser, base):
         assert not page.locator("#import-options label:visible").count()
         page.locator("#import-search").fill("https://EXAMPLE.test:8443/path")
         assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
+        scope.select_option("exactUser")
+        page.locator("#import-search").fill("TRIAL")
+        assert not page.locator("#import-options label:visible").count()
+        page.locator("#import-search").fill("trial")
+        assert page.locator("#import-options label:visible").count() == 2
         scope.select_option("username")
         page.locator("#import-search").fill("TRIAL")
         assert page.locator("#import-options label:visible").count() == 2
