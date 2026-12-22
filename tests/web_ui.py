@@ -1662,6 +1662,11 @@ def preview(browser, base):
         assert not page.locator("#import-options label:visible").count()
         page.locator("#import-search").fill("https://EXAMPLE.test:8443/path")
         assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
+        scope.select_option("exactTitle")
+        page.locator("#import-search").fill("pick <trial>")
+        assert not page.locator("#import-options label:visible").count()
+        page.locator("#import-search").fill("Pick <trial>")
+        assert page.locator("#import-options label:visible").count() == 1
         scope.select_option("exactUser")
         page.locator("#import-search").fill("TRIAL")
         assert not page.locator("#import-options label:visible").count()
@@ -1699,6 +1704,13 @@ def preview(browser, base):
         page.locator(".migration .primary").click()
         page.locator(".item").filter(has_text="Pick <trial>").wait_for()
         assert page.locator(".item").count() == 9
+        page.locator("#field-filter").select_option("exactTitle")
+        page.locator(".search input").fill("Pick")
+        assert not page.locator(".item").count()
+        page.locator(".search input").fill("Pick <trial>")
+        assert page.locator(".item").count() == 1
+        page.locator(".search input").fill("")
+        page.locator("#field-filter").select_option("")
         ordering = page.locator("#sort-order")
         titles = page.locator(".item strong")
         newest = titles.first.inner_text()

@@ -182,6 +182,10 @@ The bundled [EFF Long Wordlist](https://www.eff.org/files/2016/07/18/eff_large_w
 
 Use **Undo password generation** to restore the value from before the first press of **Generate** in a series. The browser keeps this one value in the open editor. Typing a password, saving, discarding the draft or locking the vault ends the undo opportunity. This does not change the password at the original website.
 
+### Compare a full item title
+
+Select **Exact title** during import or in the vault. Enter the complete title with its original capitalization and spaces to distinguish similar names. Several records can have the same title. Compare the usernames and websites before selecting any for import.
+
 ### Match an account exactly
 
 Choose **Exact username** in vault search or **Choose items** during import. The complete username must match, including case, spaces and plus tags. The search icon beside a login username or email address fills in the exact value and searches the active vault. This excludes Wi-Fi names, membership IDs and license fields. For a partial, case-insensitive match, choose **Username**.

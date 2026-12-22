@@ -77,7 +77,7 @@ function exactUsername(item, value) {
     Boolean(item.username) && (!value || item.username === value);
 }
 const searchFields = {
-  title: "Title", username: "Username", exactUser: "Exact username", site: "Website", hostname: "Hostname", hostTree: "Host and subdomains", origin: "Web origin", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
+  title: "Title", exactTitle: "Exact title", username: "Username", exactUser: "Exact username", site: "Website", hostname: "Hostname", hostTree: "Host and subdomains", origin: "Web origin", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
 };
 // Explicitly allow searchable data. Neither hidden nor text field values are searched.
 function searchableText(item, scope) {
@@ -192,6 +192,7 @@ function list() {
     }
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
     if (byRecord) return records === undefined || records?.has(lastImport.get(i.id));
+    if (fieldFilter === "exactTitle") return !query || i.title === query;
     if (fieldFilter === "exactUser") return exactUsername(i, query);
     if (fieldFilter === "tree") return inTagTree(i, query);
     if (fieldFilter === "origin") return hasWebOrigin(i, origin);
@@ -271,6 +272,8 @@ function list() {
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">example.test includes mail.example.test. Ports, paths and saved patterns are ignored.</p>');
   if (exactHost)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across saved addresses. Patterns, ports and paths are ignored. Subdomains are separate.</p>');
+  if (fieldFilter === "exactTitle")
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Enter the full title, including capitalization and spaces.</p>');
   if (fieldFilter === "exactUser")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Full login usernames and email addresses only. Case, spaces and email tags must match.</p>');
   if (fieldFilter === "tree")
