@@ -557,6 +557,10 @@ def stock(browser, alice, click_action):
             assert not frame.locator("#hide-import-text").is_checked()
             frame.locator("#hide-import-text").check()
             assert frame.locator("#import-coverage dd").all_inner_texts()[-2:] == ["0", "2"]
+            frame.locator("#import-kind").select_option("matchRules")
+            rule_summary = frame.locator("#import-options label:visible").inner_text()
+            assert "Website rules: Base domain, Never, Regular expression" in rule_summary
+            assert "pattern.test" not in rule_summary
             frame.locator("#import-kind").select_option("reuse")
             assert frame.locator("#import-options label:visible").count() == 1
             assert frame.locator("#reuse-scope").is_visible()
@@ -604,6 +608,8 @@ def stock(browser, alice, click_action):
             assert frame.locator(".item").count() == 1
             assert "JSON trial" in frame.locator(".item").inner_text()
             frame.locator('[data-view="imported"]').click()
+            frame.locator("#import-filter").select_option("matchRules")
+            assert "JSON trial" in frame.locator(".item").inner_text()
             frame.locator("#import-filter").select_option("reuse")
             assert frame.locator(".item").count() == 1
             assert "JSON trial" in frame.locator(".item").inner_text()

@@ -1448,6 +1448,11 @@ function openImport(run) {
             `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}${omitHistory ? " · Current password only" : ""}`,
           ),
         );
+        const rules = websites(entry).filter(site => site.match != null);
+        if (rules.length) {
+          const names = new Set(rules.map(site => websiteRule(site.match)));
+          label.append(" · Website rules: " + [...names].join(", "));
+        }
         if (similar.has(entry)) label.append(" · " + similar.get(entry));
         label.append(document.createTextNode(""));
         options.append(label);

@@ -75,6 +75,7 @@ function searchableText(item, scope) {
 const importContents = {
   noUsername: ["Logins without usernames", item => (item.kind || "login") === "login" && !item.username?.trim()],
   noSite: ["Logins without websites", item => (item.kind || "login") === "login" && !websites(item).some(site => site.url.trim())],
+  matchRules: ["Website match rules", item => websites(item).some(site => site.match != null)],
   multiSite: ["Multiple websites", item => websites(item).length > 1],
   multiTag: ["Multiple tags", item => itemTags(item).length > 1],
   textField: ["Text fields", item => item.custom?.some(field => field.type === 0)],
@@ -230,6 +231,7 @@ function list() {
       similar: "Open Similar logins to compare these entries with the rest of the vault.",
       noUsername: "A standalone password may have no username. Compare the original before adding one.",
       noSite: "Some logins are for apps. Add a website only after checking the address against the source.",
+      matchRules: "Check each website’s saved match rule. NostosKey does not run imported patterns.",
       multiSite: "Compare website order and matching rules with your source.",
       multiTag: "Check each tag, including nested paths.",
       textField: "Check the labels and values of visible custom fields.",
