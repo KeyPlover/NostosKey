@@ -330,6 +330,15 @@ def stock(browser, alice, click_action):
             frame.locator(".item").filter(has_text="Sample login").click()
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
+            frame.locator(".matches summary").click()
+            match = frame.locator(".matches button")
+            assert match.locator("small").inner_text() == "alternate.test"
+            match.press("Enter")
+            assert frame.locator(".detail h1:focus").inner_text() == "Fieldwork"
+            assert frame.locator(".password").inner_text() == "••••••••••••"
+            frame.locator(".matches summary").click()
+            frame.locator(".matches button").click()
+            assert frame.locator(".detail h1").inner_text() == "Sample login"
             click_action(frame, "editItem")
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")

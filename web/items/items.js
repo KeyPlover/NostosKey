@@ -216,6 +216,22 @@ function list() {
     (current
       ? detail(current)
       : '<p class="empty">Select an item to see its details.</p>');
+  $(".detail .matches")?.addEventListener("toggle", () => matchingLogins(current));
+
+}
+// Group numbers alone cannot tell which sites two accounts share.
+function matchingLogins(item) {
+  const section = $(".detail .matches");
+  if (!section?.open || !section.isConnected || item.id !== selected) return;
+  const hosts = new Set(websites(item).map(literalHostname).filter(Boolean));
+  const links = [];
+  for (const other of items) {
+    if (other.id === item.id || !exactUsername(other, item.username)) continue;
+    const shared = new Set(websites(other).map(literalHostname).filter(host => hosts.has(host)));
+    if (shared.size)
+      links.push(`<button data-a="match:${esc(other.id)}"><strong>${esc(other.title)}</strong><small>${esc([...shared].join(", "))}</small></button>`);
+  }
+  section.querySelector("div").innerHTML = links.join("");
 }
 function detail(i) {
   if (i.deleted)
@@ -249,6 +265,7 @@ function detail(i) {
  ${i.notes ? `<div class="data between"><div><small>Notes</small><div class="note">${esc(i.notes)}</div></div>${btn("copy:notes", "copy", "Copy notes")}</div>` : ""}
  ${itemTags(i).length ? `<div class="data"><small>Tags</small><div class="item-tags">${itemTags(i).map(tag =>
   `<button class="pill" data-a="nav" data-view="tag:${esc(tag)}">${icon("tag",13)}${esc(tag)}</button>`).join("")}</div></div>` : ""}
+ ${relatedAccounts.has(i.id) ? '<details class="matches"><summary>Other logins with this username and site</summary><div></div></details>' : ""}
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
 }
 let lastImport = new Set();
@@ -1100,12 +1117,18 @@ document.addEventListener("click", async (e) => {
       $(".search input").focus();
       return;
     }
-    if (action === "item") {
+    if (action === "item" || action === "match") {
+      conceal();
       selected = value;
-      list();
+      if (action === "match") {
+        view = "similar";
+        resetSearch();
+        shell();
+        $('.item[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+      } else list();
       $(".split").classList.add("viewing");
       $(".detail").scrollTop = 0;
-      if (e.detail === 0) {
+      if (action === "match" || e.detail === 0) {
         const heading = $(".detail h1");
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
