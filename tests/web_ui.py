@@ -154,8 +154,7 @@ def stock(browser, alice, click_action):
             with alice.expect_response(lambda r: r.url.endswith("/identity/connect/token")) as denied:
                 frame.locator("#unlock .primary").click()
             assert denied.value.status == 400
-            assert b"invalid_client_version" in denied.value.body()
-            frame.locator("#unlock .error").filter(has_text="Unlock failed").wait_for()
+            frame.locator("#unlock .error").filter(has_text="needs a newer client").wait_for()
             assert not frame.locator('[data-a="new"]').count()
             click_action(alice, "closeVault")
             page.close()

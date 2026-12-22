@@ -1269,7 +1269,7 @@ document.addEventListener("submit", async (e) => {
         run,
       );
     }
-  } catch {
+  } catch (error) {
     if (run === generation) {
       if (form.id === "createVault") {
         if (form.dataset.created) {
@@ -1283,7 +1283,9 @@ document.addEventListener("submit", async (e) => {
       } else if (form.id === "unlock") {
         lock();
         $(".error").textContent =
-          "Unlock failed. Check your vault credentials. This client supports V1 PBKDF2 accounts only. V2 accounts need a compatible client.";
+          error?.message === "Unsupported vault version"
+            ? "Unlock failed. This account needs a newer client. V2 vaults are not supported here."
+            : "Unlock failed. Check your vault credentials and supported encryption settings.";
       } else
         form.querySelector(".error").textContent =
           "Save not confirmed. Your draft is still open. Check the vault before trying again.";

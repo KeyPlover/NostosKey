@@ -109,6 +109,11 @@ const vault = (() => {
       cache: "no-store",
       referrerPolicy: "no-referrer",
     });
+    if (path === "/identity/connect/token" && response.status === 400) {
+      const problem = await response.json();
+      if (problem?.error === "invalid_client_version")
+        throw Error("Unsupported vault version");
+    }
     if (!response.ok) throw Error("Vault request failed");
     const payload = await response.text();
     if (
