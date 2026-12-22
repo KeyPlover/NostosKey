@@ -335,6 +335,10 @@ def stock(browser, alice, click_action):
                         {"designation": "username", "fieldType": "T", "value": "trial"},
                         {"designation": "password", "fieldType": "P", "value": secret},
                     ],
+                    "sections": [{"title": "Trial", "fields": [
+                        {"title": "Migration field", "value": {"concealed": "Imported hidden marker"}},
+                        {"title": "Label", "value": {"string": "Synthetic label"}},
+                    ]}],
                     "passwordHistory": [{"value": "Previous fixture marker", "time": 1500000000}],
                     "notesPlain": "Imported note marker\nMigration line two",
                 },
@@ -351,6 +355,10 @@ def stock(browser, alice, click_action):
             assert not row.is_checked()
             assert "Previous fixture marker" not in frame.locator("dialog").inner_html()
             row.check()
+            for marker in ("Imported hidden marker", "Migration field", "Synthetic label"):
+                assert marker not in frame.locator("dialog").inner_html()
+            frame.locator("#import-coverage summary").click()
+            assert frame.locator("#import-coverage dd").all_inner_texts()[-2:] == ["1", "1"]
             frame.locator("#import-tag").select_option(label="Tag · Nested/Demo")
             assert frame.locator("#import-options input:visible").count() == 1
             frame.locator(".migration .primary").click()
@@ -360,6 +368,14 @@ def stock(browser, alice, click_action):
             assert frame.locator(".password").inner_text() == secret
             assert "Migration line two" in frame.locator(".note").inner_text()
             assert "Nested/Demo" in frame.locator(".item-tags").inner_text()
+            assert frame.locator(".custom-data small").all_inner_texts() == [
+                "Trial · Migration field", "Trial · Label",
+            ]
+            assert frame.locator(".custom-data .value").last.inner_text() == "Synthetic label"
+            assert "Imported hidden marker" not in frame.locator("body").inner_html()
+            click_action(frame, "customReveal:0")
+            assert frame.locator(".custom-data .value").first.inner_text() == "Imported hidden marker"
+            click_action(frame, "customReveal:0")
             frame.locator("#field-filter").select_option("tree")
             frame.locator(".search input").fill("Nest")
             assert not frame.locator(".item").count()

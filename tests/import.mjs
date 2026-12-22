@@ -504,3 +504,33 @@ test("1Password history stays out of current-only previews and saved fields", ()
     assert.equal(rejected.historyRecords.size, 0);
   }
 });
+
+test("1Password section fields retain order and hidden types or skip the entire login", () => {
+  const item = demoLogin();
+  const field = { title: "Label", value: { string: "sample" } };
+  const secret = { title: "Reference", value: { concealed: "concealed fixture" }, guarded: false };
+  item.details.sections = [{ title: "Travel", fields: [field, secret] }];
+  const run = () => parse(privateExport([item]), []);
+  const fields = run().ready[0].custom;
+  assert.equal(fields[0].name, "Travel · Label");
+  assert.equal(fields[0].type, 0);
+  assert.equal(fields[1].type, 1);
+  assert.equal(fields[1].value, secret.value.concealed);
+  for (const extra of [
+    { ...field, value: { otp: "fixture" } },
+    { ...field, value: { ...field.value, ...secret.value } },
+    { ...field, guarded: true }, { ...field, multiline: true },
+    { ...field, title: "x".repeat(80) }, { ...field, value: { string: "x".repeat(501) } },
+    { ...field, value: { string: "two\nlines" } }, { ...field, linked: true },
+  ]) {
+    item.details.sections[0].fields = [secret, extra];
+    const rejected = run();
+    assert.equal(rejected.ready.length, 0);
+    assert.equal(rejected.unsupported, 1);
+    assert.doesNotMatch(JSON.stringify(rejected), /Travel|Reference|fixture/);
+  }
+  item.details.sections = [{ fields: [{ ...field, title: "KeyPlover tag" }] }];
+  assert.equal(run().unsupported, 1);
+  item.details.sections = [{ fields: Array(33).fill(field) }];
+  assert.equal(run().unsupported, 1);
+});

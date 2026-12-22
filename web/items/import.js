@@ -153,6 +153,37 @@ function acceptCurrentOnly(result, record, currentOnly) {
   return false;
 }
 
+// Flatten named sections into custom field labels. Reject the entire login
+// if even one field cannot retain its value and visibility.
+function onePasswordFields(sections) {
+  if (sections == null) return [];
+  if (!Array.isArray(sections) || sections.length > 32) return null;
+  const custom = [];
+  for (const section of sections) {
+    if (!Array.isArray(section?.fields) ||
+        !validImportText(section.title ?? "", 80) ||
+        hasImportExtras(section, ["name", "title", "fields"]) ||
+        (!section.fields.length && section.title)) return null;
+    for (const field of section.fields) {
+      if (custom.length >= 32 || !validImportText(field?.title, 80) ||
+          !field.title.trim() || !field.value || typeof field.value !== "object" ||
+          Object.keys(field.value).length !== 1 ||
+          (field.guarded != null && field.guarded !== false) ||
+          (field.multiline != null && field.multiline !== false) ||
+          hasImportExtras(field, ["id", "title", "value", "indexAtSource",
+            "guarded", "multiline", "dontGenerate", "inputTraits"])) return null;
+      const [key] = Object.keys(field.value);
+      if (key !== "string" && key !== "concealed") return null;
+      const value = field.value[key];
+      const name = section.title ? section.title + " · " + field.title : field.title;
+      if (!validImportText(value, 500) || !validImportText(name, 80) ||
+          ["KeyPlover template", "KeyPlover tag"].includes(name.trim())) return null;
+      custom.push({ name, value, type: key === "concealed" ? 1 : 0 });
+    }
+  }
+  return custom;
+}
+
 // Standalone export.data only. Never unpack archives or combine vaults.
 function onePasswordItems(data, existing, currentOnly) {
   const account = data.accounts?.[0];
@@ -186,8 +217,8 @@ function onePasswordItems(data, existing, currentOnly) {
     if (hasImportExtras(record, ["uuid", "favIndex", "createdAt", "updatedAt",
           "state", "categoryUuid", "overview", "details"]) ||
         hasImportExtras(info, ["title", "subtitle", "url", "urls", "tags", "ps", "pbe", "pgrng"]) ||
-        hasImportExtras(details, ["loginFields", "notesPlain", "passwordHistory"])) {
-      skip("Contains sections, attachments or other unsupported data");
+        hasImportExtras(details, ["loginFields", "notesPlain", "passwordHistory", "sections"])) {
+      skip("Contains attachments or other unsupported data");
       continue;
     }
     const fields = new Map();
@@ -238,6 +269,11 @@ function onePasswordItems(data, existing, currentOnly) {
       }
       sites.unshift({ url: primary, match: null });
     }
+    const custom = onePasswordFields(details.sections);
+    if (!custom) {
+      skip("Unsupported section or custom field");
+      continue;
+    }
     const history = details.passwordHistory;
     if (history != null && (!Array.isArray(history) || (history.length && (
       !password || history.some(change =>
@@ -252,7 +288,7 @@ function onePasswordItems(data, existing, currentOnly) {
     const item = {
       kind: "login", title, username, password, notes, tags, tag: tags[0] || "",
       sites, site: sites[0]?.url || "", favorite: record.favIndex > 0,
-      custom: [], updated: new Date().toISOString(),
+      custom, updated: new Date().toISOString(),
     };
     const conflict = match(item, i + 1);
     if (conflict) {
@@ -740,7 +776,7 @@ function reviewInterruption(run) {
 }
 
 const importCoverage = new Map([
-  ["1Password data", "Single Private vault only. Active logins with basic username and password fields, unlabeled websites, tags and notes. Sections are unsupported. Previous passwords never transfer."],
+  ["1Password data", "Single Private vault only. Active logins with basic username and password fields, unlabeled websites, tags and notes. Text and concealed fields use section titles as label prefixes. Previous passwords never transfer."],
   ["1Password", "1Password CSV covers Login and Password items only. Passkeys and linked items are absent. Rows with one-time codes are skipped."],
   ["Bitwarden", "CSV supports one website per login here. For multiple websites or supported custom fields, try a synthetic personal JSON export."],
   ["Bitwarden JSON", "Only personal logins and secure notes are supported. Attachments, passkeys and password histories are outside this import."],
