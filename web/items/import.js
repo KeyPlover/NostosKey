@@ -802,6 +802,46 @@ function recordNumbers(term) {
   return numbers;
 }
 
+// Advisory only. A matching account on a different path may be intentional.
+// Index ready rows by exact username and literal hostname. Keep values out of
+// the review labels and never compare passwords for this check.
+function accountOverlaps(ready, active) {
+  const users = new Map(), file = new Set(), vault = new Set();
+  for (const entry of ready) {
+    if (!exactUsername(entry, "")) continue;
+    const hosts = users.get(entry.username) || new Map();
+    for (const site of websites(entry)) {
+      const host = literalHostname(site);
+      if (!host) continue;
+      const rows = hosts.get(host) || new Set();
+      rows.add(entry);
+      hosts.set(host, rows);
+    }
+    users.set(entry.username, hosts);
+  }
+  for (const hosts of users.values())
+    for (const rows of hosts.values())
+      if (rows.size > 1) for (const entry of rows) file.add(entry);
+  for (const item of active) {
+    const hosts = users.get(item.username);
+    if (!hosts || !exactUsername(item, "")) continue;
+    for (const site of websites(item)) {
+      const host = literalHostname(site);
+      const rows = hosts.get(host);
+      if (!rows) continue;
+      for (const entry of rows) vault.add(entry);
+      hosts.delete(host);
+    }
+  }
+  const labels = new Map();
+  for (const entry of ready) {
+    if (vault.has(entry))
+      labels.set(entry, file.has(entry) ? "Similar login in vault and file" : "Similar login in vault");
+    else if (file.has(entry)) labels.set(entry, "Similar login in file");
+  }
+  return labels;
+}
+
 function selectionTotals(entries) {
   const totals = {
     "Logins": 0, "Secure notes": 0, "Websites": 0, "Tagged items": 0,
@@ -886,6 +926,7 @@ function openImport(run) {
             `<option value="${key}">${label}</option>`).join("")}
         </optgroup>
         <optgroup label="Check all ready items">
+          <option value="similar">Similar logins</option>
           <option value="reuse">Reused passwords</option>
           <option value="short">Passwords under 16 characters</option>
           <option value="http">HTTP websites</option>
@@ -955,6 +996,7 @@ function openImport(run) {
   }
   // Keep the reuse filter stable as users deselect a pair. Unlike the
   // selected counts, this snapshot covers every ready login in this file.
+  let similar = new Map();
   let reusedRows;
   function indexReuse() {
     const preview = pending.map(row => ({ ...row, id: Symbol() }));
@@ -979,6 +1021,7 @@ function openImport(run) {
   }
   function matchesKind(entry) {
     if (!kind.value) return true;
+    if (kind.value === "similar") return similar.has(entry);
     if (Object.hasOwn(importContents, kind.value)) return importContents[kind.value][1](entry);
     if (kind.value === "reuse")
       return reusedRows.has(entry) && (!reuseGroup.value || reusedRows.get(entry) === reuseGroup.value);
@@ -1148,6 +1191,7 @@ function openImport(run) {
     format.hidden = !mode;
     dialect.value = mode;
     const current = ++revision;
+    similar.clear();
     reusedRows = undefined;
     reuseGroup.replaceChildren();
     pending = [];
@@ -1193,6 +1237,7 @@ function openImport(run) {
       const result = importRows(text, items, mode, history === "current");
       historyChoice.hidden = !result.historyRecords?.size;
       pending = result.ready;
+      similar = accountOverlaps(pending, items);
       favorites.parentElement.hidden = !pending.some(entry => entry.favorite) ||
         pending.every(entry => entry.favorite);
       const tags = [...new Set(pending.flatMap(entry => itemTags(entry).length ? itemTags(entry) : [""]))].sort();
@@ -1237,6 +1282,8 @@ function openImport(run) {
         status.textContent += " Password differences found. Review skipped records.";
       if (result.skipped.some((row) => row.reason === detailConflict))
         status.textContent += " Item details differ. Review skipped records.";
+      if (similar.size)
+        status.textContent += ` Similar logins: ${similar.size} ready. These share an exact username and hostname with another ready or saved login. Review them before saving.`;
       const missing = pending.filter(entry => category(entry) === "empty").length;
       if (missing)
         status.textContent += ` No password in export for ${missing} ready login${missing === 1 ? "" : "s"}. Check the source before importing.`;
@@ -1259,6 +1306,7 @@ function openImport(run) {
             `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}${omitHistory ? " · Current password only" : ""}`,
           ),
         );
+        if (similar.has(entry)) label.append(" · " + similar.get(entry));
         label.append(document.createTextNode(""));
         options.append(label);
       }
@@ -1285,7 +1333,8 @@ function openImport(run) {
     if (!chosen.length) return;
     const hidden = options.querySelectorAll("label[hidden] input:checked").length;
     const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
-    if (chosen.length < 10 && !hidden && !withoutHistory) return saveSelection(chosen);
+    const overlaps = similar.size ? accountOverlaps(chosen, items).size : 0;
+    if (chosen.length < 10 && !hidden && !withoutHistory && !overlaps) return saveSelection(chosen);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1294,6 +1343,7 @@ function openImport(run) {
       <h2 id="confirm-title">Confirm import</h2>
       <p id="confirm-summary">You selected ${chosen.length} of ${pending.length} ready items for ${destination}.
         ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
+      ${overlaps ? `<p id="similar-warning">Similar logins in this selection: ${overlaps}. A matching username and hostname can represent different accounts. Saving creates separate entries.</p>` : ""}
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
       <details id="selected-records"><summary>Review selected records</summary>
         <p>Choose a record to return to its checkbox. Hidden records appear first. Opening one clears your filters.</p>
@@ -1304,7 +1354,7 @@ function openImport(run) {
       <button id="save-selection" class="primary">Import ${chosen.length} item${chosen.length === 1 ? "" : "s"}</button></div>
     </section>`);
     modal.setAttribute("aria-labelledby", "confirm-title");
-    modal.setAttribute("aria-describedby", "confirm-summary");
+    modal.setAttribute("aria-describedby", overlaps ? "confirm-summary similar-warning" : "confirm-summary");
     const back = $("#review-selection");
     back.onclick = () => {
       $("#confirm-import").remove();
@@ -1337,6 +1387,7 @@ function openImport(run) {
     };
   };
   async function saveSelection(chosen) {
+    similar.clear();
     pending = chosen;
     busy = true;
     input.value = "";

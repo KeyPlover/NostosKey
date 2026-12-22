@@ -310,9 +310,14 @@ def stock(browser, alice, click_action):
                 "name": "sample.csv",
                 "mimeType": "text/csv",
                 "buffer": ("Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n"
-                           f"Sample login,https://example.test,trial,{secret},,1,0,Demo,Sample").encode(),
+                           f"Sample login,https://alternate.test/other,alice@keyplover.test,{secret},,1,0,Demo,Sample").encode(),
             })
+            frame.locator("#choose-import summary").click()
+            frame.locator("#import-kind").select_option("similar")
+            assert "Similar login in vault" in frame.locator("#import-options label:visible").inner_text()
             frame.locator(".migration .primary").click()
+            frame.locator("#similar-warning").wait_for(timeout=5000)
+            frame.locator("#save-selection").click()
             frame.get_by_role("heading", name="Sample login").wait_for(timeout=6000)
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
@@ -932,6 +937,23 @@ def preview(browser, base):
                 assert page.locator("#import-options label:visible").count() == 1
         assert len(requests) == before_samples
         page.locator("#csv").set_input_files({
+            "name": "overlap.csv", "mimeType": "text/csv",
+            "buffer": (b"Account,Login Name,Password,Web Site,Comments\n"
+                       b"One,trial,,https://demo.test/path,\n"
+                       b"Two,trial,,https://DEMO.test:443/other,\n"
+                       b"Three,Trial,,https://demo.test,\n"
+                       b"Four,trial,,https://sub.demo.test,"),
+        })
+        page.locator("#choose-import summary").click()
+        page.locator("#import-kind").select_option("similar")
+        assert page.locator("#import-options label:visible").count() == 2
+        page.locator("#only-matches").click()
+        page.locator(".migration .primary").click()
+        assert "selection: 2" in page.locator("#similar-warning").inner_text()
+        assert "demo.test" not in page.locator("#confirm-import").inner_text()
+        page.locator("#review-selection").click()
+        assert len(requests) == before_samples
+        page.locator("#csv").set_input_files({
             "name": "groups.csv",
             "mimeType": "text/csv",
             "buffer": (b"Account,Login Name,Password,Web Site,Comments\n"
@@ -1218,6 +1240,10 @@ def preview(browser, base):
         open_import()
         page.locator(".samples").get_by_role("button", name="KeePass").click()
         page.locator(".migration .primary").click()
+        # Both demos intentionally use the same test account and host.
+        assert "selection: 1" in page.locator("#similar-warning").inner_text()
+        assert page.evaluate("window.writes") == 2
+        page.locator("#save-selection").click()
         page.get_by_text("Only 0 of 1 items matched", exact=False).wait_for()
         assert "synthetic-mismatch" not in page.locator("dialog").text_content()
         page.locator("#review-import").click()
