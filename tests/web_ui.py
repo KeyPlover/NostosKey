@@ -90,7 +90,16 @@ def stock(browser, alice, click_action):
             assert sample.evaluate("e => e === document.activeElement")
             sample.press("Enter")
             frame.locator("#choose-import summary").wait_for()
+            frame.locator("#preview-only").click()
+            assert frame.locator(".migration .primary").is_hidden()
+            frame.locator("#preview-selection").click()
+            assert not frame.locator("#save-selection").count()
             alice.keyboard.press("Escape")
+            frame.locator("#clear-export").click()
+            assert frame.locator("#rehearsal-notice").is_visible()
+            sample.click()
+            frame.locator("#preview-selection").click()
+            frame.get_by_role("button", name="Close preview", exact=True).click()
             start.get_by_role("button", name="Create a login").click()
             frame.locator("#title").wait_for()
             alice.keyboard.press("Escape")
@@ -1274,6 +1283,11 @@ def preview(browser, base):
             totals = page.locator("#import-coverage dd").all_inner_texts()
             if source == "KeePassXC":
                 review = page.locator("#preview-selection")
+                for _ in range(4):
+                    review.click()
+                    page.keyboard.press("Escape")
+                    assert review.evaluate("e => e === document.activeElement")
+                    assert page.locator("#import-options input:checked").count() == 2
                 review.click()
                 assert page.locator("#selected-records").evaluate("e => e.open")
                 assert page.locator("#selected-records li").count() == 2

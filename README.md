@@ -61,6 +61,8 @@ Unlock the personal vault and choose **Try a sample import** in an empty vault o
 
 Compare the preview with the original synthetic vault as well as the file. [1Password CSV](https://support.1password.com/export/) leaves out custom fields, security questions and linked items. [Bitwarden exports](https://bitwarden.com/help/export-your-data/) leave out trash and Sends. Its CSV also omits cards, identities, passkeys and SSH keys. These omissions cannot appear in the skipped count.
 
+For a read-only rehearsal, choose **Disable saving for this preview**. You can compare records against the unlocked vault, adjust your selection and review the list. Saving stays off across samples, file changes and **Clear preview**. Close the dialog and reopen **Import items** to start a new import with saving enabled.
+
 Choose **Clear preview** to discard the current import selection, filters and file choice without closing the dialog. This leaves saved items and the original file alone. Remove any plaintext test export from disk separately.
 
 Use commas as CSV separators. If your exporter uses tabs or semicolons, choose comma-separated output in the source application. Replacing separators throughout the file could change passwords and notes.

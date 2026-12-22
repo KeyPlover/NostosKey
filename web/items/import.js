@@ -1068,7 +1068,7 @@ function concealImportUsers() {
   for (const name of document.querySelectorAll("#import-options bdi")) name.textContent = "";
 }
 
-function openImport(run, focusSamples = false) {
+function openImport(run, focusSamples = false, rehearsal = false) {
   conceal();
   $("aside").classList.remove("open");
   modal.setAttribute("aria-labelledby", "import-title");
@@ -1078,6 +1078,8 @@ function openImport(run, focusSamples = false) {
     <p>1Password, Bitwarden, KeePass or KeePassXC CSV, Bitwarden personal JSON or standalone 1Password export.data. UTF-8 · 500 items · 2 MiB.</p>
     <p>Use invented data only. Exports are readable in plain text. Remove the test file afterwards.</p>
     <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "The file stays here. Your server receives encrypted contents and metadata such as item type and favorite status when you save."}</p>
+    <button class="border" id="preview-only" type="button">Disable saving for this preview</button>
+    <p id="rehearsal-notice" tabindex="-1" hidden>Preview only · Saving is off. Close and reopen Import items to enable saving.</p>
     <div class="samples" role="group" aria-label="Try a sample export">
       <span>Try a sample</span>
       <button data-format="1Password">1Password CSV</button><button>1Password data</button>
@@ -1525,6 +1527,19 @@ function openImport(run, focusSamples = false) {
       (next || visible.at(-1) || stateFilter).focus();
     }
   };
+  const previewLock = $("#preview-only");
+  function disableSaving() {
+    rehearsal = true;
+    previewLock.hidden = submit.hidden = true;
+    $("#rehearsal-notice").hidden = false;
+    previewSelection.textContent = "Review selection";
+  }
+  if (rehearsal) disableSaving();
+  previewLock.onclick = () => {
+    if (busy || run !== generation) return;
+    disableSaving();
+    $("#rehearsal-notice").focus();
+  };
   const clearExport = $("#clear-export");
   clearExport.onclick = () => {
     if (busy || run !== generation) return;
@@ -1533,7 +1548,7 @@ function openImport(run, focusSamples = false) {
     revision++;
     input.value = "";
     pending = [];
-    openImport(run);
+    openImport(run, false, rehearsal);
   };
   input.onchange = () => review(input.files[0]);
   splitTags.onchange = () => review(input.files[0], false, "", "", splitTags.checked);
@@ -1812,6 +1827,7 @@ function openImport(run, focusSamples = false) {
   previewSelection.onclick = () => reviewSelection(true);
   submit.onclick = () => reviewSelection(false);
   function reviewSelection(previewOnly) {
+    if (rehearsal && !previewOnly) return;
     if (busy || submit.disabled || !pending.length || run !== generation || $("#confirm-import")) return;
     concealImportUsers();
     const boxes = options.querySelectorAll("input");
@@ -1832,9 +1848,9 @@ function openImport(run, focusSamples = false) {
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
-    const destination = vault.preview ? "this temporary preview" : "your personal vault";
+    const destination = rehearsal ? "local review" : vault.preview ? "this temporary preview" : "your personal vault";
     modal.insertAdjacentHTML("beforeend", `<section class="migration" id="confirm-import">
-      <h2 id="confirm-title">Confirm import</h2>
+      <h2 id="confirm-title">${rehearsal ? "Preview only" : "Confirm import"}</h2>
       <p id="confirm-summary">You selected ${chosen.length} of ${pending.length} ready items for ${destination}.
         ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
       ${overlaps ? `<p id="similar-warning">Similar logins in this selection: ${overlaps}. A matching username and hostname can represent different accounts. Saving creates separate entries.</p>` : ""}
@@ -1842,16 +1858,16 @@ function openImport(run, focusSamples = false) {
         ? "KeePass classic turns each pair of backslashes into one backslash."
         : "Standard CSV keeps both backslashes in a pair."} This also applies to passwords. Check the original export format before saving.</p>` : ""}
       ${separated ? "<p>Commas in the Tags column will separate tags. Go back if a comma belongs inside a tag.</p>" : ""}
-      ${tagged.tag ? `<p id="batch-summary">Adding “<bdi>${esc(tagged.tag)}</bdi>” to ${tagged.added} selected login${tagged.added === 1 ? "" : "s"}. Existing tags and secure notes stay unchanged.</p>` : ""}
-      ${masked ? `<p id="mask-summary">Saving ${masked} custom text field${masked === 1 ? "" : "s"} as hidden. Values will be masked until revealed.</p>` : ""}
+      ${tagged.tag ? `<p id="batch-summary">${rehearsal ? "Would add" : "Adding"} “<bdi>${esc(tagged.tag)}</bdi>” to ${tagged.added} selected login${tagged.added === 1 ? "" : "s"}. Existing tags and secure notes stay unchanged.</p>` : ""}
+      ${masked ? `<p id="mask-summary">${rehearsal ? "Would save" : "Saving"} ${masked} custom text field${masked === 1 ? "" : "s"} as hidden. Values will be masked until revealed.</p>` : ""}
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
       <details id="selected-records" ${previewOnly ? "open" : ""}><summary>Review selected records</summary>
         <p>Choose a record to return to its checkbox. Hidden records appear first. Opening one clears your filters.</p>
         <ul></ul>
       </details>
-      <p>Saving creates individual items. Stopping later keeps completed saves.</p>
+      <p>${rehearsal ? "Saving is disabled for this preview. Nothing will be imported." : "Saving creates individual items. Stopping later keeps completed saves."}</p>
       <div class="actions"><button id="review-selection" class="border">Back to selection</button>
-      <button id="save-selection" class="primary">Import ${chosen.length} item${chosen.length === 1 ? "" : "s"}</button></div>
+      ${rehearsal ? '<button data-a="cancel">Close preview</button>' : `<button id="save-selection" class="primary">Import ${chosen.length} item${chosen.length === 1 ? "" : "s"}</button>`}</div>
     </section>`);
     modal.setAttribute("aria-labelledby", "confirm-title");
     modal.setAttribute("aria-describedby", overlaps ? "confirm-summary similar-warning" : "confirm-summary");
@@ -1879,6 +1895,7 @@ function openImport(run, focusSamples = false) {
       records.append(row);
     }
     back.focus();
+    if (rehearsal) return;
     $("#save-selection").onclick = () => {
       if (busy || run !== generation || !back.isConnected) return;
       modal.setAttribute("aria-labelledby", "import-title");
@@ -1887,6 +1904,7 @@ function openImport(run, focusSamples = false) {
     };
   }
   async function saveSelection(chosen, positions) {
+    if (rehearsal) return;
     similar.clear();
     const unchecked = pending.length - chosen.length;
     pending = chosen;

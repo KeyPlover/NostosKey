@@ -1272,6 +1272,15 @@ function keepEditing() {
   form.hidden = false;
   (form.elements.namedItem(form.dataset.lastField) || $("#title") || $("#notes")).focus();
 }
+// Handle keyboard navigation within review before the browser requests
+// dialog closure. Repeated native cancel events can be non-cancelable.
+modal.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+  const back = $("#review-selection");
+  if (!back && !(event.repeat && $("#choose-import"))) return;
+  event.preventDefault();
+  if (!busy && !event.repeat) back?.click();
+});
 modal.addEventListener("cancel", (event) => {
   event.preventDefault();
   if (busy) return;
