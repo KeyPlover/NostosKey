@@ -69,6 +69,17 @@ aside [data-view="star"] svg,
   color: #f7b348;
   fill: currentColor;
 }
+aside button.navtag[hidden] { display: none }
+#tag-search {
+  width: calc(100% - 16px);
+  margin: 0 8px 6px;
+  padding: 6px 9px;
+  color: inherit;
+  background: #272a31;
+  border: 1px solid #50535b;
+  border-radius: 6px;
+}
+#tag-count:not(:empty) { display: block; padding: 3px 10px 6px; color: #bec6d3 }
 aside button.navtag svg {
   color: #68cbb0;
 }

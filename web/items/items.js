@@ -430,13 +430,47 @@ function shell() {
   ${nav("short", "key", "Short passwords", items.filter(shortPassword).length)}
   ${nav("missing", "key", "No password", items.filter(missingPassword).length)}
   ${nav("http", "globe", "HTTP websites", items.filter(hasHttp).length)}
-  <p class="navlabel">Tags</p>${tags.map((t) => nav("tag:" + t, "tag", t, counts.get(t))).join("")}
+  <p class="navlabel">Tags</p>
+  ${tags.length >= 4 ? `<input type="search" id="tag-search" aria-label="Filter tags" placeholder="Filter tags" spellcheck="false" autocomplete="off" maxlength="100">
+  <small role="status" id="tag-count"></small>` : ""}
+  ${tags.map((t) => nav("tag:" + t, "tag", t, counts.get(t))).join("")}
   ${untagged || view === "untagged" ? nav("untagged", "tag", "Untagged", untagged) : ""}</div>
   ${vault.preview ? '<div class="previewLabel"><b>Local preview</b>Synthetic items only. Reload to reset your changes.</div>' : ""}
   <button data-a="import">${icon("plus")}Import items</button>
   <button data-a="lock">${icon("lock")}Lock vault</button></aside>
   <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><select id="sort-order" aria-label="Sort by last update or title">${options(orders, order)}</select></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
   list();
+  const filter = $("#tag-search");
+  if (!filter) return;
+  const buttons = [...document.querySelectorAll("aside .navtag")];
+  filter.oninput = () => {
+    const term = filter.value.trim().toLowerCase();
+    let count = 0;
+    for (const button of buttons) {
+      button.hidden = !button.querySelector(".navtext").textContent.toLowerCase().includes(term);
+      if (!button.hidden) count++;
+    }
+    $("#tag-count").textContent = !term ? "" : count ? `${count} of ${buttons.length}` : "No matching tags";
+  };
+  filter.onkeydown = event => {
+    if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key === "Escape" && filter.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      filter.value = "";
+      filter.oninput();
+    }
+    const matches = buttons.filter(button => !button.hidden);
+    if (event.key === "ArrowDown" && matches.length) {
+      event.preventDefault();
+      matches[0].focus();
+    }
+    if (event.key === "Enter" && matches.length === 1 && !busy) {
+      event.preventDefault();
+      matches[0].click();
+      $(".search input").focus();
+    }
+  };
 }
 function resetTimer() {
   clearTimeout(idle);
@@ -934,6 +968,7 @@ document.addEventListener("click", async (e) => {
   resetTimer();
   const button = e.target.closest("[data-a]");
   if (!button) {
+    if (e.target.closest("#tag-search")) return;
     $("aside")?.classList.remove("open");
     return;
   }

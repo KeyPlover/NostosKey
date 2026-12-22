@@ -561,7 +561,21 @@ def preview(browser, base):
         assert page.evaluate("window.testCopy") == "Synthetic note body"
         page.reload()
         page.locator(".item").first.wait_for()
-        search = page.locator("input[type=search]")
+        if width < 830:
+            page.locator('header [data-a="menu"]').click()
+        tag_search = page.locator("#tag-search")
+        tag_search.click()
+        tag_search.fill("absent")
+        page.get_by_text("No matching tags").wait_for()
+        tag_search.press("Escape")
+        assert page.locator(".navtag:visible").count() == 4
+        tag_search.fill("DeSi")
+        tag_search.press("Enter")
+        assert page.locator(".item").count() == 2
+        if width < 830:
+            page.locator('header [data-a="menu"]').click()
+        page.locator('[data-view="vault"]').click()
+        search = page.locator(".search input")
         rows = page.locator(".item")
         search.press("ArrowDown")
         assert rows.first.evaluate("e => e === document.activeElement")

@@ -152,4 +152,6 @@ In the item editor, choose **Text field** for a visible value or **Hidden field*
 
 ### Organize a personal item
 
+With four or more tags, use **Filter tags** in the sidebar to narrow the list by part of a name or an imported folder path. Press **Enter** to open a single match, **↓** to focus the first match or **Escape** to clear the filter. This searches tag names locally and leaves the main results alone until you choose a tag.
+
 Choose **Add another tag** in the editor to assign an item to multiple groups. Select a tag on an item to see all matching entries, or use the Tag search filter. New items started from a tag view inherit that tag. Removing a tag from an item leaves other entries unchanged.
