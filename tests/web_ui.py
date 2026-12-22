@@ -465,7 +465,7 @@ def stock(browser, alice, click_action):
             frame.locator("#batch-tag").select_option(":Nested/Demo")
             frame.locator("#import-filter").select_option("favorite")
             assert "Private demo login" in frame.locator(".item").inner_text()
-            for check in ("multiSite", "multiTag", "textField", "hiddenField"):
+            for check in ("loginNotes", "multiline", "multiSite", "multiTag", "textField", "hiddenField"):
                 frame.locator("#import-filter").select_option(check)
                 assert "Private demo login" in frame.locator(".item").inner_text()
             frame.locator('[data-view="vault"]').click()
@@ -1093,6 +1093,11 @@ def preview(browser, base):
             if source == "KeePassXC":
                 assert totals[:4] == ["2", "0", "2", "2"]
                 page.locator("#choose-import summary").click()
+                page.locator("#import-kind").select_option("loginNotes")
+                assert page.locator("#import-options label:visible").count() == 2
+                page.locator("#import-kind").select_option("multiline")
+                assert "Work demo" in page.locator("#import-options label:visible").inner_text()
+                assert page.locator("#import-options input:checked").count() == 2
                 page.locator("#import-tag").select_option(label="Tag · Root/Work")
                 assert "Work demo" in page.locator("#import-options label:visible").inner_text()
                 assert "Line one" not in page.locator("dialog").inner_html()
@@ -1103,6 +1108,10 @@ def preview(browser, base):
                 page.locator("#choose-import summary").click()
                 page.locator("#import-kind").select_option("note")
                 assert "3. Private note demo" in page.locator("#import-options label:visible").inner_text()
+                page.locator("#import-kind").select_option("multiline")
+                assert "Private note demo" in page.locator("#import-options label:visible").inner_text()
+                page.locator("#import-kind").select_option("loginNotes")
+                assert "Private login demo" in page.locator("#import-options label:visible").inner_text()
                 assert "Notebook and charger" not in page.locator("dialog").inner_html()
                 for check in ("noSite", "noUsername"):
                     page.locator("#import-kind").select_option(check)

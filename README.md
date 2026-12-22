@@ -70,6 +70,8 @@ For Bitwarden JSON, select **Website match rules** in **Choose items** to see lo
 
 Select **Tag and subtags** under **Choose items** or in vault search. Enter `Work` to match both `Work` and `Work/Team`, including secondary tags, while excluding `Workshop`. Matching ignores case. Enter `Work/` for descendants of that path. The source paths remain ordinary tags. The exact tag dropdown still selects a single tag.
 
+**Review notes.** Choose **Logins with notes** to find logins with attached text. **Multiline notes** includes both logins and secure notes with line breaks. These filters work in **Choose items** and **Last import**. The preview keeps note text out of the results. Try the KeePassXC sample to compare the two filters.
+
 Under **Choose items**, search by **Title**, **Username**, **Field name** or **Exact hostname**. Choose **Field name** with an empty search to find all items with custom fields. Enter words in any order to search their labels, including imported section names. Try `demo.test` with a built-in sample. Hostname search includes secondary addresses, skips regular expression rules and never contacts the website. Passwords, notes and custom field values stay out of search. Check the selection count before confirming.
 
 **Bitwarden JSON or 1Password export.data with password history.** For a synthetic login with a current password and previous passwords, choose **Review current passwords only**. Changing this option clears the selection. Check the desired items again and confirm that previous passwords will be omitted. Other unsupported entries stay excluded. The next file starts with the default skip setting.
