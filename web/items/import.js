@@ -6,10 +6,11 @@ const importGuidance = new Map([
   ["encoding", "Choose a UTF-8 export. Check the encoding in the source application."],
   ["archive", "Archives such as 1PUX, KDBX and ZIP are unsupported. Try a synthetic CSV sample instead."],
   ["encrypted", "Encrypted JSON is unsupported. Try the Bitwarden sample without exporting your vault."],
+  ["private", "Choose one 1Password account with a single Private vault."],
   ["shared", "Shared exports are unsupported. Choose a personal test vault."],
   ["header", "Unrecognized CSV columns. Keep the original header row from a supported exporter."],
   ["columns", "The number of CSV fields differs from the header. Check quoting and separators."],
-  ["json", "Cannot read this JSON. Choose an intact Bitwarden personal export."],
+  ["json", "Cannot read this JSON. Choose Bitwarden personal JSON or 1Password export.data."],
 ]);
 
 class ImportProblem extends Error {
@@ -127,9 +128,121 @@ function importLimit({ title, username, password, site, notes, tag }) {
   return "";
 }
 
+const validImportText = (s, max, multiline = false) =>
+  typeof s === "string" &&
+  s.length <= max &&
+  !/[\0\uD800-\uDFFF]/u.test(s) &&
+  (multiline || !/[\r\n]/.test(s));
+const hasImportExtras = (object, allowed) =>
+  Object.entries(object).some(
+    ([key, value]) =>
+      !allowed.includes(key) &&
+      value != null &&
+      value !== "" &&
+      !(Array.isArray(value) && !value.length),
+  );
+
+// Standalone export.data only. Never unpack archives or combine vaults.
+function onePasswordItems(data, existing) {
+  const account = data.accounts?.[0];
+  const vault = account?.vaults?.[0];
+  if (!Array.isArray(data.accounts) || data.accounts.length !== 1 ||
+      !Array.isArray(account?.vaults) || account.vaults.length !== 1 ||
+      vault?.attrs?.type !== "P" || !Array.isArray(vault.items) ||
+      hasImportExtras(data, ["accounts"]) ||
+      hasImportExtras(account, ["attrs", "vaults"]) ||
+      hasImportExtras(vault, ["attrs", "items"]))
+    throw new ImportProblem("private");
+  if (!vault.items.length) throw new ImportProblem("empty");
+  if (vault.items.length > 500) throw new ImportProblem("count");
+  const match = importMatches(existing);
+  const result = {
+    source: "1Password data", ready: [], skipped: [], duplicates: 0, unsupported: 0,
+  };
+  for (const [i, record] of vault.items.entries()) {
+    const skip = reason => {
+      result.skipped.push({ record: i + 1, reason });
+      result.unsupported++;
+    };
+    const info = record?.overview;
+    const details = record?.details;
+    if (record?.categoryUuid !== "001" || record.state !== "active" ||
+        !info || !Array.isArray(details?.loginFields)) {
+      skip("Expected an active login with form fields");
+      continue;
+    }
+    if (hasImportExtras(record, ["uuid", "favIndex", "createdAt", "updatedAt",
+          "state", "categoryUuid", "overview", "details"]) ||
+        hasImportExtras(info, ["title", "subtitle", "url", "urls", "tags", "ps", "pbe", "pgrng"]) ||
+        hasImportExtras(details, ["loginFields", "notesPlain"])) {
+      skip("Contains sections, history, attachments or other unsupported data");
+      continue;
+    }
+    const fields = new Map();
+    for (const field of details.loginFields) {
+      const key = field?.designation;
+      const types = key === "username" ? ["T", "E", "TEL"] : ["P"];
+      if (!["username", "password"].includes(key) || fields.has(key) ||
+          !types.includes(field.fieldType ?? field.type) ||
+          (field.type != null && !types.includes(field.type)) ||
+          typeof field.value !== "string" ||
+          hasImportExtras(field, ["id", "name", "fieldType", "type", "designation", "value"]))
+        break;
+      fields.set(key, field.value);
+    }
+    if (!fields.size || fields.size !== details.loginFields.length) {
+      skip("Ambiguous or unsupported form fields");
+      continue;
+    }
+    const title = info.title, notes = details.notesPlain ?? "";
+    const username = fields.get("username") ?? "", password = fields.get("password") ?? "";
+    const limit = importLimit({ title, username, password, notes });
+    if (limit || !validImportText(title, 100) || !title.trim() ||
+        !validImportText(notes, 2000, true) || !validImportText(username, 180) ||
+        !validImportText(password, 256) || (!username && !password) ||
+        !Number.isSafeInteger(record.favIndex) || record.favIndex < 0) {
+      skip(limit || "Unsupported login value");
+      continue;
+    }
+    const tags = info.tags ?? [];
+    if (!Array.isArray(tags) || tags.length > 32 || new Set(tags).size !== tags.length ||
+        tags.some(tag => !validImportText(tag, 40) || !tag.trim())) {
+      skip("Expected up to 32 distinct tags of up to 40 characters");
+      continue;
+    }
+    const primary = info.url ?? "", urls = info.urls ?? [];
+    if (!validImportText(primary, 500) || (primary && !primary.trim()) ||
+        !Array.isArray(urls) || urls.length > 32 ||
+        urls.some(u => !validImportText(u?.url, 500) || !u.url.trim() ||
+          hasImportExtras(u, ["url"]))) {
+      skip("Invalid or labeled websites");
+      continue;
+    }
+    const sites = urls.map(({ url }) => ({ url, match: null }));
+    if (primary && primary !== sites[0]?.url) {
+      if (sites.length === 32 || sites.some(s => s.url === primary)) {
+        skip("Too many websites or inconsistent primary website");
+        continue;
+      }
+      sites.unshift({ url: primary, match: null });
+    }
+    const item = {
+      kind: "login", title, username, password, notes, tags, tag: tags[0] || "",
+      sites, site: sites[0]?.url || "", favorite: record.favIndex > 0,
+      custom: [], updated: new Date().toISOString(),
+    };
+    const conflict = match(item, i + 1);
+    if (conflict) {
+      result.skipped.push({ record: i + 1, ...conflict });
+      result.duplicates++;
+    } else result.ready.push(item);
+  }
+  return result;
+}
+
 // Accept plain personal exports only. Discard source IDs and report unsupported
 // records without disclosing any source values or user-defined field names.
-function bitwardenItems(text, existing, currentOnly) {
+function jsonItems(text, existing, currentOnly) {
   let data;
   try {
     data = JSON.parse(text);
@@ -138,6 +251,7 @@ function bitwardenItems(text, existing, currentOnly) {
   }
   if (data?.encrypted === true) throw new ImportProblem("encrypted");
   if (data?.organizationId || data?.collections?.length) throw new ImportProblem("shared");
+  if (data && Object.hasOwn(data, "accounts")) return onePasswordItems(data, existing);
   if (data?.items?.length > 500 || data?.folders?.length > 500)
     throw new ImportProblem("count");
   if (Array.isArray(data?.items) && !data.items.length)
@@ -148,30 +262,17 @@ function bitwardenItems(text, existing, currentOnly) {
     !Array.isArray(data.folders)
   )
     throw new ImportProblem("json");
-  const valid = (s, max, multiline = false) =>
-    typeof s === "string" &&
-    s.length <= max &&
-    !/[\0\uD800-\uDFFF]/u.test(s) &&
-    (multiline || !/[\r\n]/.test(s));
   const folders = new Map();
   for (const folder of data.folders) {
     if (
-      !valid(folder?.id, 128) ||
+      !validImportText(folder?.id, 128) ||
       !folder.id ||
       folders.has(folder.id) ||
-      !valid(folder.name, 1024)
+      !validImportText(folder.name, 1024)
     )
       throw Error();
     folders.set(folder.id, folder.name);
   }
-  const hasExtras = (object, allowed) =>
-    Object.entries(object).some(
-      ([key, value]) =>
-        !allowed.includes(key) &&
-        value != null &&
-        value !== "" &&
-        !(Array.isArray(value) && !value.length),
-    );
   const match = importMatches(existing);
   const result = {
     source: "Bitwarden JSON",
@@ -195,7 +296,7 @@ function bitwardenItems(text, existing, currentOnly) {
       Array.isArray(payload) ||
       (note &&
         ((payload.type !== undefined && payload.type !== 0) ||
-          hasExtras(payload, ["type"])))
+          hasImportExtras(payload, ["type"])))
     ) {
       skip("Unsupported item type or format");
       continue;
@@ -219,13 +320,13 @@ function bitwardenItems(text, existing, currentOnly) {
       note || !login.password || history.some(change =>
         typeof change?.password !== "string" ||
         (change.lastUsedDate != null && typeof change.lastUsedDate !== "string") ||
-        hasExtras(change, ["password", "lastUsedDate"]))
+        hasImportExtras(change, ["password", "lastUsedDate"]))
     )))) {
       skip("Unsupported password history");
       continue;
     }
     if (
-      hasExtras(record, [
+      hasImportExtras(record, [
         "passwordHistory",
         "id",
         "type",
@@ -239,7 +340,7 @@ function bitwardenItems(text, existing, currentOnly) {
         "revisionDate",
         "reprompt",
       ]) ||
-      hasExtras(login, ["username", "password", "uris", "passwordRevisionDate"])
+      hasImportExtras(login, ["username", "password", "uris", "passwordRevisionDate"])
     ) {
       skip("Additional populated fields or history");
       continue;
@@ -251,11 +352,11 @@ function bitwardenItems(text, existing, currentOnly) {
       custom.some(
         (f) =>
           ![0, 1].includes(f?.type) ||
-          !valid(f.name, 80) ||
+          !validImportText(f.name, 80) ||
           !f.name.trim() ||
           ["KeyPlover template", "KeyPlover tag"].includes(f.name.trim()) ||
-          !valid(f.value ?? "", 500) ||
-          hasExtras(f, ["name", "value", "type"]),
+          !validImportText(f.value ?? "", 500) ||
+          hasImportExtras(f, ["name", "value", "type"]),
       )
     ) {
       skip("Unsupported custom field");
@@ -273,12 +374,12 @@ function bitwardenItems(text, existing, currentOnly) {
       continue;
     }
     if (
-      !valid(title, 100) ||
+      !validImportText(title, 100) ||
       !title.trim() ||
-      !valid(username, 180) ||
-      !valid(password, 256) ||
-      !valid(notes, 2000, true) ||
-      !valid(tag, 40) ||
+      !validImportText(username, 180) ||
+      !validImportText(password, 256) ||
+      !validImportText(notes, 2000, true) ||
+      !validImportText(tag, 40) ||
       typeof (record.favorite ?? false) !== "boolean"
     ) {
       skip("Unsupported field value, length or folder");
@@ -296,9 +397,9 @@ function bitwardenItems(text, existing, currentOnly) {
     if (
       uris.some(
         (u) =>
-          !valid(u?.uri, 500) ||
+          !validImportText(u?.uri, 500) ||
           !u.uri.trim() ||
-          hasExtras(u, ["uri", "match"]) ||
+          hasImportExtras(u, ["uri", "match"]) ||
           (u.match != null && ![0, 1, 2, 3, 4, 5].includes(u.match)),
       )
     ) {
@@ -352,7 +453,7 @@ function importRows(text, existing, dialect = "", currentOnly = false) {
   const classic = dialect === "classic";
   if (classicEscapes(text) ? !["classic", "standard"].includes(dialect) : dialect)
     throw Error();
-  if (text.trimStart().startsWith("{")) return bitwardenItems(text, existing, currentOnly);
+  if (text.trimStart().startsWith("{")) return jsonItems(text, existing, currentOnly);
   const rows = [];
   let row = [],
     value = "",
@@ -603,6 +704,7 @@ function reviewInterruption(run) {
 }
 
 const importCoverage = new Map([
+  ["1Password data", "Single Private vault only. Active logins with basic username and password fields, unlabeled websites, tags and notes. Sections and password history are unsupported."],
   ["1Password", "1Password CSV covers Login and Password items only. Passkeys and linked items are absent. Rows with one-time codes are skipped."],
   ["Bitwarden", "CSV supports one website per login here. For multiple websites or supported custom fields, try a synthetic personal JSON export."],
   ["Bitwarden JSON", "Only personal logins and secure notes are supported. Attachments, passkeys and password histories are outside this import."],
@@ -643,14 +745,14 @@ function openImport(run) {
   if (interruptedImport) return reviewInterruption(run);
   modal.innerHTML = `<section class="migration">
     <h2 id="import-title">Import items</h2>
-    <p>1Password, Bitwarden, KeePass or KeePassXC CSV, or Bitwarden personal JSON. UTF-8 · 500 items · 2 MiB.</p>
+    <p>1Password, Bitwarden, KeePass or KeePassXC CSV, Bitwarden personal JSON or standalone 1Password export.data. UTF-8 · 500 items · 2 MiB.</p>
     <p>Use invented data only. Exports are readable in plain text. Remove the test file afterwards.</p>
     <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "The file stays here. Your server receives encrypted contents and metadata such as item type and favorite status when you save."}</p>
     <div class="samples" role="group" aria-label="Try a sample export">
       <span>Try a sample</span>
       <button>1Password</button><button>Bitwarden</button><button>KeePass</button>
     </div>
-    <label for="csv">Or choose a test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,application/json">
+    <label for="csv">Or choose a test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,.data,application/json">
     <div id="csv-format" hidden>
       <label for="csv-dialect">How was this KeePass file exported?</label>
       <select id="csv-dialect">
@@ -867,7 +969,7 @@ function openImport(run) {
       if (label.lastChild.data !== hint) label.lastChild.data = hint;
       label.hidden = !matchesTerm(entry, label.firstElementChild) ||
         (favorites.checked && !entry.favorite) ||
-        (filterTag && (entry.tag || "") !== tagFilter.value.slice(1)) ||
+        (filterTag && !(itemTags(entry).length ? itemTags(entry) : [""]).includes(tagFilter.value.slice(1))) ||
         !matchesKind(entry);
       if (!label.hidden) shown++;
       else if (label.firstElementChild.checked) hiddenSelected++;
@@ -992,7 +1094,7 @@ function openImport(run) {
       pending = result.ready;
       favorites.parentElement.hidden = !pending.some(entry => entry.favorite) ||
         pending.every(entry => entry.favorite);
-      const tags = [...new Set(pending.map(entry => entry.tag || ""))].sort();
+      const tags = [...new Set(pending.flatMap(entry => itemTags(entry).length ? itemTags(entry) : [""]))].sort();
       if (tags.length > 1) {
         tagFilter.append(new Option("All tags and folders", ""));
         for (const tag of tags)

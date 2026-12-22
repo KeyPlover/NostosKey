@@ -412,3 +412,71 @@ test("current-only JSON import requires explicit consent and discards previous v
   assert.doesNotMatch(JSON.stringify(result), /omitted|lastUsedDate|passwordHistory/);
   assert.equal(parse(source, result.ready, "", true).duplicates, 1);
 });
+
+function privateExport(items, type = "P") {
+  return JSON.stringify({ accounts: [{ vaults: [{ attrs: { type }, items }] }] });
+}
+function demoLogin() {
+  return {
+    categoryUuid: "001", state: "active", favIndex: 2,
+    overview: {
+      title: "Synthetic", url: "https://demo.test", tags: ["A", "B/C"],
+      urls: [{ url: "https://demo.test", label: "" }, { url: "https://other.test" }],
+    },
+    details: {
+      notesPlain: "one\ntwo", passwordHistory: [], sections: [],
+      loginFields: [
+        { type: "E", designation: "username", value: "trial" },
+        { fieldType: "P", designation: "password", value: " demonstration " },
+      ],
+    },
+  };
+}
+
+test("1Password data preserves private login details and checks all tags", () => {
+  const login = demoLogin();
+  const result = parse(privateExport([login, login]), []);
+  assert.equal(result.duplicates, 1);
+  const [item] = result.ready;
+  assert.equal(item.sites.length, 2);
+  assert.equal(item.sites[1].url, "https://other.test");
+  assert.equal(item.tags.join(","), "A,B/C");
+  assert.equal(item.favorite, true);
+  assert.equal(item.password, " demonstration ");
+  assert.equal(item.notes, "one\ntwo");
+  login.overview.tags.pop();
+  const conflict = parse(privateExport([login]), result.ready);
+  assert.equal(conflict.ready.length, 0);
+  assert.match(conflict.skipped[0].reason, /different details/);
+});
+
+test("1Password data never merges vaults or imports ambiguous or partial logins", () => {
+  for (const type of ["U", "E", null])
+    assert.throws(() => parse(privateExport([demoLogin()], type), []), { code: "private" });
+  const data = JSON.parse(privateExport([demoLogin()]));
+  data.accounts[0].vaults.push(data.accounts[0].vaults[0]);
+  assert.throws(() => parse(JSON.stringify(data), []), { code: "private" });
+  assert.throws(() => parse(privateExport(Array(501).fill(demoLogin())), []), { code: "count" });
+  const bad = [
+    i => i.state = "archived",
+    i => i.categoryUuid = "002",
+    i => i.overview.tags.push("x".repeat(41)),
+    i => i.overview.urls[0].label = "primary",
+    i => i.details.sections.push({ fields: [{ otp: "private" }] }),
+    i => i.details.loginFields.push(i.details.loginFields[0]),
+    i => i.details.loginFields[0].type = "P",
+    i => i.details.loginFields[1].designation = "username",
+    i => i.details.passkeys = [{}],
+    i => i.details.documentAttributes = {},
+    i => i.details.passwordHistory.push({ value: "previous" }),
+    i => i.overview.urls = Array(33).fill({ url: "https://other.test" }),
+  ].map(change => {
+    const item = demoLogin();
+    change(item);
+    return item;
+  });
+  const result = parse(privateExport(bad), [], "", true);
+  assert.equal(result.unsupported, bad.length);
+  assert.equal(result.ready.length, 0);
+  assert.doesNotMatch(JSON.stringify(result.skipped), /Synthetic|previous|demonstration|private/);
+});

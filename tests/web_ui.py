@@ -43,6 +43,8 @@ def stock(browser, alice, click_action):
                     "Secondary trial tag",
                     "secondary.test",
                     "JSON trial",
+                    "Private demo login",
+                    "Nested/Demo",
                     "Migration folder",
                     "Previous fixture marker",
                     "Migration field",
@@ -315,6 +317,41 @@ def stock(browser, alice, click_action):
             frame.get_by_role("heading", name="Imported").wait_for(timeout=6000)
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret + '\\a"b'
+            click_action(frame, "editItem")
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            click_action(frame, "import")
+            private = {"attrs": {"type": "P"}, "items": [{
+                "categoryUuid": "001", "state": "active", "favIndex": 1,
+                "overview": {
+                    "title": "Private demo login", "tags": ["Demo", "Nested/Demo"],
+                    "url": "https://example.test",
+                    "urls": [{"url": "https://example.test", "label": ""},
+                             {"url": "https://secondary.test"}],
+                },
+                "details": {
+                    "loginFields": [
+                        {"designation": "username", "fieldType": "T", "value": "trial"},
+                        {"designation": "password", "fieldType": "P", "value": secret},
+                    ],
+                    "notesPlain": "Imported note marker\nMigration line two",
+                },
+            }]}
+            frame.locator("#csv").set_input_files({
+                "name": "export.data", "mimeType": "application/octet-stream",
+                "buffer": json.dumps({"accounts": [{"vaults": [private]}]}).encode(),
+            })
+            frame.locator("#choose-import summary").click()
+            frame.locator("#import-tag").select_option(label="Tag · Nested/Demo")
+            assert frame.locator("#import-options input:visible").count() == 1
+            frame.locator(".migration .primary").click()
+            frame.get_by_role("heading", name="Private demo login").wait_for(timeout=6000)
+            click_action(frame, "reveal")
+            assert frame.locator(".password").inner_text() == secret
+            assert "Migration line two" in frame.locator(".note").inner_text()
+            assert "Nested/Demo" in frame.locator(".item-tags").inner_text()
+            assert "secondary.test" in frame.locator("body").inner_text()
             click_action(frame, "editItem")
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
