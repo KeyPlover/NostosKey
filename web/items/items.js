@@ -73,6 +73,8 @@ function searchableText(item, scope) {
 // Use identical content tests before saving and after encrypted read-back.
 // Only structure is inspected, never the values of custom fields.
 const importContents = {
+  noUsername: ["Logins without usernames", item => (item.kind || "login") === "login" && !item.username?.trim()],
+  noSite: ["Logins without websites", item => (item.kind || "login") === "login" && !websites(item).some(site => site.url.trim())],
   multiSite: ["Multiple websites", item => websites(item).length > 1],
   multiTag: ["Multiple tags", item => itemTags(item).length > 1],
   textField: ["Text fields", item => item.custom?.some(field => field.type === 0)],
@@ -196,6 +198,8 @@ function list() {
       ? "The record filter exceeds 4,096 characters. Shorten it with ranges."
       : "Use record numbers from 1 to 500, separated by commas or ascending ranges.") : {
       similar: "Open Similar logins to compare these entries with the rest of the vault.",
+      noUsername: "A standalone password may have no username. Compare the original before adding one.",
+      noSite: "Some logins are for apps. Add a website only after checking the address against the source.",
       multiSite: "Compare website order and matching rules with your source.",
       multiTag: "Check each tag, including nested paths.",
       textField: "Check the labels and values of visible custom fields.",

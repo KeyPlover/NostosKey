@@ -462,6 +462,13 @@ def stock(browser, alice, click_action):
             assert secret not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
             frame.get_by_role("heading", name="Standalone example").wait_for(timeout=6000)
+            frame.locator('[data-view="imported"]').click()
+            frame.locator("#import-filter").select_option("noSite")
+            assert not frame.locator(".item").count()
+            frame.locator("#import-filter").select_option("noUsername")
+            assert "Standalone example" in frame.locator(".item").inner_text()
+            frame.locator('[data-view="vault"]').click()
+            frame.locator(".item").filter(has_text="Standalone example").click()
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")
@@ -989,6 +996,9 @@ def preview(browser, base):
                 page.locator("#import-kind").select_option("note")
                 assert "3. Private note demo" in page.locator("#import-options label:visible").inner_text()
                 assert "Notebook and charger" not in page.locator("dialog").inner_html()
+                for check in ("noSite", "noUsername"):
+                    page.locator("#import-kind").select_option(check)
+                    assert "4. Private password demo" in page.locator("#import-options label:visible").inner_text()
                 assert totals[-2:] == ["1", "1"]
                 for check in ("multiSite", "multiTag", "textField", "hiddenField"):
                     page.locator("#import-kind").select_option(check)
