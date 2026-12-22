@@ -406,8 +406,21 @@ function symbol(i) {
 const defaultSymbols = "!@#$%_-";
 // Printable ASCII punctuation only. Keep the symbol set separate from letters and digits.
 const validSymbols = value => /^[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]+$/.test(value);
+// Limit exclusions so both letter cases and at least six digits remain
+// available even when similar characters are omitted.
+function validExclusions(value) {
+  return /^[a-zA-Z0-9]*$/.test(value) && value.replace(/[0-9]/g, "").length <= 8 &&
+    value.replace(/[a-zA-Z]/g, "").length <= 2;
+}
+function syncExclusions() {
+  const field = $("#excluded");
+  const valid = validExclusions(field.value);
+  field.setAttribute("aria-invalid", String(!valid));
+  $("#exclude-error").textContent = valid ? "" : "Use up to 8 letters (A–Z, a–z) and 2 digits without spaces. Set punctuation in Allowed symbols.";
+  return valid;
+}
 function generate(length = 24, numbers = true, symbols = true, avoid = true, allowed = defaultSymbols,
-    minNumbers = 1, minSymbols = 1) {
+    minNumbers = 1, minSymbols = 1, excluded = "") {
   // Bound rejection costs when a site permits just one punctuation mark.
   if (![1, 2, 3].includes(minNumbers) || ![1, 2, 3].includes(minSymbols)) throw Error();
   if (!Number.isInteger(length) || length < 16 || length > 128) throw Error();
@@ -418,7 +431,8 @@ function generate(length = 24, numbers = true, symbols = true, avoid = true, all
   if (symbols) minima.push(minSymbols);
   if (numbers) groups.push("0123456789");
   if (symbols) groups.push([...new Set(allowed)].join(""));
-  const alphabet = groups.join("");
+  if (!validExclusions(excluded)) throw Error();
+  const alphabet = groups.join("").split("").filter(c => !excluded.includes(c)).join("");
   const chars = avoid ? alphabet.replace(/[IOlo01]/g, "") : alphabet;
   const limit = 256 - (256 % chars.length);
   // Reject out-of-range bytes and candidates missing a selected group.
@@ -516,6 +530,9 @@ function generatorOptions() {
     <label>Allowed symbols<input id="allowed-symbols" value="${defaultSymbols}" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="symbols-error"></label>
     <div id="symbols-error" role="alert"></div>
     <label><input id="avoid" type="checkbox" checked> Avoid similar characters</label>
+    <label>Exclude characters<input id="excluded" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="exclude-help exclude-error"></label>
+    <div id="exclude-error" role="alert"></div>
+    <small id="exclude-help">Optional · Up to 8 letters and 2 digits, case-sensitive. Exclusions reduce the available characters. Use only if required.</small>
     <small>Includes upper and lowercase letters. Choose Generate to replace the password.</small>
     </div>
   </details>`;
@@ -1388,6 +1405,11 @@ document.addEventListener("click", async (e) => {
         allowed.focus();
         return;
       }
+      if (!phrase && !syncExclusions()) {
+        $(".password-options").open = true;
+        $("#excluded").focus();
+        return;
+      }
       const separator = $("#separator").value;
       const character = separator === "custom" ? $("#separator-char").value : separator;
       if (phrase && !validSeparator(character)) {
@@ -1401,7 +1423,7 @@ document.addEventListener("click", async (e) => {
       ) : generate(
         $("#size").valueAsNumber, $("#numbers").checked,
         $("#symbols").checked, $("#avoid").checked, allowed.value,
-        Number($("#min-numbers").value), Number($("#min-symbols").value),
+        Number($("#min-numbers").value), Number($("#min-symbols").value), $("#excluded").value,
       );
       offerGenerationUndo($("#password"), $(".undo-generation"));
       $("#password").value = password;
@@ -1541,6 +1563,7 @@ document.addEventListener("input", (e) => {
       ? "Use one punctuation mark such as !, + or #, or a space." : "";
     $("#character-options").hidden = phrase;
     if (e.target.id === "size") $("#exact-size").value = e.target.value;
+    if (!phrase) syncExclusions();
     const validLength = phrase || syncLength();
     $("#size-label").textContent = !validLength ? "Check length" : phrase
       ? $("#word-count").value + " words" : $("#size").value + " characters";
@@ -1616,7 +1639,7 @@ function navigateResults(e) {
 }
 document.addEventListener("keydown", (e) => {
   resetTimer();
-  if (e.target.id === "allowed-symbols" && e.key === "Enter") e.preventDefault();
+  if (["allowed-symbols", "excluded"].includes(e.target.id) && e.key === "Enter") e.preventDefault();
   if (!account || modal.open || $("#saved-refresh")) return;
   navigateResults(e);
   if (e.key === "/" && e.target.type !== "search" && !e.ctrlKey && !e.metaKey && !e.altKey) {

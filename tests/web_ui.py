@@ -1034,6 +1034,15 @@ def preview(browser, base):
         assert exact.get_attribute("aria-invalid") == "true"
         assert page.locator("#password").input_value() == original
         exact.fill("37")
+        excluded = page.locator("#excluded")
+        for invalid in ("+", "A B", "á", "123", "abcdefghi"):
+            excluded.fill(invalid)
+            excluded.press("Enter")
+            page.locator('[data-a="generate"]').click()
+            assert excluded.get_attribute("aria-invalid") == "true"
+            assert excluded.evaluate("e => e === document.activeElement")
+            assert page.locator("#password").input_value() == original
+        excluded.fill("aAbBcCdD23")
         assert page.locator("#size").input_value() == "37"
         page.locator('[data-a="generate"]').click()
         assert len(page.locator("#password").input_value()) == 37
@@ -1042,6 +1051,7 @@ def preview(browser, base):
         page.locator('[data-a="generate"]').click()
         limited = page.locator("#password").input_value()
         assert len(limited) == 16 and limited.count("+") >= 3
+        assert not set("aAbBcCdD23IOlo01").intersection(limited)
         assert limited.replace("+", "").isalnum()
         assert sum(c.isdigit() for c in limited) >= 3
         page.locator("#size").press("End")
@@ -1054,6 +1064,7 @@ def preview(browser, base):
         page.locator('[data-a="generate"]').click()
         letters = page.locator("#password").input_value()
         assert len(letters) == 128 and letters.isalpha()
+        assert not set("aAbBcCdD").intersection(letters)
         undo = page.get_by_role("button", name="Undo password generation")
         page.locator('[data-a="show"]').click()
         undo.click()

@@ -146,6 +146,8 @@ For a simple email username such as `trial@example.test`, **Add random email tag
 
 Expand **Password options** in the login, email or Wi-Fi editor. Type a length from 16 to 128 or move the slider. Enter only the ASCII punctuation the site accepts in **Allowed symbols**. Repeating a symbol does not increase its chance of selection. Turn off **Symbols** for a letters-and-digits policy. Both letter cases and every enabled group are required. Set **Minimum** beside **Numbers** or **Symbols** to require one, two or three characters from that group. The result can include more. Changing options leaves the password untouched until you choose **Generate**. Options reset when the editor closes.
 
+Use **Exclude characters** only for site restrictions. Enter up to eight ASCII letters and two digits together, without spaces. Case matters. Use **Allowed symbols** for punctuation. These choices apply to character passwords in this editor and leave passphrases unchanged.
+
 ### Generate a passphrase
 
 In the login editor, open **Password options**, select **Passphrase**, choose 6–12 words and a separator, then click **Generate**. Choose a period, hyphen, underscore, space or one custom ASCII punctuation mark. For sites requiring uppercase letters or numbers, you can capitalize the first letter of each word and append a single digit to one randomly chosen word. Both options start unchecked. The browser draws words locally. Changing the options leaves your draft intact. **Undo password generation** restores the original value before you edit it manually.
