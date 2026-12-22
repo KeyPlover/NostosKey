@@ -4,7 +4,10 @@ const importGuidance = new Map([
   ["count", "Limit exceeded. Choose at most 500 records and 500 folders per export."],
   ["empty", "No records found. Choose an export containing test items."],
   ["encoding", "Choose a UTF-8 export. Check the encoding in the source application."],
-  ["archive", "Archives such as 1PUX, KDBX and ZIP are unsupported. Try a synthetic CSV sample instead."],
+  ["archive", "Archives cannot be opened here. Try a sample above without extracting any files."],
+  ["1pux", "Archives in 1PUX format cannot be opened here. Try a simulated export.data file without unpacking your vault."],
+  ["kdbx", "KeePass databases cannot be opened here. Try a KeePassXC CSV sample without exporting your database."],
+  ["kdb", "KeePass databases cannot be opened here. Try a KeePass CSV sample without exporting your database."],
   ["encrypted", "Encrypted JSON is unsupported. Try the Bitwarden sample without exporting your vault."],
   ["private", "Choose one 1Password account with a single Private vault."],
   ["shared", "Shared exports are unsupported. Choose a personal test vault."],
@@ -1013,6 +1016,7 @@ function openImport(run) {
       <dl></dl><small>Counts can overlap. Reuse compares selected logins with each other and your active vault. These checks run in this browser.</small>
     </details>
     <p class="error" role="alert"></p>
+    <button id="sample-recovery" class="border" hidden></button>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
   const input = $("#csv"),
     historyChoice = $("#history-choice"),
@@ -1243,6 +1247,11 @@ function openImport(run) {
   historyMode.onchange = () => review(input.files[0], false, "", historyMode.value);
   dialect.onchange = () => review(input.files[0], false, dialect.value);
   const samples = $(".samples");
+  const recovery = $("#sample-recovery");
+  const alternatives = new Map([
+    ["1pux", "1Password data"], ["kdbx", "KeePassXC CSV"],
+    ["kdb", "KeePass CSV"], ["encrypted", "Bitwarden JSON"],
+  ]);
   samples.onclick = (event) => {
     if (busy || !event.target.matches("button")) return;
     input.value = "";
@@ -1253,6 +1262,8 @@ function openImport(run) {
     historyChoice.hidden = !history;
     format.hidden = !mode;
     dialect.value = mode;
+    recovery.hidden = true;
+    recovery.onclick = null;
     const current = ++revision;
     similar.clear();
     reusedRows = undefined;
@@ -1278,9 +1289,10 @@ function openImport(run) {
     error.textContent = status.textContent = "";
     if (!file) return;
     try {
+      const archive = /\.(1pux|kdbx?|zip)$/i.exec(file.name || "")?.[1].toLowerCase();
+      if (archive) throw new ImportProblem(archive === "zip" ? "archive" : archive);
       if (file.size > 2 * 1024 * 1024) throw new ImportProblem("size");
       if (!file.size) throw new ImportProblem("empty");
-      if (/\.(1pux|kdbx?|zip)$/i.test(file.name || "")) throw new ImportProblem("archive");
       const bytes = await file.arrayBuffer();
       if (run !== generation || !input.isConnected || current !== revision)
         return;
@@ -1387,6 +1399,17 @@ function openImport(run) {
       historyChoice.hidden = true;
       if (format.hidden) input.value = "";
       error.textContent = importMessage(problem);
+      const label = problem instanceof ImportProblem && alternatives.get(problem.code);
+      if (label) {
+        const button = [...samples.querySelectorAll("button")].find(b => b.textContent === label);
+        recovery.textContent = "Preview " + label + " sample";
+        recovery.hidden = false;
+        recovery.onclick = () => {
+          if (busy || run !== generation || current !== revision) return;
+          button.focus();
+          button.click();
+        };
+      }
     }
   }
   submit.onclick = () => {

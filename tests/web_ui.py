@@ -974,6 +974,26 @@ def preview(browser, base):
         before_samples = len(requests)
         page.locator(".samples").get_by_role("button", name="KeePass CSV", exact=True).click()
         page.locator(".migration .primary:enabled").wait_for()
+        for name, payload, sample, count in [
+            ("private.1PUX", b"private", "1Password data", 3),
+            ("private.kdbx", b"private", "KeePassXC CSV", 2),
+            ("private.kdb", b"private", "KeePass CSV", 1),
+            ("private.json", b'{"encrypted":true}', "Bitwarden JSON", 2),
+        ]:
+            page.locator("#csv").set_input_files({
+                "name": name, "mimeType": "application/octet-stream", "buffer": payload,
+            })
+            recovery = page.locator("#sample-recovery")
+            recovery.wait_for()
+            assert recovery.inner_text() == f"Preview {sample} sample"
+            assert not page.locator("#csv").input_value()
+            assert page.locator(".migration .primary").is_disabled()
+            recovery.press("Enter")
+            page.locator(".migration .primary:enabled").wait_for()
+            assert recovery.is_hidden()
+            assert page.locator("#import-options input").count() == count
+            assert page.evaluate("document.activeElement.textContent") == sample
+        assert len(requests) == before_samples
         for filename, payload, expected in [
             ("private.1pux", b"private", "Archives"),
             ("private.csv", b"\xff", "UTF-8"),
