@@ -47,6 +47,23 @@ function websiteHostname(value) {
     return "";
   }
 }
+// Web origins require an explicit scheme. URL normalizes default ports.
+function webOrigin(value) {
+  const input = value.trim();
+  if (!/^https?:\/\//i.test(input) || !websiteHostname(input)) return "";
+  try {
+    return new URL(input).origin;
+  } catch {
+    return "";
+  }
+}
+function hasWebOrigin(entry, origin) {
+  return websites(entry).some(site => {
+    if (site.match === 4) return false;
+    const candidate = webOrigin(site.url);
+    return origin === null ? !!candidate : !!origin && candidate === origin;
+  });
+}
 function literalHostname(site) {
   return site.match === 4 ? "" : websiteHostname(site.url);
 }
@@ -60,7 +77,7 @@ function exactUsername(item, value) {
     Boolean(item.username) && (!value || item.username === value);
 }
 const searchFields = {
-  title: "Title", username: "Username", exactUser: "Exact username", site: "Website", hostname: "Hostname", hostTree: "Host and subdomains", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
+  title: "Title", username: "Username", exactUser: "Exact username", site: "Website", hostname: "Hostname", hostTree: "Host and subdomains", origin: "Web origin", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
 };
 // Explicitly allow searchable data. Neither hidden nor text field values are searched.
 function searchableText(item, scope) {
@@ -153,6 +170,7 @@ function list() {
   const terms = query.toLowerCase().trim().split(/\s+/);
   const byRecord = view === "imported" && fieldFilter === "record";
   const records = byRecord && query.trim() ? recordNumbers(query) : undefined;
+  const origin = fieldFilter === "origin" && query.trim() ? webOrigin(query) : null;
   const exactHost = fieldFilter === "hostname";
   const hostTree = fieldFilter === "hostTree";
   const host = exactHost || hostTree ? websiteHostname(query) : "";
@@ -166,6 +184,7 @@ function list() {
     if (byRecord) return records === undefined || records?.has(lastImport.get(i.id));
     if (fieldFilter === "exactUser") return exactUsername(i, query);
     if (fieldFilter === "tree") return inTagTree(i, query);
+    if (fieldFilter === "origin") return hasWebOrigin(i, origin);
     if (exactHost || hostTree) return websites(i).some(site => {
       const candidate = literalHostname(site);
       if (!query.trim()) return !!candidate;
@@ -235,6 +254,8 @@ function list() {
       : view === "reuse" && !reused.size
       ? '<p class="empty">No repeated passwords found in logins, email accounts or Wi-Fi networks.</p>'
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
+  if (fieldFilter === "origin")
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Include http:// or https:// and the port, e.g. https://demo.test:8443. Paths and patterns are ignored.</p>');
   if (hostTree)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">example.test includes mail.example.test. Ports, paths and saved patterns are ignored.</p>');
   if (exactHost)

@@ -666,6 +666,14 @@ def stock(browser, alice, click_action):
             frame.locator("#field-filter").select_option("hostname")
             frame.locator(".search input").fill("pattern.test")
             assert not frame.locator(".item").count()
+            frame.locator("#field-filter").select_option("origin")
+            for address, count in [
+                ("https://secondary.test:443/path", 1), ("http://secondary.test", 0),
+                ("https://secondary.test:8443", 0), ("http://pattern.test", 0),
+            ]:
+                frame.locator(".search input").fill(address)
+                assert frame.locator(".item").filter(has_text="JSON trial").count() == count
+            frame.locator(".search input").fill("pattern.test")
             frame.locator("#field-filter").select_option("hostTree")
             assert not frame.locator(".item").count()
             frame.locator(".search input").fill("test")
@@ -1305,6 +1313,11 @@ def preview(browser, base):
         page.locator("#import-scope").select_option("hostname")
         page.locator("#import-search").fill("demo.test")
         assert page.locator("#import-options label:visible").count() == 3
+        page.locator("#import-scope").select_option("origin")
+        for value, count in [("https://demo.test", 3), ("https://demo.test:8443", 0),
+                             ("https://sub.demo.test", 1), ("demo.test", 0)]:
+            page.locator("#import-search").fill(value)
+            assert page.locator("#import-options label:visible").count() == count
         page.locator("#import-scope").select_option("hostTree")
         assert page.locator("#import-options label:visible").count() == 4
         page.locator("#import-search").fill("emo.test")
