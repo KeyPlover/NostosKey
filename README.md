@@ -70,6 +70,8 @@ For Bitwarden JSON, select **Website match rules** in **Choose items** to see lo
 
 Select **Tag and subtags** under **Choose items** or in vault search. Enter `Work` to match both `Work` and `Work/Team`, including secondary tags, while excluding `Workshop`. Matching ignores case. Enter `Work/` for descendants of that path. The source paths remain ordinary tags. The exact tag dropdown still selects a single tag.
 
+**Review skipped records.** When several kinds of differences appear, use **Known differences by field** to find matches with changed notes, tags, favorites, websites or custom fields. Counts overlap when one record has several changes. Combine a field with a record range to narrow the list. Only unambiguous detail comparisons appear in these counts. Check password differences separately.
+
 **Review repeated addresses.** Choose **Repeated website addresses** before or after import to find identical addresses within one item. The preview flags different match settings. The importer keeps every address, including repeated ones. Check the rules before removing an address.
 
 **Review notes.** Choose **Logins with notes** to find logins with attached text. **Multiline notes** includes both logins and secure notes with line breaks. These filters work in **Choose items** and **Last import**. The preview keeps note text out of the results. Try the KeePassXC sample to compare the two filters.

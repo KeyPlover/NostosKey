@@ -1176,7 +1176,8 @@ function openImport(run, focusSamples = false) {
     const filter = skipFilter.value;
     let visible = 0;
     for (const row of skippedList.children) {
-      row.hidden = (!!filter && filter !== row.dataset.group && filter !== row.dataset.issue)
+      row.hidden = (!!filter && filter !== row.dataset.group && filter !== row.dataset.issue &&
+        !row.dataset.differences?.split("|").includes(filter))
         || (!!term && !numbers?.has(Number(row.dataset.record)));
       if (!row.hidden) visible++;
     }
@@ -1428,7 +1429,7 @@ function openImport(run, focusSamples = false) {
           tagFilter.append(new Option(tag ? "Tag · " + tag : "Untagged", ":" + tag));
         tagFilter.hidden = false;
       }
-      const groups = new Map(), issues = new Map();
+      const groups = new Map(), issues = new Map(), changes = new Map();
       for (const { record, reason, matching, sources, differences, [savedTarget]: target } of result.skipped) {
         const group = reason === passwordConflict ? "Password differences"
           : reason === detailConflict ? "Other differences"
@@ -1436,7 +1437,12 @@ function openImport(run, focusSamples = false) {
         groups.set(group, (groups.get(group) || 0) + 1);
         const li = document.createElement("li");
         li.textContent = `Record ${record} · ${reason}`;
-        if (differences?.length) li.append(" Check " + differences.join(", ") + ".");
+        if (differences?.length) {
+          li.append(" Check " + differences.join(", ") + ".");
+          li.dataset.differences = differences.join("|");
+          for (const field of differences)
+            changes.set(field, (changes.get(field) || 0) + 1);
+        }
         for (const source of sources || []) {
           if (source === null) {
             li.append(" · Active vault match");
@@ -1468,11 +1474,18 @@ function openImport(run, focusSamples = false) {
         li.dataset.record = record;
         skippedList.append(li);
       }
-      if (groups.size > 1 || issues.size > 1) {
+      if (groups.size > 1 || issues.size > 1 || changes.size > 1) {
         skipFilter.append(new Option("All skipped · " + result.skipped.length, ""));
         if (groups.size > 1) {
           for (const [group, count] of groups)
             skipFilter.append(new Option(group + " · " + count, group));
+        }
+        if (changes.size) {
+          const fields = document.createElement("optgroup");
+          fields.label = "Known differences by field";
+          for (const [field, count] of changes)
+            fields.append(new Option("Different " + field + " · " + count, field));
+          skipFilter.append(fields);
         }
         if (issues.size > 1) {
           const reasons = document.createElement("optgroup");

@@ -1289,6 +1289,8 @@ def preview(browser, base):
         lookup = page.locator("#skip-record")
         lookup.fill("2, 4–5")
         assert records.count() == 2
+        skipped.select_option(label="Different notes · 1")
+        assert records.count() == 1 and records.inner_text().startswith("Record 2 ·")
         skipped.select_option("Password differences")
         assert records.count() == 0
         assert "No skipped records" in page.locator("#skip-count").inner_text()
