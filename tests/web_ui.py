@@ -260,12 +260,24 @@ def stock(browser, alice, click_action):
             frame.locator(".item").filter(has_text="Studio desk").click()
             click_action(frame, "customReveal:1")
             frame.get_by_text("Synthetic hidden marker", exact=True).wait_for()
+            workspace_control = alice.locator('[data-a="closeVault"]:visible')
+            workspace_control.focus()
+            assert frame.locator("body").evaluate("e => !e.ownerDocument.hidden")
+            assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
+            click_action(frame, "customReveal:1")
+            frame.get_by_text("Synthetic hidden marker", exact=True).wait_for()
             click_action(frame, "reveal")
             assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
             assert frame.locator(".password").inner_text() == generated
-            click_action(frame, "reveal")
+            workspace_control.focus()
+            assert set(frame.locator(".password").inner_text()) == {"•"}
 
             click_action(frame, "editItem")
+            click_action(frame, "show")
+            assert frame.locator("#password").get_attribute("type") == "text"
+            workspace_control.focus()
+            assert frame.locator("#password").get_attribute("type") == "password"
+            assert frame.locator("#password").input_value() == generated
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)

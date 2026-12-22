@@ -1381,6 +1381,9 @@ document.addEventListener("keydown", (e) => {
     $(".split").classList.remove("viewing");
   }
 });
+// A workspace control or another window can take focus while the vault
+// remains visible. Listen on the window only, not individual form fields.
+window.addEventListener("blur", conceal);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) conceal();
 });
