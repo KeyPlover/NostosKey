@@ -971,6 +971,13 @@ def preview(browser, base):
         assert page.locator("#reuse-scope").is_hidden()
         scope = page.locator("#import-scope")
         scope.select_option("record")
+        page.locator("#import-search").fill("1, 3-5, 5")
+        assert page.locator("#import-options label:visible").count() == 2
+        page.locator("#import-search").fill("1, 5-2")
+        assert page.locator("#import-search").get_attribute("aria-invalid") == "true"
+        assert not page.locator("#import-options label:visible").count()
+        assert page.locator("#only-matches").is_disabled()
+        assert page.locator(".migration .primary").is_disabled()
         page.locator("#import-search").fill("5-2")
         assert page.locator(".migration .primary").is_disabled()
         page.locator("#import-search").fill("2-4")

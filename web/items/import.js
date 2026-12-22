@@ -788,6 +788,20 @@ const importCoverage = new Map([
   ["KeePassXC", "Groups become tags. Source icons and timestamps are omitted. Rows containing one-time codes are skipped."],
 ]);
 
+// Reject the whole filter if any part is invalid. File numbers remain stable
+// across skipped entries and overlapping ranges never select an item twice.
+function recordNumbers(term) {
+  const numbers = new Set();
+  for (const part of term.split(",")) {
+    const range = /^([1-9]\d{0,2})(?:\s*[-–]\s*([1-9]\d{0,2}))?$/.exec(part.trim());
+    if (!range) return null;
+    const start = Number(range[1]), end = Number(range[2] ?? start);
+    if (start > end || end > 500) return null;
+    for (let n = start; n <= end; n++) numbers.add(n);
+  }
+  return numbers;
+}
+
 function selectionTotals(entries) {
   const totals = {
     "Logins": 0, "Secure notes": 0, "Websites": 0, "Tagged items": 0,
@@ -1020,22 +1034,21 @@ function openImport(run) {
     if (!reuse) reuseGroup.value = "";
     reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
     $("#reuse-scope").hidden = !reuse;
-    const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL", tree: "Parent path, e.g. Work or Work/Team", record: "File record, e.g. 3 or 10-25" };
+    const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
     const count = options.querySelectorAll("input:checked").length;
     const host = scope.value === "hostname" ? websiteHostname(search.value) : "";
     const term = search.value.trim().toLowerCase();
     const byRecord = scope.value === "record" && !!term;
-    const range = byRecord && /^([1-9]\d{0,2})(?:\s*[-–]\s*([1-9]\d{0,2}))?$/.exec(term);
-    const start = Number(range?.[1]), end = Number(range?.[2] ?? start);
-    const invalid = byRecord && !(start <= end && end <= 500);
+    const numbers = byRecord ? recordNumbers(term) : null;
+    const invalid = byRecord && !numbers;
     search.setAttribute("aria-invalid", String(invalid));
     function matchesTerm(entry, box) {
       if (!term) return true;
       if (byRecord) {
         const number = Number(box.dataset.record);
-        return !invalid && start <= number && number <= end;
+        return !invalid && numbers.has(number);
       }
       if (scope.value === "hostname")
         return !!host && hasHostname(entry, host);
@@ -1060,7 +1073,7 @@ function openImport(run) {
     }
     submit.disabled = !count || (byRecord && !shown);
     if (invalid) {
-      matches.textContent = "Use a record number from 1 to 500 or an ascending range such as 10-25.";
+      matches.textContent = "Use numbers from 1 to 500 or ascending ranges separated by commas, such as 3, 10-25.";
     } else if (byRecord && !shown) {
       matches.textContent = "No ready records match. Check skipped records or clear filters.";
     } else {

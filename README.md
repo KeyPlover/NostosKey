@@ -70,7 +70,7 @@ Under **Choose items**, search by **Title**, **Username** or **Exact hostname**.
 
 **Bitwarden JSON or 1Password export.data with password history.** For a synthetic login with a current password and previous passwords, choose **Review current passwords only**. Changing this option clears the selection. Check the desired items again and confirm that previous passwords will be omitted. Other unsupported entries stay excluded. The next file starts with the default skip setting.
 
-**Import a small batch.** Choose **File record or range** and enter `1-10`. Numbers refer to the original records, excluding a CSV header. Skipped entries keep their numbers. Click **Select only matches** to exclude other entries before saving. Filtering alone preserves all selections.
+**Import a small batch.** Choose **File record or range** and enter `1-10` or combine records and ranges with commas, for example `1, 5-8, 12`. Overlaps count once. An invalid range blocks saving until corrected or cleared. Numbers refer to the original records, excluding a CSV header. Skipped entries keep their numbers. Click **Select only matches** to exclude other entries before saving. Filtering alone preserves all selections.
 
 **Try favorites first.** Choose the Bitwarden sample, open **Choose items**, check **Favorites only** and click **Select only matches**. Click **Clear filters** to verify that just the favorite login is checked. You can combine this filter with title, item type and folder. It appears when the ready list contains both favorites and other items.
 
