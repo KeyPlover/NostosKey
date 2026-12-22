@@ -877,7 +877,7 @@ aside [data-a="sync:menu"] {
 .migration .samples button { flex: 1 1 45%; padding: 8px; font-size: 13px }
 
 #choose-import label[hidden] { display: none }
-#import-search { padding: 8px; margin: 10px 0 }
+#import-search, #skip-record { padding: 8px; margin: 10px 0 }
 #import-matches { font-size: 13px; color: #b6cadd }
 #import-selection:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px }
 #import-selection button { color: #93edda; padding: 6px 0; font-size: 13px }

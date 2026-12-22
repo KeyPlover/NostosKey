@@ -981,6 +981,8 @@ function openImport(run) {
     <p role="status"></p>
     <details hidden><summary>Review skipped records</summary>
       <select id="skip-filter" aria-label="Filter skipped records" hidden></select>
+      <input hidden type="search" id="skip-record" aria-label="Find skipped records by number" aria-describedby="skip-count" placeholder="Record numbers, e.g. 3, 5–8" autocomplete="off" spellcheck="false">
+      <small id="skip-count" aria-live="polite"></small>
       <ul></ul>
     </details>
     <details id="choose-import" hidden><summary>Choose items</summary>
@@ -1045,6 +1047,8 @@ function openImport(run) {
     dialect = $("#csv-dialect"),
     status = $(".migration [role=status]"),
     details = $(".migration details"),
+    skipRecord = $("#skip-record"),
+    skipCount = $("#skip-count"),
     skipFilter = $("#skip-filter"),
     skippedList = details.querySelector("ul"),
     picker = $("#choose-import"),
@@ -1116,11 +1120,23 @@ function openImport(run) {
   }
   let pending = [],
     revision = 0;
-  skipFilter.onchange = () => {
-    for (const row of skippedList.children)
-      row.hidden = !!skipFilter.value && row.dataset.group !== skipFilter.value;
+  function filterSkipped() {
+    const term = skipRecord.value.trim();
+    const numbers = term ? recordNumbers(term) : null;
+    skipRecord.setAttribute("aria-invalid", String(!!term && !numbers));
+    let visible = 0;
+    for (const row of skippedList.children) {
+      row.hidden = (!!skipFilter.value && row.dataset.group !== skipFilter.value)
+        || (!!term && !numbers?.has(Number(row.dataset.record)));
+      if (!row.hidden) visible++;
+    }
+    skipCount.textContent = term && !numbers
+      ? "Use numbers from 1 to 500 or ascending ranges, e.g. 3, 5–8."
+      : visible ? `${visible} of ${skippedList.children.length} skipped records shown`
+      : "No skipped records match these filters.";
     skippedList.scrollTop = 0;
-  };
+  }
+  skipFilter.onchange = skipRecord.oninput = filterSkipped;
   function category(entry) {
     if (entry.kind === "note") return "note";
     return entry.password ? "login" : "empty";
@@ -1307,6 +1323,10 @@ function openImport(run) {
     skippedList.replaceChildren();
     skipFilter.replaceChildren();
     skipFilter.hidden = true;
+    skipRecord.hidden = true;
+    skipRecord.value = "";
+    skipRecord.removeAttribute("aria-invalid");
+    skipCount.textContent = "";
     submit.disabled = true;
     error.textContent = status.textContent = "";
     if (!file) return;
@@ -1378,6 +1398,7 @@ function openImport(run) {
           }
         }
         li.dataset.group = group;
+        li.dataset.record = record;
         skippedList.append(li);
       }
       if (groups.size > 1) {
@@ -1385,6 +1406,10 @@ function openImport(run) {
         for (const [group, count] of groups)
           skipFilter.append(new Option(group + " · " + count, group));
         skipFilter.hidden = false;
+      }
+      if (result.skipped.length > 1) {
+        skipRecord.hidden = false;
+        filterSkipped();
       }
       details.hidden = !result.skipped.length;
       status.textContent = `${sample ? "Sample · " : ""}${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matches and unsupported records are skipped.`;

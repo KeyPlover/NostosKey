@@ -1171,6 +1171,19 @@ def preview(browser, base):
         skipped = page.locator("#skip-filter")
         records = page.locator(".migration li:visible")
         assert records.count() == 3
+        lookup = page.locator("#skip-record")
+        lookup.fill("2, 4–5")
+        assert records.count() == 2
+        skipped.select_option("Password differences")
+        assert records.count() == 0
+        assert "No skipped records" in page.locator("#skip-count").inner_text()
+        lookup.fill("4-2")
+        assert lookup.get_attribute("aria-invalid") == "true"
+        lookup.fill("2-4, 3")
+        assert records.count() == 1
+        assert lookup.get_attribute("aria-invalid") == "false"
+        lookup.fill("")
+        assert page.locator("#import-options input:checked").count() == 2
         for group, number in [("Other differences", 2), ("Password differences", 3), ("Unsupported", 4)]:
             skipped.select_option(group)
             assert records.count() == 1
