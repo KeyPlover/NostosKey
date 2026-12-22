@@ -1588,7 +1588,9 @@ function openImport(run, focusSamples = false) {
       if (result.source === "KeePassXC")
         status.textContent += " Groups become tags. Source icons and timestamps are omitted.";
       if (result.skipped.some((row) => row.reason === passwordConflict))
-        status.textContent += " Password differences found. Review skipped records.";
+        status.textContent += sample
+          ? " Password differences found. Samples generate new random passwords each time. Matching items stay unchanged. Review skipped records."
+          : " Password differences found. Review skipped records.";
       if (result.skipped.some((row) => row.reason === detailConflict))
         status.textContent += " Item details differ. Review skipped records.";
       if (similar.size)

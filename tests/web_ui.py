@@ -1343,6 +1343,7 @@ def preview(browser, base):
             ),
         })
         page.get_by_text("Password differences found", exact=False).wait_for()
+        assert "new random passwords" not in page.locator(".migration [role=status]").inner_text()
         page.get_by_text("Item details differ", exact=False).wait_for()
         page.get_by_text("Review skipped records", exact=True).click()
         links = page.locator(".migration li [data-source]")
@@ -1654,6 +1655,7 @@ def preview(browser, base):
         open_import()
         page.locator(".samples").get_by_role("button", name="Bitwarden JSON", exact=True).click()
         page.locator(".migration [role=status]").filter(has_text="2 matching").wait_for()
+        assert "new random passwords" in page.locator(".migration [role=status]").inner_text()
         assert page.locator(".migration .primary").is_disabled()
         assert page.evaluate("window.writes") == 2
         page.keyboard.press("Escape")
@@ -2016,8 +2018,13 @@ def run():
         assert admin.locator(".page .data:visible").filter(has_text="Casey · approve").count()
         refresh_filters()
         assert admin.locator("#audit-member").input_value() == "casey"
-        admin.locator("#reset-filters").click()
+        # Revisiting the current page refreshes its snapshot. Wait for the
+        # replacement controls before editing filters on a slow server.
+        previous = admin.locator("#audit-member").element_handle()
         click(admin, "nav:history")
+        previous.wait_for_element_state("hidden")
+        assert admin.locator("#audit-member").input_value() == "casey"
+        admin.locator("#reset-filters").click()
         admin.get_by_text("Admin · revoke", exact=False).first.wait_for()
         for width in [1350, 360]:
             admin.set_viewport_size({"width": width, "height": 850})

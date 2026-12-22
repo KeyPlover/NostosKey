@@ -908,8 +908,9 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (a === "nav") {
+      const samePage = view === v;
       view = v;
-      return await change("state");
+      return await change("state", {}, samePage);
     }
     if (a === "refresh") {
       await change("state", {}, true);
