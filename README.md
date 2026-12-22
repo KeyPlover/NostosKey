@@ -113,6 +113,10 @@ The bundled [EFF Long Wordlist](https://www.eff.org/files/2016/07/18/eff_large_w
 
 Use **Undo password generation** to restore the value from before the first press of **Generate** in a series. The browser keeps this one value in the open editor. Typing a password, saving, discarding the draft or locking the vault ends the undo opportunity. This does not change the password at the original website.
 
+### Navigate vault results with the keyboard
+
+Press **/** to focus search. Press **Enter** in search to open the first result, or **↓** and **↑** to focus the first or last result. Move between items with the arrow keys and jump to either end with **Home** and **End**. Press **Enter** to open the focused item. **Escape** from the details masks revealed values and returns focus to the selected result.
+
 ### Find accounts on the same hostname
 
 Choose the search icon beside a website to find matching items across the personal vault. The **Hostname** filter compares the full hostname of every primary and secondary address. It ignores ports, paths and query strings. Subdomains are separate. Use a hostname or HTTP(S) URL without embedded credentials. Lookup runs in the browser, makes no website requests and leaves saved matching rules intact. Saved regular expressions are excluded from hostname matching. Patterns beginning with HTTP still appear in the HTTP review. Choose **URL pattern** to list these items and search the patterns as plain text. **Website** still offers partial text search across all addresses.

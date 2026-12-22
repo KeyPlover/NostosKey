@@ -971,11 +971,15 @@ document.addEventListener("click", async (e) => {
       list();
       $(".split").classList.add("viewing");
       $(".detail").scrollTop = 0;
+      if (e.detail === 0) {
+        const heading = $(".detail h1");
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
       return;
     }
     if (action === "back") {
-      $(".split").classList.remove("viewing");
-      conceal();
+      returnToList();
       return;
     }
     if (action === "cancel" || action === "choose")
@@ -1201,16 +1205,51 @@ document.addEventListener("input", (e) => {
     $(".listbody").scrollTop = 0;
   }
 });
+function returnToList() {
+  conceal();
+  $(".split").classList.remove("viewing");
+  $('.item[aria-pressed="true"]')?.focus();
+}
+function navigateResults(e) {
+  const search = e.target.matches(".search input");
+  if (!search && !e.target.matches(".listbody .item")) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || busy) return;
+  if (search && e.key === "Enter") {
+    e.preventDefault();
+    if (!e.repeat) $(".listbody .item")?.click();
+    return;
+  }
+  if (!["ArrowDown", "ArrowUp"].includes(e.key) &&
+      (search || !["Home", "End"].includes(e.key))) return;
+  const rows = [...document.querySelectorAll(".listbody .item")];
+  if (!rows.length) return;
+  e.preventDefault();
+  $(".split").classList.remove("viewing");
+  conceal();
+  const index = rows.indexOf(e.target);
+  if (e.key === "Home") return rows[0].focus();
+  if (e.key === "End") return rows.at(-1).focus();
+  if (e.key === "ArrowUp") {
+    if (search) return rows.at(-1).focus();
+    return (rows[index - 1] || $(".search input")).focus();
+  }
+  (rows[index + 1] || rows.at(-1)).focus();
+}
 document.addEventListener("keydown", (e) => {
   resetTimer();
   if (e.target.id === "allowed-symbols" && e.key === "Enter") e.preventDefault();
   if (!account || modal.open || $("#saved-refresh")) return;
-  if (e.key === "/" && e.target.type !== "search") {
+  navigateResults(e);
+  if (e.key === "/" && e.target.type !== "search" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
+    conceal();
+    $("aside")?.classList.remove("open");
+    $(".split").classList.remove("viewing");
     $(".search input").focus();
   }
   if (e.key === "Escape") {
     $("aside")?.classList.remove("open");
+    if (e.target.closest(".detail")) return returnToList();
     conceal();
     $(".split").classList.remove("viewing");
   }
