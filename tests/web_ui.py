@@ -381,7 +381,12 @@ def stock(browser, alice, click_action):
             frame.locator("#csv-dialect").wait_for()
             assert frame.locator(".migration .primary").is_disabled()
             frame.locator("#csv-dialect").select_option("classic")
+            frame.locator("#import-options input").wait_for()
+            assert frame.locator(".migration .primary").is_disabled()
+            frame.locator("#select-import").check()
             frame.locator(".migration .primary").click()
+            assert "one backslash" in frame.locator("#dialect-summary").inner_text()
+            frame.locator("#save-selection").click()
             frame.get_by_role("heading", name="Imported").wait_for(timeout=6000)
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret + '\\a"b'
@@ -1157,8 +1162,27 @@ def preview(browser, base):
         page.locator("#csv-dialect").select_option("standard")
         page.locator(".migration .error").filter(has_text="Cannot read").wait_for()
         page.locator("#csv-dialect").select_option("classic")
+        page.locator("#import-options input").wait_for()
+        assert page.locator(".migration .primary").is_disabled()
+        page.locator("#select-import").check()
         page.locator(".migration .primary:enabled").wait_for()
         assert page.locator(".migration").evaluate("e => e.scrollWidth <= e.clientWidth")
+        # Both interpretations parse this file but yield different passwords.
+        page.locator("#csv").set_input_files({
+            "name": "paired.csv", "mimeType": "text/csv",
+            "buffer": (b'"Account","Login Name","Password","Web Site","Comments"\n'
+                       b'"Trial","demo","a\\\\b","",""\n"Other","demo","example","",""'),
+        })
+        page.locator("#csv-dialect").select_option("classic")
+        page.locator("#import-options input").first.check()
+        page.locator("#csv-dialect").select_option("standard")
+        page.locator("#import-options input").first.wait_for()
+        assert not page.locator("#import-options input:checked").count()
+        page.locator("#import-options input").first.check()
+        page.locator(".migration .primary").click()
+        assert "both backslashes" in page.locator("#dialect-summary").inner_text()
+        page.locator("#review-selection").click()
+        assert page.locator("#import-options input:checked").count() == 1
         for source, label, count in [
             ("Bitwarden JSON", "Bitwarden JSON", 2), ("KeePass", "KeePass CSV", 1),
             ("1Password", "1Password CSV", 1), ("1Password data", "1Password data", 3),

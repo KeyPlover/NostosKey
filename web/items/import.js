@@ -1058,7 +1058,7 @@ function openImport(run, focusSamples = false) {
         <option value="classic">KeePass classic · escaped backslashes</option>
         <option value="standard">Standard CSV · literal backslashes</option>
       </select>
-      <small>Choose the original exporter’s format to keep passwords intact.</small>
+      <small>Choose the original exporter’s format to keep passwords intact. Select items again whenever you change this choice.</small>
     </div>
     <div id="tag-choice" hidden>
       <label><input type="checkbox" id="split-tags" aria-describedby="split-help"> Split 1Password CSV tags at commas</label>
@@ -1639,7 +1639,7 @@ function openImport(run, focusSamples = false) {
         const box = document.createElement("input");
         box.type = "checkbox";
         box.dataset.record = record;
-        box.checked = !history && split === null;
+        box.checked = !mode && !history && split === null;
         const omitHistory = result.historyRecords?.has(record);
         if (omitHistory) {
           currentOnlyRows.add(entry);
@@ -1667,7 +1667,7 @@ function openImport(run, focusSamples = false) {
       countReadyItems();
       showUsers.parentElement.hidden = !pending.some(item => item.username);
       picker.hidden = !pending.length;
-      picker.open = (!!history || split !== null) && !!pending.length;
+      picker.open = (!!mode || !!history || split !== null) && !!pending.length;
       coverage.querySelector("p").textContent = importCoverage.get(result.source);
       coverage.hidden = false;
       updateSelection();
@@ -1712,7 +1712,8 @@ function openImport(run, focusSamples = false) {
     const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
     const overlaps = similar.size ? accountOverlaps(chosen, items).size : 0;
     const separated = splitTags.checked && chosen.some(item => item.tags?.length > 1);
-    if (!previewOnly && !tagged.tag && !separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
+    const escaping = !format.hidden && dialect.value;
+    if (!previewOnly && !escaping && !tagged.tag && !separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1722,6 +1723,9 @@ function openImport(run, focusSamples = false) {
       <p id="confirm-summary">You selected ${chosen.length} of ${pending.length} ready items for ${destination}.
         ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
       ${overlaps ? `<p id="similar-warning">Similar logins in this selection: ${overlaps}. A matching username and hostname can represent different accounts. Saving creates separate entries.</p>` : ""}
+      ${escaping ? `<p id="dialect-summary">${escaping === "classic"
+        ? "KeePass classic turns each pair of backslashes into one backslash."
+        : "Standard CSV keeps both backslashes in a pair."} This also applies to passwords. Check the original export format before saving.</p>` : ""}
       ${separated ? "<p>Commas in the Tags column will separate tags. Go back if a comma belongs inside a tag.</p>" : ""}
       ${tagged.tag ? `<p id="batch-summary">Adding “<bdi>${esc(tagged.tag)}</bdi>” to ${tagged.added} selected login${tagged.added === 1 ? "" : "s"}. Existing tags and secure notes stay unchanged.</p>` : ""}
       ${masked ? `<p id="mask-summary">Saving ${masked} custom text field${masked === 1 ? "" : "s"} as hidden. Values will be masked until revealed.</p>` : ""}
