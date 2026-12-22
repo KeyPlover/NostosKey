@@ -375,10 +375,7 @@ function detail(i) {
  </div>`
  }${websites(i).map((site, index) => field(websiteLabel(site, index), site.url, "url-" + index,
    literalHostname(site) ? btn("sameHost:" + index, "search", "Find items on the same hostname as website " + (index + 1)) : "")).join("")}
- ${(i.custom || []).map((f,n) => `<div class="data between custom-data">
-   <div><small>${esc(f.name)}</small><div class="value">${f.type === 1 ? "••••••••" : esc(f.value || "—")}</div></div>
-   <div class="actions">${f.type === 1 && f.value ? btn("customReveal:" + n, "eye", "Reveal hidden field") : ""}
-   ${f.value ? btn("copy:custom-" + n, "copy", "Copy custom field") : ""}</div></div>`).join("")}
+ ${(i.custom || []).map(extraDetail).join("")}
  ${i.notes ? `<div class="data between"><div><small>Notes</small><div class="note">${esc(i.notes)}</div></div>${btn("copy:notes", "copy", "Copy notes")}</div>` : ""}
  ${itemTags(i).length ? `<div class="data"><small>Tags</small><div class="item-tags">${itemTags(i).map(tag =>
   `<button class="pill" data-a="nav" data-view="tag:${esc(tag)}">${icon("tag",13)}${esc(tag)}</button>`).join("")}</div></div>` : ""}
@@ -964,21 +961,6 @@ function websiteEditor(i, suggestion) {
     <small role="status" id="website-warning"></small>
     <button class="undo-row" type="button" id="undo-site" hidden>Undo website removal</button>`;
 }
-function addCustomField(f) {
-  const row = document.createElement("div");
-  row.className = "custom-row";
-  row.dataset.type = f.type;
-  row.dataset.source = f.index ?? "";
-  row.innerHTML = `<label>Field name<input required maxlength="80" spellcheck="false"></label>
-    <label>${f.type === 1 ? "Hidden value" : "Text value"}<input maxlength="500" spellcheck="false" type="${f.type === 1 ? "password" : "text"}" autocomplete="off"></label>
-    ${f.type === 0 ? '<button class="icon" type="button" aria-label="Convert to hidden field" title="Convert to hidden field" data-a="hideField">' + icon("hide") + '</button>' : ""}
-    <button class="icon" type="button" aria-label="Remove custom field" data-a="removeField">${icon("close",16)}</button>`;
-  const [name, value] = row.querySelectorAll("input");
-  name.value = f.name || "";
-  value.value = f.value || "";
-  $("#custom-rows").append(row);
-  return name;
-}
 function appendTag(value = "") {
   const row = document.createElement("div");
   row.className = "entry extra-tag";
@@ -1038,8 +1020,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     ${kind === "wifi" ? "" : keepSites ? preservedValue("The website list") : websiteEditor(i, site)}`
     }
     <div id="custom-rows"></div>
-    <div class="custom-actions"><button type="button" data-a="addField:0">${icon("plus",14)} Text field</button>
-    <button type="button" data-a="addField:1">${icon("plus",14)} Hidden field</button></div>
+    ${extraMenu()}
     <button class="undo-row" type="button" id="undo-field" hidden>Undo field removal</button>
     <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…"></textarea></div>
     ${keepTags ? preservedValue("The tag list") : `${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
@@ -1053,6 +1034,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
   // Parsing textarea markup would drop the first newline of an imported note.
   $("#notes").value = i?.notes ?? "";
   if (!keepTags) for (const tag of i?.tags?.slice(1) || []) appendTag(tag);
+  setupExtraMenu();
   for (const field of i?.custom || []) addCustomField(field);
   modal.dataset.id = i?.id || "";
   modal.dataset.kind = kind;
@@ -1065,6 +1047,12 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
   ($("#title") || $("#notes")).focus();
 }
 function conceal() {
+  stopCode();
+  for (const b of document.querySelectorAll('[data-a="extraReveal"]')) {
+    b.closest(".custom-row").querySelectorAll("input")[1].type = "password";
+    b.setAttribute("aria-label","Reveal answer or password");
+    b.innerHTML = icon("eye");
+  }
   concealImportUsers();
   clearTimeout(mask);
   for (const b of document.querySelectorAll(".custom-data [data-a^=customReveal]")) {
@@ -1206,7 +1194,7 @@ document.addEventListener("submit", async (e) => {
         }
         fields.custom.push({
           index: row.dataset.source === "" ? undefined : Number(row.dataset.source),
-          type: Number(row.dataset.type), name: name.value, value: value.value,
+          type: Number(row.dataset.type), name: extraPrefix(row.dataset.kind) + name.value, value: value.value,
         });
       }
       if (form.querySelector(".website-list")) {
@@ -1406,7 +1394,42 @@ document.addEventListener("click", async (e) => {
     }
     if (action === "removeTag") return removeDraftRow(button.closest(".extra-tag"), "tag");
     if (action === "addField") {
-      addCustomField({type:Number(value)}).focus();
+      $("#extra-menu").hidePopover();
+      const input = addCustomField({kind:value});
+      if (["question","password"].includes(value)) $("#edit").dataset.dirty = "true";
+      input.focus();
+      return;
+    }
+    if (action === "extraReveal") {
+      const field = button.closest(".custom-row").querySelectorAll("input")[1];
+      const reveal = field.type === "password";
+      conceal();
+      if (reveal) {
+        field.type = "text";
+        button.setAttribute("aria-label","Hide value");
+        button.innerHTML = icon("hide");
+        mask = setTimeout(conceal,12000);
+      }
+      return;
+    }
+    if (action === "extraGenerate") {
+      conceal();
+      const field = button.closest(".custom-row").querySelectorAll("input")[1];
+      field.value = generate(20,true,false);
+      $("#edit").dataset.dirty = "true";
+      field.focus();
+      return;
+    }
+    if (action === "showCode") return await showCode(button,item.custom[Number(value)]);
+    if (action === "copyCode") {
+      const now = Date.now();
+      const code = await rollingCode(item.custom[Number(value)].value, now);
+      if (run !== generation || !button.isConnected || document.hidden) return;
+      if (Date.now() - now >= 30000 - now % 30000) return toast("Code expired. Try again.");
+      try {
+        await navigator.clipboard.writeText(code);
+        toast("Current code copied");
+      } catch { toast("Clipboard blocked. Check browser permissions."); }
       return;
     }
     if (action === "hideField") {
@@ -1416,18 +1439,22 @@ document.addEventListener("click", async (e) => {
       input.type = "password";
       input.parentElement.firstChild.textContent = "Hidden value";
       row.dataset.type = "1";
+      row.dataset.kind = "1";
       $("#edit").dataset.dirty = "true";
       button.remove();
       input.focus();
       toast("Value masked. Save to keep it hidden.");
       return;
     }
-    if (action === "removeField") return removeDraftRow(button.closest(".custom-row"), "field");
+    if (action === "removeField") {
+      conceal();
+      return removeDraftRow(button.closest(".custom-row"), "field");
+    }
     if (action === "customReveal") {
       const showing = button.getAttribute("aria-label") === "Hide field";
       conceal();
       if (!showing) {
-        button.closest(".custom-data").querySelector(".value").textContent = item.custom[Number(value)].value;
+        button.closest(".custom-data").querySelector(".value").textContent = extraValue(item.custom[Number(value)]);
         button.setAttribute("aria-label","Hide field");
         button.title = "Hide field";
         button.innerHTML = icon("hide");
@@ -1549,7 +1576,7 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (action === "copy") {
-      const text = value.startsWith("custom-") ? item.custom[Number(value.slice(7))].value : value.startsWith("url-") ? websites(item)[Number(value.slice(4))].url : item[value];
+      const text = value.startsWith("custom-") ? extraValue(item.custom[Number(value.slice(7))]) : value.startsWith("url-") ? websites(item)[Number(value.slice(4))].url : item[value];
       conceal();
       try {
         await navigator.clipboard.writeText(text);

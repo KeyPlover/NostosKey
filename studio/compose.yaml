@@ -7,7 +7,7 @@ x-base: &base
   tmpfs: ["/tmp:mode=1777,nosuid,nodev"]
 x-app: &app
   <<: *base
-  image: local/nostoskey-studio:0.5.0-alpha.1
+  image: local/nostoskey-studio:0.5.0-alpha.2
   cap_drop: [ALL]
   read_only: true
 services:

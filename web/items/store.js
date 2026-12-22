@@ -275,7 +275,8 @@ const vault = (() => {
         } else if (name.trim() && !["KeyPlover template", "KeyPlover tag"].includes(name)) {
           const value = await field(f.value);
           // Keep unrepresentable or linked records opaque when editing other data.
-          if (name.length <= 80 && value.length <= 500 && !/[\r\n]/.test(name + value))
+          const attachment = f.type === 1 && /^\[NK1\/file\] .+/.test(name) && validTextFile(value);
+          if (name.length <= 80 && (value.length <= 500 || attachment) && !/[\r\n]/.test(name + value))
             custom.push({index, name, value, type: f.type});
         }
       }

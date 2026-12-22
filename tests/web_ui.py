@@ -275,12 +275,37 @@ def stock(browser, alice, click_action):
             suggestion = frame.locator("#username").input_value()
             assert suggestion[:-3].isalpha() and suggestion[-3:].isdigit()
             assert 9 <= len(suggestion) <= 19
+            frame.locator("#add-more").click()
             click_action(frame, "addField:0")
+            frame.locator("#add-more").click()
             click_action(frame, "addField:1")
             custom = frame.locator(".custom-row input")
             for n, value in enumerate(("Alias", "Desk", "Private field label", "Synthetic hidden marker")):
                 custom.nth(n).fill(value)
             assert "Synthetic hidden marker" not in frame.locator("#edit").inner_html()
+            # Public RFC 6238 test vector, truncated to six digits.
+            seed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+            assert frame.locator("#edit").evaluate(
+                "(form, seed) => rollingCode(seed, 59000)", seed
+            ) == "287082"
+            def add_extra(kind):
+                frame.locator("#add-more").click()
+                click_action(frame, "addField:" + kind)
+                return frame.locator(".custom-row").last.locator("input")
+
+            add_extra("section").first.fill("Support")
+            question = add_extra("question")
+            question.first.fill("Test question")
+            assert len(question.last.input_value()) == 20
+            otp = add_extra("otp").last
+            otp.fill("123456")
+            assert not otp.evaluate("e => e.checkValidity()")
+            otp.fill(seed)
+            attachment = add_extra("file").last
+            content = "Test line\n" * 100
+            attachment.set_input_files(dict(name="fixture.txt", mimeType="text/plain", buffer=content.encode()))
+            frame.locator('.custom-row input[type=file]:valid').wait_for()
+            assert seed not in frame.locator("#edit").inner_html()
             frame.locator(".password-options summary").click()
             frame.locator("#generator-mode").select_option("phrase")
             frame.locator("#separator").select_option("custom")
@@ -301,6 +326,11 @@ def stock(browser, alice, click_action):
             frame.get_by_role("heading", name="Studio desk").wait_for(timeout=7000)
             assert frame.locator(".item").count() == 2
             assert frame.locator(".detail .value").first.inner_text() == suggestion
+            assert frame.locator(".extra-section").inner_text() == "Support"
+            assert seed not in frame.locator("body").inner_html()
+            assert frame.locator('[data-a="showCode:4"]').count() == 1
+            click_action(frame, "customReveal:5")
+            assert frame.locator(".custom-data .value").last.text_content() == content
             assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
             search = frame.locator(".search input")
             search.fill("Private label")
@@ -1182,6 +1212,11 @@ def preview(browser, base):
         assert not set("IOlo01").intersection(letters)
         assert page.locator("#password").get_attribute("type") == "password"
         assert page.locator(".edit-body").evaluate("e=>e.scrollWidth<=e.clientWidth")
+        page.locator("#add-more").click()
+        page.locator('#extra-menu button').first.wait_for()
+        page.keyboard.press("Escape")
+        page.locator("#extra-menu").wait_for(state="hidden")
+        page.locator("#add-more").click()
         page.locator('[data-a="addField:1"]').click()
         page.locator(".custom-row input").first.fill("Support number")
         page.locator(".custom-row input").last.fill("concealed-example")
