@@ -884,8 +884,8 @@ aside [data-a="sync:menu"] {
 #import-selection:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px }
 #import-selection button { color: #93edda; padding: 6px 0; font-size: 13px }
 #import-selection button:disabled { color: #9da9b7; cursor: default }
-#import-privacy label { display: flex; align-items: center; gap: 10px; margin-bottom: 6px }
-#import-privacy, #history-choice, #csv-format { margin-top: 16px }
+#tag-choice label, #import-privacy label { display: flex; align-items: center; gap: 10px; margin-bottom: 6px }
+#tag-choice, #import-privacy, #history-choice, #csv-format { margin-top: 16px }
 #history-mode, #reuse-group:not([hidden]), #skip-filter:not([hidden]), #csv-dialect, #import-scope, #import-kind, #import-tag:not([hidden]) { display: block; width: 100%; margin: 6px 0; padding: 8px; background: #101b29; color: inherit; border: 1px solid #456077; border-radius: 6px }
 
 #edit :is(.undo-generation, .undo-row) { color: #93edda; justify-self: start; padding: 6px; font-size: 13px }

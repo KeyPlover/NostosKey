@@ -377,6 +377,26 @@ def stock(browser, alice, click_action):
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             click_action(frame, "import")
+            frame.locator("#csv").set_input_files({
+                "name": "tags.csv", "mimeType": "text/csv",
+                "buffer": b'Title,Url,Username,Password,Tags\nTagged,,trial,fixture,"Desk, Group/Trial"',
+            })
+            frame.locator("#split-tags").wait_for()
+            assert not frame.locator("#split-tags").is_checked()
+            frame.locator("#split-tags").check()
+            frame.locator("#import-tag").select_option(label="Tag · Group/Trial")
+            assert frame.locator(".migration .primary").is_disabled()
+            frame.locator("#import-options input").check()
+            frame.locator(".migration .primary").click()
+            frame.get_by_text("Commas in the Tags column", exact=False).wait_for()
+            frame.locator("#save-selection").click()
+            frame.get_by_role("heading", name="Tagged").wait_for(timeout=6000)
+            assert frame.locator(".item-tags .pill").all_inner_texts() == ["Desk", "Group/Trial"]
+            click_action(frame, "editItem")
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            click_action(frame, "import")
             private = {"attrs": {"type": "P"}, "items": [{
                 "categoryUuid": "001", "state": "active", "favIndex": 1,
                 "overview": {

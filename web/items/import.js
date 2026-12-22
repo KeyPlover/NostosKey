@@ -534,7 +534,7 @@ function classicEscapes(text) {
     text.includes("\\");
 }
 
-function importRows(text, existing, dialect = "", currentOnly = false) {
+function importRows(text, existing, dialect = "", currentOnly = false, splitTags = false) {
   text = text.replace(/^\uFEFF/, "");
   const classic = dialect === "classic";
   if (classicEscapes(text) ? !["classic", "standard"].includes(dialect) : dialect)
@@ -641,7 +641,13 @@ function importRows(text, existing, dialect = "", currentOnly = false) {
     const [title, username, password, site, notes, tag, favorite, type] =
       keys.map((k) => fields[header.indexOf(k)] || "");
     const get = (name) => fields[header.indexOf(name)];
-    const limit = importLimit({ title, username, password, site, notes, tag });
+    // CSV cannot distinguish a comma in a tag from a list separator.
+    // Only reinterpret the Tags column when explicitly requested for this file.
+    const hasList = source === "1Password" && tag.includes(",");
+    if (hasList) result.tagChoice = true;
+    const tags = hasList && splitTags === true
+      ? tag.split(",", 33).map(part => part.trim()) : null;
+    const limit = importLimit({ title, username, password, site, notes, tag: tags ? "" : tag });
     let reason;
     const note = source === "Bitwarden" && type === "note";
     if (note && (username || password || site))
@@ -665,6 +671,9 @@ function importRows(text, existing, dialect = "", currentOnly = false) {
       reason = "Archived entry";
     else if (source === "Bitwarden" && site.includes(","))
       reason = "Website list cannot be separated safely";
+    else if (tags && (tags.length > 32 || new Set(tags).size !== tags.length ||
+        tags.some(part => !part || !validImportText(part, 40))))
+      reason = "Expected up to 32 distinct nonempty tags of up to 40 characters";
     else if (limit) reason = limit;
     else if (
       !/^(?:0|1|true|false|yes|no)?$/i.test(favorite || "") ||
@@ -694,7 +703,7 @@ function importRows(text, existing, dialect = "", currentOnly = false) {
       password,
       site,
       notes,
-      tag,
+      ...(tags ? { tags, tag: tags[0] } : { tag }),
       favorite: /^(?:1|true|yes)$/i.test(favorite || ""),
       updated: new Date().toISOString(),
     };
@@ -975,6 +984,10 @@ function openImport(run) {
       </select>
       <small>Choose the original exporter’s format to keep passwords intact.</small>
     </div>
+    <div id="tag-choice" hidden>
+      <label><input type="checkbox" id="split-tags" aria-describedby="split-help"> Split 1Password CSV tags at commas</label>
+      <small id="split-help">Leave off for literal commas. Splitting trims spaces around each tag. Changing this setting clears your selection.</small>
+    </div>
     <div id="history-choice" hidden>
       <label for="history-mode">Logins with password history</label>
       <select id="history-mode" aria-describedby="history-help">
@@ -1046,6 +1059,7 @@ function openImport(run) {
   const privacy = $("#import-privacy");
   const hideText = $("#hide-import-text");
   hideText.onchange = updateSelection;
+  const splitTags = $("#split-tags");
   const input = $("#csv"),
     historyChoice = $("#history-choice"),
     historyMode = $("#history-mode"),
@@ -1293,6 +1307,7 @@ function openImport(run) {
     updateSelection();
   };
   input.onchange = () => review(input.files[0]);
+  splitTags.onchange = () => review(input.files[0], false, "", "", splitTags.checked);
   historyMode.onchange = () => review(input.files[0], false, "", historyMode.value);
   dialect.onchange = () => review(input.files[0], false, dialect.value);
   const samples = $(".samples");
@@ -1306,7 +1321,9 @@ function openImport(run) {
     input.value = "";
     review(new Blob([sampleExport(event.target.dataset.format || event.target.textContent)]), true);
   };
-  async function review(file, sample = false, mode = "", history = "") {
+  async function review(file, sample = false, mode = "", history = "", split = null) {
+    splitTags.checked = split === true;
+    $("#tag-choice").hidden = split === null;
     historyMode.value = history || "skip";
     historyChoice.hidden = !history;
     format.hidden = !mode;
@@ -1364,7 +1381,8 @@ function openImport(run) {
           return;
         }
       }
-      const result = importRows(text, items, mode, history === "current");
+      const result = importRows(text, items, mode, history === "current", split);
+      $("#tag-choice").hidden = !result.tagChoice || sample;
       historyChoice.hidden = !result.historyRecords?.size;
       pending = result.ready;
       privacy.hidden = !pending.some(item => importContents.textField[1](item));
@@ -1460,7 +1478,7 @@ function openImport(run) {
         const box = document.createElement("input");
         box.type = "checkbox";
         box.dataset.record = record;
-        box.checked = !history;
+        box.checked = !history && split === null;
         const omitHistory = result.historyRecords?.has(record);
         if (omitHistory) box.dataset.currentOnly = "true";
         label.append(
@@ -1479,7 +1497,7 @@ function openImport(run) {
         options.append(label);
       }
       picker.hidden = !pending.length;
-      picker.open = !!history && !!pending.length;
+      picker.open = (!!history || split !== null) && !!pending.length;
       coverage.querySelector("p").textContent = importCoverage.get(result.source);
       coverage.hidden = false;
       updateSelection();
@@ -1490,6 +1508,7 @@ function openImport(run) {
       options.replaceChildren();
       updateSelection();
       historyChoice.hidden = true;
+      $("#tag-choice").hidden = true;
       if (format.hidden) input.value = "";
       error.textContent = importMessage(problem);
       const label = problem instanceof ImportProblem && alternatives.get(problem.code);
@@ -1517,7 +1536,8 @@ function openImport(run) {
     const hidden = options.querySelectorAll("label[hidden] input:checked").length;
     const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
     const overlaps = similar.size ? accountOverlaps(chosen, items).size : 0;
-    if (chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
+    const separated = splitTags.checked && chosen.some(item => item.tags?.length > 1);
+    if (!separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1527,6 +1547,7 @@ function openImport(run) {
       <p id="confirm-summary">You selected ${chosen.length} of ${pending.length} ready items for ${destination}.
         ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
       ${overlaps ? `<p id="similar-warning">Similar logins in this selection: ${overlaps}. A matching username and hostname can represent different accounts. Saving creates separate entries.</p>` : ""}
+      ${separated ? "<p>Commas in the Tags column will separate tags. Go back if a comma belongs inside a tag.</p>" : ""}
       ${masked ? `<p id="mask-summary">Saving ${masked} custom text field${masked === 1 ? "" : "s"} as hidden. Values will be masked until revealed.</p>` : ""}
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
       <details id="selected-records"><summary>Review selected records</summary>

@@ -678,3 +678,21 @@ test("optional masking preserves source fields, values and order", () => {
   });
   assert.equal(hide(hidden), hidden);
 });
+
+test("1Password CSV comma splitting requires explicit consent and rejects ambiguous tag lists", () => {
+  const csv = tags => 'Title,Url,Username,Password,Tags\nExample,,trial,fixture,"' + tags + '"';
+  const text = csv("Office, Group/Trial");
+  assert.equal(parse(text, []).ready[0].tag, "Office, Group/Trial");
+  assert.equal(parse(text, [], "", false, "true").ready[0].tag, "Office, Group/Trial");
+  const split = input => parse(input, [], "", false, true);
+  const item = split(text).ready[0];
+  assert.equal(item.tag, "Office");
+  assert.deepEqual([...item.tags], ["Office", "Group/Trial"]);
+  assert.equal(parse(text, [item], "", false, true).duplicates, 1);
+  assert.equal(split(csv("A".repeat(40) + "," + "B".repeat(40))).ready.length, 1);
+  for (const invalid of ["A,,B", "A, A", "A," + "B".repeat(41), Array.from({length: 33}, (_, i) => i).join(",")])
+    assert.equal(split(csv(invalid)).unsupported, 1);
+  const other = split('Title,Username,Password,URL,Group\nExample,trial,fixture,,"A,B"');
+  assert.equal(other.ready[0].tag, "A,B");
+  assert.equal(other.tagChoice, undefined);
+});
