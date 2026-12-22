@@ -1970,6 +1970,13 @@ def preview(browser, base):
         page.locator("#undo-selection").press("Enter")
         assert page.locator("#import-options input:checked").count() == 13
         page.locator("#first-ten").click()
+        more = page.locator("#next-ten")
+        assert more.inner_text() == "Add 3 more from view"
+        more.press("Enter")
+        assert more.is_hidden()
+        assert page.locator("#import-options input:checked").count() == 13
+        page.locator("#undo-selection").press("Enter")
+        assert page.locator("#import-options input:checked").count() == 10
         page.locator(".migration .primary").click()
         assert page.locator("#selection-ranges").text_content() == "1–10"
         assert "10 of 13" in page.locator("#confirm-summary").inner_text()

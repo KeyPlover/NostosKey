@@ -1215,6 +1215,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       <label hidden><input type="checkbox" id="show-import-users" autocomplete="off"> Show usernames in this preview</label>
       <label><input id="select-import" type="checkbox"> Select all items</label>
       <button type="button" class="border" id="first-ten" hidden>Select only first 10 shown</button>
+      <button type="button" class="border" id="next-ten" hidden></button>
       <button type="button" class="border" id="undo-selection" hidden>Undo bulk selection</button>
       <div id="import-options"></div></details>
     <div id="login-tag-choice" hidden>
@@ -1501,6 +1502,9 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     selection.hidden = !filtered;
     firstTen.hidden = shown <= 10;
     const visibleSelected = count - hiddenSelected;
+    const extra = Math.min(10, shown - visibleSelected);
+    nextTen.hidden = pending.length <= 10 || !count || !extra;
+    if (!nextTen.hidden) nextTen.textContent = `Add ${extra} more from view`;
     only.disabled = shown === 0;
     add.disabled = visibleSelected === shown;
     remove.disabled = visibleSelected === 0;
@@ -1545,6 +1549,16 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     if (first.size !== 10 || boxes.every(box => box.checked === first.has(box))) return;
     rememberSelection(true);
     for (const box of boxes) box.checked = first.has(box);
+    updateSelection();
+    undoSelection.focus();
+  };
+  const nextTen = $("#next-ten");
+  nextTen.onclick = () => {
+    if (busy || nextTen.hidden || run !== generation) return;
+    const batch = [...options.querySelectorAll("label:not([hidden]) input:not(:checked)")].slice(0, 10);
+    if (!batch.length) return;
+    rememberSelection(true);
+    for (const box of batch) box.checked = true;
     updateSelection();
     undoSelection.focus();
   };
