@@ -779,8 +779,8 @@ aside [data-a="sync:menu"] {
 #edit .password-options input[type=range] { flex: 1; min-width: 0 }
 #edit .password-options :is(#allowed-symbols, #separator-char) { flex: 1; min-width: 0; width: 0; height: 34px; padding: 6px 8px; border: 1px solid #526079; border-radius: 6px; font-family: monospace }
 #allowed-symbols:disabled { opacity: .5 }
-#symbols-error, #separator-error { color: #ffb59e }
-#symbols-error:empty, #separator-error:empty { display: none }
+#size-error, #symbols-error, #separator-error { color: #ffb59e }
+#size-error:empty, #symbols-error:empty, #separator-error:empty { display: none }
 .password-options select {
   min-width: 0;
   padding: 6px;
@@ -917,3 +917,10 @@ aside [data-a="sync:menu"] {
 
 #saving-status { padding: 24px; text-align: center }
 #saving-status h2 { font-size: 18px; margin: 0 0 18px }
+
+.length-row { display: flex; gap: 10px; align-items: center }
+.length-row label { flex: 1; min-width: 0 }
+#edit .password-options #exact-size {
+  width: 58px; height: 34px; padding: 6px; border: 1px solid #526079;
+  border-radius: 6px; text-align: center; font-variant-numeric: tabular-nums;
+}

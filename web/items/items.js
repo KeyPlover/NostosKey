@@ -445,6 +445,15 @@ function generatePhrase(count, separator, capitalize, addDigit) {
   if (addDigit) words[randomIndex(count)] += String(randomIndex(10));
   return words.join(separator);
 }
+function syncLength() {
+  const input = $("#exact-size");
+  const valid = /^[1-9][0-9]{1,2}$/.test(input.value) &&
+    Number(input.value) >= 16 && Number(input.value) <= 128;
+  if (valid) $("#size").value = input.value;
+  input.setAttribute("aria-invalid", String(!valid));
+  $("#size-error").textContent = valid ? "" : "Enter a whole number from 16 to 128.";
+  return valid;
+}
 function generatorOptions() {
   return `<button type="button" class="undo-generation" hidden>Undo password generation</button>
     <details class="password-options">
@@ -462,7 +471,12 @@ function generatorOptions() {
       <small>Choose Generate to replace the password with random words from the EFF Long Wordlist stored in this app.</small>
     </div>
     <div id="character-options">
-    <label>Length<input id="size" type="range" min="16" max="128" value="24"></label>
+    <div class="length-row">
+      <label>Length<input id="size" type="range" min="16" max="128" value="24"></label>
+      <input id="exact-size" inputmode="numeric" autocomplete="off" value="24"
+        aria-label="Exact password length" aria-describedby="size-error">
+    </div>
+    <div id="size-error" role="alert"></div>
     ${["numbers", "symbols"].map(group => `<div class="generator-group">
       <label><input id="${group}" type="checkbox" checked> ${group === "numbers" ? "Numbers" : "Symbols"}</label>
       <label>Minimum<select id="min-${group}" aria-label="Minimum ${group}">
@@ -1334,6 +1348,11 @@ document.addEventListener("click", async (e) => {
     if (action === "generate") {
       const allowed = $("#allowed-symbols");
       const phrase = $("#generator-mode").value === "phrase";
+      if (!phrase && !syncLength()) {
+        $(".password-options").open = true;
+        $("#exact-size").focus();
+        return;
+      }
       if (!phrase && $("#symbols").checked && !validSymbols(allowed.value)) {
         $(".password-options").open = true;
         allowed.focus();
@@ -1472,6 +1491,10 @@ document.addEventListener("change", (e) => {
   $(".split").classList.remove("viewing");
   list();
 });
+// Enter in the length control must not submit an unrelated item draft.
+document.addEventListener("keydown", event => {
+  if (event.target.id === "exact-size" && event.key === "Enter") event.preventDefault();
+});
 document.addEventListener("input", (e) => {
   resetTimer();
   if (e.target.id === "username") updateEmailTag();
@@ -1487,7 +1510,9 @@ document.addEventListener("input", (e) => {
     $("#separator-error").textContent = badSeparator
       ? "Use one punctuation mark such as !, + or #, or a space." : "";
     $("#character-options").hidden = phrase;
-    $("#size-label").textContent = phrase
+    if (e.target.id === "size") $("#exact-size").value = e.target.value;
+    const validLength = phrase || syncLength();
+    $("#size-label").textContent = !validLength ? "Check length" : phrase
       ? $("#word-count").value + " words" : $("#size").value + " characters";
     const allowed = $("#allowed-symbols");
     $("#min-numbers").disabled = !$("#numbers").checked;

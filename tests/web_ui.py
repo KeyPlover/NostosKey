@@ -1009,7 +1009,19 @@ def preview(browser, base):
         allowed.fill("+++")
         page.locator("#min-numbers").select_option("3")
         page.locator("#min-symbols").select_option("3")
+        exact = page.locator("#exact-size")
+        original = page.locator("#password").input_value()
+        exact.fill("129")
+        exact.press("Enter")
+        page.locator('[data-a="generate"]').click()
+        assert exact.get_attribute("aria-invalid") == "true"
+        assert page.locator("#password").input_value() == original
+        exact.fill("37")
+        assert page.locator("#size").input_value() == "37"
+        page.locator('[data-a="generate"]').click()
+        assert len(page.locator("#password").input_value()) == 37
         page.locator("#size").press("Home")
+        assert exact.input_value() == "16"
         page.locator('[data-a="generate"]').click()
         limited = page.locator("#password").input_value()
         assert len(limited) == 16 and limited.count("+") >= 3
