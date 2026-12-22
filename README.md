@@ -108,6 +108,10 @@ Secure notes match by title, first tag and exact text. A multi-tag note with the
 
 The browser parses the file in memory and encrypts the login contents before saving to your own Vaultwarden server. The server still sees metadata such as item type and favorite status. This is self-hosted storage. It does not provide device-only offline storage. The disposable preview resets on reload.
 
+### Edit existing items with line breaks
+
+The editor keeps an existing multiline title, username or password unchanged when you edit other fields. If a tag or website contains a line break, the editor preserves that entire list. A message identifies each affected field. Ordinary multiline notes remain editable. This safeguard for existing vault entries does not expand the accepted import formats.
+
 ### Recover from an interrupted refresh
 
 If an edit, favorite change, move to trash or restore succeeds but the next read fails, **Change saved** replaces the stale list. Use **Refresh vault** to read the current items without resending the change, or lock the vault. If an editor save was never confirmed, the draft stays open. Check the vault before retrying because a response may have been lost.

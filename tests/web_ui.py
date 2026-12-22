@@ -543,6 +543,7 @@ def stock(browser, alice, click_action):
             click_action(frame, "editItem")
             assert frame.locator("#notes").input_value() == "\nImported note marker\nMigration line two"
             frame.locator("#edit .primary").click()
+            frame.locator("#toast").filter(has_text="Item saved").wait_for(timeout=6000)
             frame.get_by_role("heading", name="Private text note").wait_for(timeout=6000)
             assert frame.locator(".item-tags .pill").count() == 2
             click_action(frame, "import")
@@ -1503,6 +1504,29 @@ def preview(browser, base):
         page.locator('[data-a="retryRead"]').click()
         page.locator(".item").filter(has_text="Confirmed edit").wait_for()
         assert page.evaluate("window.writes") == 2
+        # Existing multi-line credentials must survive unrelated edits.
+        page.evaluate(r"""async () => {
+            const source = {id: "trial", kind: "login", title: "Test\nTitle", username: "a\r\nb",
+                tags: ["A", "B\nC"], tag: "A", sites: [{url: "https://demo.test/\ntrial", match: 3}],
+                password: "example\nfixture", updated: new Date().toISOString()};
+            vault.read = async () => [source];
+            vault.save = async item => {
+                window.kept = item.title === source.title && item.username === source.username &&
+                    JSON.stringify(item.sites) === JSON.stringify(source.sites) &&
+                    JSON.stringify(item.tags) === JSON.stringify(source.tags) &&
+                    item.password === source.password && item.notes === "Updated";
+                return source.id;
+            };
+            await refresh(generation, true);
+        }""")
+        page.locator(".item").click()
+        page.locator('[data-a="editItem"]').click()
+        assert page.locator(".preserved-value").count() == 5
+        assert not page.locator('#username, #password, [data-a="generateUser"], [data-a="generate"]').count()
+        page.locator("#notes").fill("Updated")
+        page.locator("#edit .primary").click()
+        page.locator("dialog").wait_for(state="hidden")
+        assert page.evaluate("window.kept")
         # Simulate a lost response after the second preview write, then a failed read.
         page.reload()
         page.locator(".item").first.wait_for()

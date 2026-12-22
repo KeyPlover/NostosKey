@@ -886,7 +886,17 @@ function appendTag(value = "") {
   $("#extra-tags").append(row);
   return input;
 }
+// Single-line controls strip line breaks. Omit those fields from FormData
+// so unrelated edits retain the original value without exposing it.
+const multilineValue = value => /[\r\n]/.test(value ?? "");
+const preservedValue = label =>
+  `<p class="preserved-value">${esc(label)} contains line breaks and will be kept unchanged.</p>`;
 function editor(i, kind = i?.kind || "login", suggestion = "") {
+  const keepTitle = multilineValue(i?.title);
+  const keepTags = i && itemTags(i).some(multilineValue);
+  const keepSites = websites(i).some(site => multilineValue(site.url));
+  const keepUser = multilineValue(i?.username);
+  const keepSecret = multilineValue(i?.password);
   const [label, , user, secret] = formats[kind];
   const site = /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(suggestion)
     ? /^https?:/i.test(suggestion)
@@ -894,7 +904,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
       : "https://" + suggestion
     : "";
   const tagOptions = [
-    ...new Set(items.flatMap(itemTags)),
+    ...new Set(items.flatMap(itemTags).filter(tag => !multilineValue(tag))),
   ].sort();
   const field = (k, name, max, placeholder, value = i?.[k] || "") =>
     `<div class="entry entry-${k}">${icon({ username: "user", site: "globe", tag: "tag" }[k], 17)}<label for="${k}">${name}</label><input name="${k}" id="${k}" ${k === "tag" ? 'list="tag-options"' : ""} value="${esc(value)}" placeholder="${placeholder}" maxlength="${max}" spellcheck="false"></div>`;
@@ -904,42 +914,42 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     <h2 id="item-heading">${i ? "Edit item" : "New item"}</h2>
     <button type="button" class="icon" data-a="cancel" aria-label="Close editor">${icon("close")}</button></div>
     <div class="edit-body">
-    <div class="item-title">${badge(kind)}<div class="title-input"><label for="title">${label}</label><input name="title" id="title" aria-label="Title" placeholder="Enter a title" required maxlength="100" value="${esc(i?.title || suggestion)}"></div></div>
+    <div class="item-title">${badge(kind)}${keepTitle ? preservedValue("Title") : `<div class="title-input"><label for="title">${label}</label><input name="title" id="title" aria-label="Title" placeholder="Enter a title" required maxlength="100" value="${esc(i?.title || suggestion)}"></div>`}</div>
     ${
       kind === "note"
         ? ""
         : `<div class="entry-group">
-    ${kind === "login"
+    ${keepUser ? preservedValue(user) : kind === "login"
       ? `<div class="entry secret-entry">${icon("user", 17)}
         <div><label for="username">Username</label><input id="username" name="username" maxlength="180" spellcheck="false" placeholder="Email or username" value="${esc(i?.username || "")}"></div>
         <button type="button" class="generate" data-a="generateUser" aria-label="Suggest username" title="Suggest a random username">${icon("refresh", 14)} Suggest</button></div>`
       : field("username", user, 180, user)}
-    <div class="entry secret-entry">${icon("lock", 17)}<div><label for="password">${secret}</label><input id="password" type="password" name="password" placeholder="Enter ${secret.toLowerCase()}" autocomplete="new-password" maxlength="256"></div>
+    ${keepSecret ? preservedValue(secret) : `<div class="entry secret-entry">${icon("lock", 17)}<div><label for="password">${secret}</label><input id="password" type="password" name="password" placeholder="Enter ${secret.toLowerCase()}" autocomplete="new-password" maxlength="256"></div>
     <button type="button" class="icon" aria-label="Show password" data-a="show">${icon("eye")}</button>
-    ${["login", "wifi", "email"].includes(kind) ? `<button type="button" class="generate" data-a="generate">${icon("refresh", 14)} Generate</button>` : ""}</div></div>
-    ${kind === "login" ? `<div id="email-tag" hidden>
+    ${["login", "wifi", "email"].includes(kind) ? `<button type="button" class="generate" data-a="generate">${icon("refresh", 14)} Generate</button>` : ""}</div>`}</div>
+    ${kind === "login" && !keepUser ? `<div id="email-tag" hidden>
       <button type="button" class="undo-row" data-a="addEmailTag" aria-describedby="tag-help">Add random email tag</button>
       <small id="tag-help">Use only if your mailbox accepts +tags. Your original address stays visible.</small>
     </div><button type="button" class="undo-row" id="undo-user" hidden>Undo username suggestion</button>` : ""}
-    ${["login", "wifi", "email"].includes(kind) ? generatorOptions() : ""}
-    ${kind === "wifi" ? "" : websiteEditor(i, site)}`
+    ${!keepSecret && ["login", "wifi", "email"].includes(kind) ? generatorOptions() : ""}
+    ${kind === "wifi" ? "" : keepSites ? preservedValue("The website list") : websiteEditor(i, site)}`
     }
     <div id="custom-rows"></div>
     <div class="custom-actions"><button type="button" data-a="addField:0">${icon("plus",14)} Text field</button>
     <button type="button" data-a="addField:1">${icon("plus",14)} Hidden field</button></div>
     <button class="undo-row" type="button" id="undo-field" hidden>Undo field removal</button>
     <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…"></textarea></div>
-    ${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
+    ${keepTags ? preservedValue("The tag list") : `${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
     <div id="extra-tags"></div>
     <button type="button" data-a="addTag">${icon("plus",14)} Add another tag</button>
     <button class="undo-row" type="button" id="undo-tag" hidden>Undo tag removal</button>
-    <datalist id="tag-options">${tagOptions.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>
+    <datalist id="tag-options">${tagOptions.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>`}
     ${i ? '<button type="button" class="danger" data-a="delete">Move to trash</button>' : ""}
     <p class="error" role="alert"></p></div>
     <div class="edit-foot"><span>${icon("vault", 16)} Personal vault</span><button type="button" class="icon" data-a="cancel">Cancel</button><button class="primary">Save</button></div></form>`;
   // Parsing textarea markup would drop the first newline of an imported note.
   $("#notes").value = i?.notes ?? "";
-  for (const tag of i?.tags?.slice(1) || []) appendTag(tag);
+  if (!keepTags) for (const tag of i?.tags?.slice(1) || []) appendTag(tag);
   for (const field of i?.custom || []) addCustomField(field);
   modal.dataset.id = i?.id || "";
   modal.dataset.kind = kind;
@@ -949,7 +959,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
       i?.password ?? (["login", "email"].includes(kind) ? generate() : "");
   numberWebsites();
   modal.showModal();
-  $("#title").focus();
+  ($("#title") || $("#notes")).focus();
 }
 function conceal() {
   clearTimeout(mask);
@@ -1052,10 +1062,12 @@ document.addEventListener("submit", async (e) => {
       // the visible content is unchanged, including mixed CRLF and LF.
       if (original?.notes && fields.notes === original.notes.replace(/\r\n?/g, "\n"))
         fields.notes = original.notes;
-      fields.tags = [...new Set(Array.from(form.querySelectorAll("#tag, #extra-tags input"),
-        input => original && input.value === input.defaultValue
-          ? input.value : input.value.trim()).filter(Boolean))];
-      fields.tag = fields.tags[0] || "";
+      if (form.querySelector("#tag")) {
+        fields.tags = [...new Set(Array.from(form.querySelectorAll("#tag, #extra-tags input"),
+          input => original && input.value === input.defaultValue
+            ? input.value : input.value.trim()).filter(Boolean))];
+        fields.tag = fields.tags[0] || "";
+      }
       fields.custom = [];
       for (const row of form.querySelectorAll(".custom-row")) {
         const [name, value] = row.querySelectorAll("input");
@@ -1081,12 +1093,14 @@ document.addEventListener("submit", async (e) => {
         }
         fields.site = fields.sites[0]?.url || "";
       }
-      if (fields.title !== original?.title) fields.title = fields.title.trim();
-      if (!fields.title.trim()) {
-        form.querySelector(".error").textContent =
-          "Enter a title for this item.";
-        $("#title").focus();
-        return;
+      if (form.querySelector("#title")) {
+        if (fields.title !== original?.title) fields.title = fields.title.trim();
+        if (!fields.title.trim()) {
+          form.querySelector(".error").textContent =
+            "Enter a title for this item.";
+          $("#title").focus();
+          return;
+        }
       }
       await save(
         {
@@ -1153,7 +1167,7 @@ function keepEditing() {
   modal.setAttribute("aria-labelledby", "item-heading");
   const form = $("#edit");
   form.hidden = false;
-  (form.elements.namedItem(form.dataset.lastField) || $("#title")).focus();
+  (form.elements.namedItem(form.dataset.lastField) || $("#title") || $("#notes")).focus();
 }
 modal.addEventListener("cancel", (event) => {
   event.preventDefault();

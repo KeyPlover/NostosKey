@@ -601,6 +601,7 @@ aside [data-a="sync:menu"] {
   top: 17px;
   color: #9db7c6;
 }
+.preserved-value { margin: 0; padding: 10px 14px; font-size: 13px; color: #b6cadd }
 .entry-group .entry {
   background: #101b29;
 }
