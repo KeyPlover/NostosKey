@@ -72,6 +72,8 @@ For Bitwarden JSON, select **Website match rules** in **Choose items** to see lo
 
 **Save text fields as hidden** is optional when a preview contains custom text values. The selection counts under **What will transfer?** reflect the change. Review the number of fields before confirming. The source and existing items stay unchanged. This masks new custom values on display and leaves field names, usernames and notes visible. Both field types are encrypted when saved. Choose the option again after changing files or history settings. Repeating the original import can flag a difference in custom fields because their saved types changed.
 
+For services on different paths, choose **Website** in **Choose items** or vault search. Enter part of an address such as `/team/`. All search words must occur across the item's addresses. This includes secondary addresses and treats saved patterns as plain text. Preview keeps the addresses out of the results list.
+
 Use **Host and subdomains** in **Choose items** or vault search to find a group of related sites. Searching for `example.test` includes `mail.example.test` and excludes `otherexample.test`. Use **Exact hostname** in preview or **Hostname** in vault search for one host. Both modes check secondary addresses locally, ignore ports and paths, skip saved regular expressions and leave website match rules unchanged.
 
 Use **Web origin** to distinguish services on one server. Enter a full address such as `https://demo.test:8443`. The scheme, hostname and port must match. Default ports are equivalent to an omitted port. This search ignores paths and skips patterns and addresses without an explicit HTTP or HTTPS scheme.

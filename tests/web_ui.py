@@ -50,6 +50,7 @@ def stock(browser, alice, click_action):
                     "Previous fixture marker",
                     "Migration field",
                     "Imported hidden marker",
+                    "Synthetic label",
                     "Imported note marker",
                     "Private migration sample",
                     "Batch fixture",
@@ -643,6 +644,11 @@ def stock(browser, alice, click_action):
             rule_summary = frame.locator("#import-options label:visible").inner_text()
             assert "Website rules: Base domain, Never, Regular expression" in rule_summary
             assert "pattern.test" not in rule_summary
+            frame.locator("#import-scope").select_option("site")
+            for query, count in [("SECONDARY.test", 1), ("pattern.test /.*", 1), ("trial", 0)]:
+                frame.locator("#import-search").fill(query)
+                assert frame.locator("#import-options label:visible").count() == count
+            frame.locator("#import-search").fill("")
             for key in ["rule0", "rule4", "rule5"]:
                 frame.locator("#import-kind").select_option(key)
                 assert frame.locator("#import-options label:visible").count() == 1

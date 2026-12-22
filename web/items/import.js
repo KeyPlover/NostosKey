@@ -1101,6 +1101,7 @@ function openImport(run, focusSamples = false) {
         <option value="title">Title</option>
         <option value="username">Username</option>
         <option value="exactUser">Exact username</option>
+        <option value="site">Website</option>
         <option value="hostname">Exact hostname</option>
         <option value="origin">Web origin</option>
         <option value="hostTree">Host and subdomains</option>
@@ -1349,7 +1350,7 @@ function openImport(run, focusSamples = false) {
     if (!reuse) reuseGroup.value = "";
     reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
     $("#reuse-scope").hidden = !reuse;
-    const hint = { title: "Filter by item title", username: "Filter by username", exactUser: "Full username, case-sensitive", hostname: "Hostname or website URL", hostTree: "Parent host, e.g. example.test", origin: "e.g. https://demo.test:8443", custom: "Custom field names only", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
+    const hint = { title: "Filter by item title", username: "Filter by username", exactUser: "Full username, case-sensitive", site: "Website or path, e.g. /team", hostname: "Hostname or website URL", hostTree: "Parent host, e.g. example.test", origin: "e.g. https://demo.test:8443", custom: "Custom field names only", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
     const count = options.querySelectorAll("input:checked").length;
@@ -1357,16 +1358,15 @@ function openImport(run, focusSamples = false) {
     const byHost = scope.value === "hostname" || scope.value === "hostTree";
     const host = byHost ? websiteHostname(search.value) : "";
     const term = scope.value === "exactUser" ? search.value : search.value.trim().toLowerCase();
-    const fieldTerms = scope.value === "custom" ? term.split(/\s+/) : null;
+    const fieldTerms = ["custom", "site"].includes(scope.value) ? term.split(/\s+/) : null;
     const byRecord = scope.value === "record" && !!term;
     const numbers = byRecord ? recordNumbers(term) : null;
     const invalid = byRecord && !numbers;
     search.setAttribute("aria-invalid", String(invalid));
     function matchesTerm(entry, box) {
       if (fieldTerms) {
-        if (!entry.custom?.length) return false;
-        const names = searchableText(entry, "custom").toLowerCase();
-        return fieldTerms.every(word => names.includes(word));
+        const text = searchableText(entry, scope.value).toLowerCase();
+        return !!text && fieldTerms.every(word => text.includes(word));
       }
       if (scope.value === "exactUser" && term) return exactUsername(entry, term);
       if (!term) return true;
