@@ -56,8 +56,11 @@ async function showKit(frame) {
     error.textContent = "Couldn’t save setup progress. Continue to retry.";
   }
   next.disabled = false;
+  const destination = next.textContent;
   next.onclick = async () => {
+    error.textContent = "";
     next.disabled = true;
+    next.textContent = "Finishing setup…";
     try {
       await api("setup-done");
       if (!panel.isConnected) return;
@@ -72,9 +75,12 @@ async function showKit(frame) {
       }
       window.studio.guide();
     } catch {
+      if (!panel.isConnected) return;
+      next.textContent = destination;
       error.textContent =
         "Couldn’t finish setup. Check your connection and try again.";
       next.disabled = false;
+      if (!panel.contains(document.activeElement)) next.focus();
     }
   };
 }

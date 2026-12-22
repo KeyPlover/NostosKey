@@ -28,11 +28,15 @@ async function exercise(browser, width, scenario) {
         .replace('<script defer src="/app.js"', '<script defer src="/kit.js"></script><script defer src="/setup.js"></script><script defer src="/app.js"');
       return route.fulfill({ contentType: "text/html", body });
     }
-    if (scenario === "guide" && file === "/api/state")
+    if (scenario === "kit" && file === "/api/setup-done") {
+      calls++;
+      return route.fulfill({ status: calls === 1 ? 503 : 200, json: {} });
+    }
+    if (["kit", "guide"].includes(scenario) && file === "/api/state")
       return route.fulfill({ json: {
         name: "trial", team: "owners", permissions: [], sid: "current",
         sessions: [{ id: "current", started: 100, seen: 120, key_slot: null }],
-        keys: [], passkeys: [], showGuide: true,
+        keys: [], passkeys: [], showGuide: true, setup: scenario === "kit" ? "kit" : null,
       } });
     if (scenario === "guide" && file === "/api/dismiss-guide") {
       preferences.push(route.request().postDataJSON().hide);
@@ -50,6 +54,26 @@ async function exercise(browser, width, scenario) {
     if (assets[file]) return route.fulfill({ path: path.join(root, assets[file]) });
     return route.abort();
   });
+  if (scenario === "kit") {
+    await page.goto("https://workspace.test/#device");
+    const next = page.locator("#continueSetup");
+    await next.waitFor();
+    assert(await page.locator(".shell").evaluate(e => e.inert));
+    assert(await page.locator("#printKit").evaluate(e => e === document.activeElement));
+    await next.press("Enter");
+    await page.getByText("Couldn’t finish setup. Check your connection and try again.").waitFor();
+    assert.equal(await next.innerText(), "Go to workspace");
+    assert(await next.evaluate(e => e === document.activeElement), "Kit retry lost keyboard focus");
+    assert(await page.locator(".shell").evaluate(e => e.inert));
+    await page.keyboard.press("Enter");
+    await page.locator("#hide-guide").waitFor();
+    assert.equal(calls, 2);
+    assert.equal(await next.count(), 0);
+    assert.equal(await page.locator(".shell").evaluate(e => e.inert), false);
+    assert.deepEqual(errors, []);
+    await page.close();
+    return;
+  }
   if (scenario === "guide") {
     await page.goto("https://workspace.test/#device");
     await page.locator("#hide-guide").waitFor();
@@ -132,8 +156,8 @@ async function exercise(browser, width, scenario) {
   const browser = await engine.launch(engine === chromium ? { executablePath: process.env.CHROMIUM } : {});
   try {
     for (const width of [320, 360, 1440])
-      for (const scenario of ["owner", "member", "retry", "guide"])
+      for (const scenario of ["owner", "member", "retry", "kit", "guide"])
         await exercise(browser, width, scenario);
-    console.log(engine.name(), "owner, member, keyboard retry and passkey tutorial passed at all three widths");
+    console.log(engine.name(), "owner, member, keyboard retry, Emergency Kit and passkey tutorial passed at all three widths");
   } finally { await browser.close(); }
 })();
