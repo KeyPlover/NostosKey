@@ -274,10 +274,22 @@ function revisionChanges(p) {
   </details>`;
 }
 const voteChoices = new Map([
-  ["approve", ["Approve", "Your vote counts toward approval. It won’t deploy changes."]],
-  ["request-changes", ["Request changes", "Review stops until an editor saves a new revision."]],
-  ["withdraw", ["Withdraw vote", "Your approval will no longer count toward the required total."]],
+  ["approve", "Approve"],
+  ["request-changes", "Request changes"],
+  ["withdraw", "Withdraw vote"],
 ]);
+function voteImpact(project, action) {
+  if (action === "request-changes")
+    return "Review stops until an editor saves a new revision.";
+  const withdrawing = action === "withdraw";
+  const votes = project.approvals.length + (withdrawing ? -1 : 1);
+  const total = `After confirmation, ${votes} of ${project.required} approvals will count.`;
+  if (withdrawing)
+    return total + " Your review is also removed. To vote again, mark the revision reviewed when it’s open.";
+  return total + (votes >= project.required
+    ? " This meets the approval requirement without deploying changes."
+    : " One more independent approval will be needed.");
+}
 function memberAccess(member) {
   return member.revoked ? "revoked" : member.expired ? "expired" : "current";
 }
@@ -307,16 +319,18 @@ function confirmReviewAction(action) {
   const project = data.project;
   const policy = action === "policy";
   const required = 3 - project.required;
-  const [label, consequence] = policy
-    ? ["Require " + required + (required === 1 ? " approval" : " approvals"),
-       "Changing the policy clears all reviews and votes on this revision. The new requirement also applies to future revisions."]
+  const label = policy ? "Require " + required + (required === 1 ? " approval" : " approvals")
     : voteChoices.get(action);
+  const consequence = policy
+    ? "Changing the policy clears all reviews and votes on this revision. The new requirement also applies to future revisions."
+    : voteImpact(project, action);
   const environment = project.environment === "dev" ? "Development" : cap(project.environment);
   modal.innerHTML = `<section class="vote-review">
     <h2 id="vote-title">${label} for revision ${esc(String(project.revision))}?</h2>
     <p>${esc(project.title || "Demo")} · ${esc(environment)} · By ${esc(cap(project.author))}</p>
     <p>${project.approvals.length} of ${project.required} approvals recorded. ${consequence}</p>
-    ${!policy && project.approvals.length ? `<p>Approved by ${esc(project.approvals.map(cap).join(", "))}</p>` : ""}
+    ${policy && project.reviewed.length ? `<p>Reviews will be cleared for ${esc(project.reviewed.map(cap).join(", "))}</p>` : ""}
+    ${project.approvals.length ? `<p>Approved by ${esc(project.approvals.map(cap).join(", "))}</p>` : ""}
     ${policy ? reviewerCapacity(project, required) : votePreview(project)}
     <div class="row wrap"><button class="border" data-a="close">Cancel</button>
     <button class="primary" id="cast-vote">${label}</button></div></section>`;
