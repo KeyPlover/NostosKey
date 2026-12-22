@@ -1170,6 +1170,22 @@ def preview(browser, base):
         assert "Group 2" not in page.locator("#import-options").inner_text()
         assert page.locator("#reuse-group").is_hidden()
         page.locator("#csv").set_input_files({
+            "name": "issues.csv", "mimeType": "text/csv",
+            "buffer": (
+                b"Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n"
+                b"Example,,trial,fixture,omitted-value,,,,\n"
+                b"Old,,trial,fixture,,,1,,\n"
+                b"Second,,trial,fixture,omitted-value,,,,"
+            ),
+        })
+        page.get_by_text("Review skipped records", exact=True).click()
+        page.locator("#skip-filter").select_option(label="Contains a one-time code · 2")
+        assert page.locator(".migration li:visible").count() == 2
+        page.locator("#skip-record").fill("2-3")
+        assert page.locator(".migration li:visible").inner_text().startswith("Record 3 ·")
+        assert "omitted-value" not in page.locator(".migration").inner_html()
+        assert page.locator(".migration .primary").is_disabled()
+        page.locator("#csv").set_input_files({
             "name": "sample.csv",
             "mimeType": "text/csv",
             "buffer": (

@@ -1130,9 +1130,10 @@ function openImport(run) {
     const term = skipRecord.value.trim();
     const numbers = term ? recordNumbers(term) : null;
     skipRecord.setAttribute("aria-invalid", String(!!term && !numbers));
+    const filter = skipFilter.value;
     let visible = 0;
     for (const row of skippedList.children) {
-      row.hidden = (!!skipFilter.value && row.dataset.group !== skipFilter.value)
+      row.hidden = (!!filter && filter !== row.dataset.group && filter !== row.dataset.issue)
         || (!!term && !numbers?.has(Number(row.dataset.record)));
       if (!row.hidden) visible++;
     }
@@ -1377,7 +1378,7 @@ function openImport(run) {
           tagFilter.append(new Option(tag ? "Tag · " + tag : "Untagged", ":" + tag));
         tagFilter.hidden = false;
       }
-      const groups = new Map();
+      const groups = new Map(), issues = new Map();
       for (const { record, reason, matching, sources, differences, [savedTarget]: target } of result.skipped) {
         const group = reason === passwordConflict ? "Password differences"
           : reason === detailConflict ? "Other differences"
@@ -1409,14 +1410,27 @@ function openImport(run) {
             li.append(" · ", link);
           }
         }
+        if (group === "Unsupported") {
+          issues.set(reason, (issues.get(reason) || 0) + 1);
+          li.dataset.issue = ":" + reason;
+        }
         li.dataset.group = group;
         li.dataset.record = record;
         skippedList.append(li);
       }
-      if (groups.size > 1) {
+      if (groups.size > 1 || issues.size > 1) {
         skipFilter.append(new Option("All skipped · " + result.skipped.length, ""));
-        for (const [group, count] of groups)
-          skipFilter.append(new Option(group + " · " + count, group));
+        if (groups.size > 1) {
+          for (const [group, count] of groups)
+            skipFilter.append(new Option(group + " · " + count, group));
+        }
+        if (issues.size > 1) {
+          const reasons = document.createElement("optgroup");
+          reasons.label = "Unsupported by reason";
+          for (const [reason, count] of issues)
+            reasons.append(new Option(reason + " · " + count, ":" + reason));
+          skipFilter.append(reasons);
+        }
         skipFilter.hidden = false;
       }
       if (result.skipped.length > 1) {
