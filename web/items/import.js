@@ -11,6 +11,8 @@ const importGuidance = new Map([
   ["encrypted", "Encrypted JSON is unsupported. Try the Bitwarden sample without exporting your vault."],
   ["private", "Choose one 1Password account with a single Private vault."],
   ["shared", "Shared exports are unsupported. Choose a personal test vault."],
+  ["tab", "Tab-separated files are unsupported. Choose a comma-separated UTF-8 test export."],
+  ["semicolon", "Semicolon-separated files are unsupported. Choose a comma-separated UTF-8 test export."],
   ["header", "Unrecognized CSV columns. Keep the original header row from a supported exporter."],
   ["blank", "CSV header has a blank column name. Choose an original test export with named columns."],
   ["duplicate", "CSV header has a repeated column name. Choose a fresh export with unique columns."],
@@ -577,6 +579,12 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
   if (classicEscapes(text) ? !["classic", "standard"].includes(dialect) : dialect)
     throw Error();
   if (text.trimStart().startsWith("{")) return jsonItems(text, existing, currentOnly);
+  // Diagnose common alternate delimiters without guessing how to parse values.
+  const firstLine = /^[^\r\n]*/.exec(text.trimStart())[0];
+  if (!firstLine.includes(",")) {
+    if (firstLine.split(";", 4).length === 4) throw new ImportProblem("semicolon");
+    if (firstLine.split("\t", 4).length === 4) throw new ImportProblem("tab");
+  }
   const rows = [];
   let row = [],
     value = "",

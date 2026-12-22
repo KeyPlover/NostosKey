@@ -1177,6 +1177,8 @@ def preview(browser, base):
             ("private.csv", b"Account,Login Name,Password,Web Site,Comments\nprivate,a,b,,\n"
              b"Password,Username,Title,URL,Notes\nprivate,a,c,,", "Record 2 · CSV contains another header row"),
             ("private.csv", b"Title,Username,Password,URL,Tags,Group\nprivate,a,b,,,", "multiple export formats"),
+            ("private.csv", b'"Title";"Username";"Password";"URL"\nprivate;a;b;', "Semicolon-separated"),
+            ("private.csv", b"Title\tUsername\tPassword\tURL\nprivate\ta\tb\t", "Tab-separated"),
             ("private.csv", b"Title,Username,Password,URL, Password \nprivate,a,b,,", "repeated column"),
             ("private.csv", b"Account,Login Name,Password,Web Site,\nprivate,a,b,,", "blank column"),
             ("private.json", b'{"encrypted":true}', "Encrypted JSON"),
