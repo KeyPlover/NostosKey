@@ -1354,6 +1354,12 @@ def preview(browser, base):
         boxes = page.locator("#import-options input:visible")
         boxes.nth(1).uncheck()
         boxes.nth(3).uncheck()
+        undo_bulk = page.locator("#undo-selection")
+        page.locator("#select-import").check()
+        assert page.locator("#import-options input:checked").count() == 4
+        undo_bulk.press("Enter")
+        assert page.locator("#select-import").evaluate("e => e === document.activeElement")
+        assert undo_bulk.is_hidden()
         state.select_option(label="Unchecked items · 2")
         assert boxes.count() == 2
         boxes.first.press("Space")
@@ -1367,9 +1373,17 @@ def preview(browser, base):
         page.locator("#remove-matches").click()
         assert not boxes.count()
         assert page.locator("#clear-import-filters").evaluate("e => e === document.activeElement")
+        undo_bulk.click()
+        assert page.locator("#import-search").input_value() == "Three"
+        assert boxes.count() == 1
+        page.locator("#remove-matches").click()
         state.select_option("no")
         page.locator("#add-matches").click()
+        assert undo_bulk.is_visible()
         page.locator("#clear-import-filters").click()
+        boxes.first.uncheck()
+        assert undo_bulk.is_hidden()
+        boxes.first.check()
         assert state.input_value() == ""
         assert page.locator("#import-options input:checked").count() == 4
         page.locator("#import-scope").select_option("hostname")

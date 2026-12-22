@@ -1146,6 +1146,7 @@ function openImport(run, focusSamples = false) {
       </div>
       <label hidden><input type="checkbox" id="show-import-users" autocomplete="off"> Show usernames in this preview</label>
       <label><input id="select-import" type="checkbox"> Select all items</label>
+      <button type="button" class="border" id="undo-selection" hidden>Undo bulk selection</button>
       <div id="import-options"></div></details>
     <div id="login-tag-choice" hidden>
       <label for="login-batch-tag">Extra tag for selected logins (optional)</label>
@@ -1456,8 +1457,28 @@ function openImport(run, focusSamples = false) {
     search.focus();
   };
   search.oninput = filterRows;
+  // Only booleans from this preview. A new file or a manual change
+  // invalidates undo so it cannot overwrite later individual decisions.
+  const undoSelection = $("#undo-selection");
+  let previousSelection = null;
+  function rememberSelection(remember) {
+    previousSelection = remember
+      ? Array.from(options.children, label => label.firstElementChild.checked)
+      : null;
+    undoSelection.hidden = !remember;
+  }
+  undoSelection.onclick = () => {
+    if (busy || !previousSelection || previousSelection.length !== pending.length) return;
+    previousSelection.forEach((checked, i) => {
+      options.children[i].firstElementChild.checked = checked;
+    });
+    rememberSelection(false);
+    updateSelection();
+    all.focus();
+  };
   selection.onclick = ({ target }) => {
     if (![only, add, remove].includes(target) || target.disabled) return;
+    rememberSelection(true);
     for (const label of options.children) {
       if (label.hidden && target !== only) continue;
       label.firstElementChild.checked = !label.hidden && target !== remove;
@@ -1473,6 +1494,7 @@ function openImport(run, focusSamples = false) {
   };
   picker.onchange = (event) => {
     if (event.target !== all && !options.contains(event.target)) return filterRows();
+    rememberSelection(event.target === all);
     if (event.target === all)
       for (const box of options.querySelectorAll("input"))
         box.checked = all.checked;
@@ -1518,6 +1540,7 @@ function openImport(run, focusSamples = false) {
     similar.clear();
     reusedRows = undefined;
     reuseGroup.replaceChildren();
+    rememberSelection(false);
     pending = [];
     countReadyItems();
     picker.hidden = true;

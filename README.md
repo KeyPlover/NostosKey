@@ -98,6 +98,8 @@ If matches occur in both the current vault and the export, **Match location** se
 
 Use **Selected items** or **Unchecked items** in **Choose items** to audit the selection. Counts cover the full ready list. Combine the selection filter with a website, folder or item filter to narrow the results. Ticking a box moves that record out of the unchecked view. **Clear filters** shows the full list and keeps your choices.
 
+**Undo bulk selection** restores the checkboxes from before the last bulk action, including items outside the current filter. The undo lasts until you change an individual checkbox, choose a new file or leave the preview. It cannot undo a saved import.
+
 Under **Choose items**, the filter menu counts all ready records, including unchecked ones. Use the selection total to see how many will transfer. Search by **Title**, **Username**, **Field name** or **Exact hostname**. Choose **Field name** with an empty search to find all items with custom fields. Enter words in any order to search their labels, including imported section names. Try `demo.test` with a built-in sample. Hostname search includes secondary addresses, skips regular expression rules and never contacts the website. Passwords, notes and custom field values stay out of search. Check the selection count before confirming.
 
 **Bitwarden JSON or 1Password export.data with password history.** For a synthetic login with a current password and previous passwords, choose **Review current passwords only**. Changing this option clears the selection. Check the desired items again and confirm that previous passwords will be omitted. Other unsupported entries stay excluded. The next file starts with the default skip setting.
