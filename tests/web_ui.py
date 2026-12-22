@@ -934,7 +934,7 @@ def preview(browser, base):
             page.locator('header [data-a="menu"]').click()
         page.locator('[data-a="import"]').click()
         before_samples = len(requests)
-        page.locator(".samples").get_by_role("button", name="KeePass").click()
+        page.locator(".samples").get_by_role("button", name="KeePass CSV", exact=True).click()
         page.locator(".migration .primary:enabled").wait_for()
         for filename, payload, expected in [
             ("private.1pux", b"private", "Archives"),
@@ -963,18 +963,27 @@ def preview(browser, base):
         page.locator("#csv-dialect").select_option("classic")
         page.locator(".migration .primary:enabled").wait_for()
         assert page.locator(".migration").evaluate("e => e.scrollWidth <= e.clientWidth")
-        for source, count in [("Bitwarden", 2), ("KeePass", 1), ("1Password", 1), ("1Password data", 2)]:
-            page.locator(".samples").get_by_role(
-                "button", name="1Password CSV" if source == "1Password" else source, exact=True
-            ).click()
+        for source, label, count in [
+            ("Bitwarden JSON", "Bitwarden JSON", 2), ("KeePass", "KeePass CSV", 1),
+            ("1Password", "1Password CSV", 1), ("1Password data", "1Password data", 3),
+            ("KeePassXC", "KeePassXC CSV", 2), ("Bitwarden", "Bitwarden CSV", 2),
+        ]:
+            page.locator(".samples").get_by_role("button", name=label, exact=True).click()
             page.locator(".migration [role=status]").filter(
-                has_text=f"Sample · {source}"
+                has_text=f"Sample · {source} ·"
             ).wait_for()
             assert page.locator("#import-options input").count() == count
             page.locator("#import-coverage summary").click()
             totals = page.locator("#import-coverage dd").all_inner_texts()
+            if source == "KeePassXC":
+                assert totals[:4] == ["2", "0", "2", "2"]
+                page.locator("#choose-import summary").click()
+                page.locator("#import-tag").select_option(label="Tag · Root/Work")
+                assert "Work demo" in page.locator("#import-options label:visible").inner_text()
+                assert "Line one" not in page.locator("dialog").inner_html()
+                continue
             if source == "1Password data":
-                assert totals[:3] == ["1", "1", "2"]
+                assert totals[:3] == ["2", "1", "2"]
                 assert "1 unsupported" in page.locator(".migration [role=status]").first.inner_text()
                 page.locator("#choose-import summary").click()
                 page.locator("#import-kind").select_option("note")
@@ -994,7 +1003,7 @@ def preview(browser, base):
                 assert page.locator("#import-options label:visible").count() == 1
                 continue
             assert totals[:3] == ["1", str(count - 1), "1"]
-            if source == "Bitwarden":
+            if source == "Bitwarden JSON":
                 page.locator("#choose-import summary").click()
                 page.locator("#import-favorites").check()
                 assert "Favorite" in page.locator("#import-options label:visible").inner_text()
@@ -1316,7 +1325,7 @@ def preview(browser, base):
                 page.locator('header [data-a="menu"]').click()
             page.locator('[data-a="import"]').click()
         open_import()
-        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".samples").get_by_role("button", name="Bitwarden JSON", exact=True).click()
         page.locator(".migration .primary").click()
         page.get_by_text("1 of 2 saves confirmed.", exact=True).wait_for()
         page.get_by_text("File record 2 has an unknown save status", exact=False).wait_for()
@@ -1330,7 +1339,7 @@ def preview(browser, base):
         page.locator("dialog").wait_for(state="hidden")
         assert page.locator(".item").count() == 10
         open_import()
-        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".samples").get_by_role("button", name="Bitwarden JSON", exact=True).click()
         page.locator(".migration [role=status]").filter(has_text="2 matching").wait_for()
         assert page.locator(".migration .primary").is_disabled()
         assert page.evaluate("window.writes") == 2
@@ -1344,7 +1353,7 @@ def preview(browser, base):
             };
         }""")
         open_import()
-        page.locator(".samples").get_by_role("button", name="KeePass").click()
+        page.locator(".samples").get_by_role("button", name="KeePass CSV", exact=True).click()
         page.locator(".migration .primary").click()
         # Both demos intentionally use the same test account and host.
         assert "selection: 1" in page.locator("#similar-warning").inner_text()
@@ -1388,7 +1397,7 @@ def preview(browser, base):
             };
         }""")
         open_import()
-        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".samples").get_by_role("button", name="Bitwarden JSON", exact=True).click()
         page.locator(".migration .primary").click()
         page.locator("#stop-import").click()
         assert page.locator("#stop-import").is_disabled()
@@ -1400,7 +1409,7 @@ def preview(browser, base):
         assert page.evaluate("window.writes") == 1
         page.locator(".migration .primary").click()
         open_import()
-        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".samples").get_by_role("button", name="Bitwarden JSON", exact=True).click()
         page.locator(".migration [role=status]").filter(has_text="1 ready · 1 matching").wait_for()
         page.locator(".migration .primary").click()
         page.locator("dialog").wait_for(state="hidden")
@@ -1419,7 +1428,7 @@ def preview(browser, base):
             };
         }""")
         open_import()
-        page.locator(".samples").get_by_role("button", name="Bitwarden").click()
+        page.locator(".samples").get_by_role("button", name="Bitwarden JSON", exact=True).click()
         page.locator(".migration .primary").click()
         page.wait_for_function("window.responses.length === 1")
         page.locator('dialog [data-a="lock"]').click()
@@ -1428,7 +1437,7 @@ def preview(browser, base):
         page.locator("#unlock .primary").click()
         page.locator(".item").first.wait_for()
         open_import()
-        page.locator(".samples").get_by_role("button", name="KeePass").click()
+        page.locator(".samples").get_by_role("button", name="KeePass CSV", exact=True).click()
         page.locator(".migration .primary").click()
         page.wait_for_function("window.responses.length === 2")
         page.evaluate("window.responses[0]()")

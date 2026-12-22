@@ -734,7 +734,12 @@ function sampleExport(source) {
       overview: { title: "Private note demo", tags: ["Demo"] },
       details: { notesPlain: "A sample travel list\nNotebook and charger" },
     };
-    const vault = { attrs: { type: "P" }, items: [login, archived, note] };
+    const standalone = {
+      categoryUuid: "005", state: "active", favIndex: 0,
+      overview: { title: "Private password demo" },
+      details: { password: crypto.randomUUID() },
+    };
+    const vault = { attrs: { type: "P" }, items: [login, archived, note, standalone] };
     return JSON.stringify({ accounts: [{ vaults: [vault] }] });
   }
   if (source === "1Password")
@@ -742,6 +747,18 @@ function sampleExport(source) {
       "Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n" +
       `1Password demo,${url},trial,${password},,1,0,Demo,"A sample, with punctuation"`
     );
+  if (source === "Bitwarden CSV")
+    return [
+      "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp",
+      `Team,1,login,CSV login demo,Sample text,,0,https://csv.demo.test,trial,${password},`,
+      'Team,0,note,CSV note demo,"Sample, with punctuation",,0,,,,',
+    ].join("\n");
+  if (source === "KeePassXC")
+    return [
+      '"Group","Title","Username","Password","URL","Notes","TOTP","Icon","Last Modified","Created"',
+      `"Root/Work","Work demo","trial","${password}","https://work.demo.test","Line one\nLine two","","1","2025-01-02T03:04:05Z","2024-01-01T00:00:00Z"`,
+      `"Root/Home","Home demo","trial","${crypto.randomUUID()}","https://home.demo.test","Sample text","","2","",""`,
+    ].join("\n");
   if (source === "KeePass")
     return (
       "Account,Login Name,Password,Web Site,Comments\n" +
@@ -920,7 +937,8 @@ function openImport(run) {
     <div class="samples" role="group" aria-label="Try a sample export">
       <span>Try a sample</span>
       <button data-format="1Password">1Password CSV</button><button>1Password data</button>
-      <button>Bitwarden</button><button>KeePass</button>
+      <button data-format="Bitwarden">Bitwarden JSON</button><button>Bitwarden CSV</button>
+      <button data-format="KeePass">KeePass CSV</button><button data-format="KeePassXC">KeePassXC CSV</button>
     </div>
     <label for="csv">Or choose a test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,.data,application/json">
     <div id="csv-format" hidden>
