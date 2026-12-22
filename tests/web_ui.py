@@ -1350,6 +1350,28 @@ def preview(browser, base):
                        b"Four,trial,,https://sub.demo.test,"),
         })
         page.locator("#choose-import summary").click()
+        state = page.locator("#import-state")
+        boxes = page.locator("#import-options input:visible")
+        boxes.nth(1).uncheck()
+        boxes.nth(3).uncheck()
+        state.select_option(label="Unchecked items · 2")
+        assert boxes.count() == 2
+        boxes.first.press("Space")
+        assert boxes.first.get_attribute("data-record") == "4"
+        assert boxes.first.evaluate("e => e === document.activeElement")
+        boxes.first.press("Space")
+        assert not boxes.count()
+        assert state.evaluate("e => e === document.activeElement")
+        state.select_option(label="Selected items · 4")
+        page.locator("#import-search").fill("Three")
+        page.locator("#remove-matches").click()
+        assert not boxes.count()
+        assert page.locator("#clear-import-filters").evaluate("e => e === document.activeElement")
+        state.select_option("no")
+        page.locator("#add-matches").click()
+        page.locator("#clear-import-filters").click()
+        assert state.input_value() == ""
+        assert page.locator("#import-options input:checked").count() == 4
         page.locator("#import-scope").select_option("hostname")
         page.locator("#import-search").fill("demo.test")
         assert page.locator("#import-options label:visible").count() == 3

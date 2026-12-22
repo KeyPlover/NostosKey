@@ -1110,6 +1110,11 @@ function openImport(run, focusSamples = false) {
         <option value="record">File record or range</option>
       </select>
       <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false">
+      <select id="import-state" aria-label="Filter by selection">
+        <option value="">All selection states</option>
+        <option value="yes">Selected items</option>
+        <option value="no">Unchecked items</option>
+      </select>
       <select id="import-kind" aria-label="Filter items to import" aria-describedby="kind-count-help">
         <option value="">All ready items</option>
         <option value="login">Logins with passwords</option>
@@ -1187,6 +1192,7 @@ function openImport(run, focusSamples = false) {
     all = $("#select-import"),
     search = $("#import-search"),
     scope = $("#import-scope"),
+    stateFilter = $("#import-state"),
     kind = $("#import-kind"),
     reuseGroup = $("#reuse-group"),
     tagFilter = $("#import-tag"),
@@ -1324,6 +1330,8 @@ function openImport(run, focusSamples = false) {
       link.textContent = `File record ${row} (${state})`;
     }
     const count = chosen.length;
+    stateFilter.options[1].text = "Selected items · " + count;
+    stateFilter.options[2].text = "Unchecked items · " + (pending.length - count);
     const tagged = tagImportedLogins(chosen, loginTag.value);
     $("#login-tag-error").textContent = tagged.error || "";
     const blocked = checkedRows[tagged.blocked];
@@ -1381,7 +1389,7 @@ function openImport(run, focusSamples = false) {
       return entry.title.toLowerCase().includes(term);
     }
     const filterTag = tagFilter.selectedIndex > 0;
-    const filtered = !!(fieldTerms || term || kind.value || filterTag || favorites.checked);
+    const filtered = !!(fieldTerms || term || kind.value || stateFilter.value || filterTag || favorites.checked);
     let shown = 0, hiddenSelected = 0;
     for (const [index, label] of Array.from(options.children).entries()) {
       const entry = pending[index];
@@ -1390,6 +1398,7 @@ function openImport(run, focusSamples = false) {
       const description = label.lastElementChild;
       if (description.lastChild.data !== hint) description.lastChild.data = hint;
       label.hidden = !matchesTerm(entry, label.firstElementChild) ||
+        (stateFilter.value && label.firstElementChild.checked !== (stateFilter.value === "yes")) ||
         (favorites.checked && !entry.favorite) ||
         (filterTag && !(itemTags(entry).length ? itemTags(entry) : [""]).includes(tagFilter.value.slice(1))) ||
         !matchesKind(entry, kind.value, reuseGroup.value);
@@ -1420,7 +1429,7 @@ function openImport(run, focusSamples = false) {
     remove.disabled = visibleSelected === 0;
   }
   function clearFilters() {
-    search.value = kind.value = "";
+    search.value = kind.value = stateFilter.value = "";
     scope.value = "title";
     favorites.checked = false;
     tagFilter.selectedIndex = 0;
@@ -1454,7 +1463,10 @@ function openImport(run, focusSamples = false) {
       label.firstElementChild.checked = !label.hidden && target !== remove;
     }
     updateSelection();
-    if (target.disabled) (target === add ? remove : add).focus();
+    if (target.disabled) {
+      const next = target === add ? remove : add;
+      (next.disabled ? $("#clear-import-filters") : next).focus();
+    }
   };
   picker.ontoggle = () => {
     if (!picker.open && picker.isConnected) concealImportUsers();
@@ -1465,6 +1477,12 @@ function openImport(run, focusSamples = false) {
       for (const box of options.querySelectorAll("input"))
         box.checked = all.checked;
     updateSelection();
+    // A changed row can disappear immediately in selection-filtered views.
+    if (options.contains(event.target) && event.target.parentElement.hidden) {
+      const visible = Array.from(options.querySelectorAll("label:not([hidden]) input"));
+      const next = visible.find(box => Number(box.dataset.record) > Number(event.target.dataset.record));
+      (next || visible.at(-1) || stateFilter).focus();
+    }
   };
   input.onchange = () => review(input.files[0]);
   splitTags.onchange = () => review(input.files[0], false, "", "", splitTags.checked);
