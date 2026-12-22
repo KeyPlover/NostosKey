@@ -2014,6 +2014,7 @@ def run():
             assert admin.locator("#reset-filters").is_disabled()
             admin.locator("#audit-action").select_option("revoke")
             admin.locator("#audit-actor").select_option("casey")
+            admin.locator("#audit-subject").select_option(label="casey")
             # Casey was the subject of this revocation, not the actor.
             admin.get_by_text("No matches found").wait_for()
             admin.locator("#audit-actor").select_option("admin")
@@ -2021,6 +2022,7 @@ def run():
             admin.locator("#audit-outcome").select_option("allowed")
             refresh_filters()
             assert admin.locator("#audit-actor").input_value() == "admin"
+            assert admin.locator("#audit-subject").input_value() == ":casey"
             assert admin.locator("#audit-action").input_value() == "revoke"
             assert admin.locator(".page .data:visible").count() >= 1
             admin.locator("#filter").fill("no-such-event")

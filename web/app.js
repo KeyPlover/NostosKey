@@ -188,9 +188,13 @@ function shell(previousFilters = null) {
     const outcome = $("#audit-outcome");
     const revision = $("#audit-revision");
     const actor = $("#audit-actor");
+    const subject = $("#audit-subject");
     const action = $("#audit-action");
     if (revision) {
       const actors = new Set(data.audit.map(event => event.actor));
+      const subjects = new Set(data.audit.map(event => event.subject).filter(Boolean));
+      for (const target of [...subjects].sort())
+        subject.append(new Option(target, ":" + target));
       const actions = new Set(data.audit.map(event => event.action));
       for (const name of [...actors].sort()) actor.append(new Option(cap(name), name));
       for (const key of [...actions].sort()) action.append(new Option(key, key));
@@ -207,7 +211,7 @@ function shell(previousFilters = null) {
         role.append(new Option(cap(team), team));
     }
     const reset = $("#reset-filters");
-    const controls = [filter, revision, outcome, actor, action, role, access].filter(Boolean);
+    const controls = [filter, revision, outcome, actor, subject, action, role, access].filter(Boolean);
     if (previousFilters) {
       for (const control of controls) {
         const old = previousFilters.querySelector("#" + control.id);
@@ -237,6 +241,7 @@ function shell(previousFilters = null) {
           Boolean(role?.value && member.team !== role.value) ||
           Boolean(access?.value && memberAccess(member) !== access.value) ||
           Boolean(actor?.value && event.actor !== actor.value) ||
+          Boolean(subject?.value && (event.subject ? ":" + event.subject : "none") !== subject.value) ||
           Boolean(action?.value && event.action !== action.value) ||
           Boolean(revision?.value && row.dataset.revision !== revision.value) ||
           Boolean(outcome?.value && row.dataset.outcome !== outcome.value);
@@ -490,11 +495,12 @@ function page() {
     return (
       heading(
         "Audit log",
-        "Workspace decisions and account activity, newest first.",
+        "Newest first. Actor shows who acted. Subject shows the affected account or setting when recorded.",
       ) +
       filter("Search events, people or revisions") +
       '<div class="row wrap directory-filters"><label class="inline">Revision <select id="audit-revision"><option value="">All events</option><option value="none">No revision</option></select></label>' +
       '<label class="inline">Actor <select id="audit-actor"><option value="">All actors</option></select></label>' +
+      '<label class="inline">Subject <select id="audit-subject"><option value="">All subjects</option><option value="none">No subject</option></select></label>' +
       '<label class="inline">Action <select id="audit-action"><option value="">All actions</option></select></label>' +
       '<label class="inline">Outcome <select id="audit-outcome"><option value="">All outcomes</option><option value="allowed">Allowed</option><option value="denied">Denied</option></select></label>' +
       '<button class="border" id="reset-filters">Clear filters</button></div>' +
