@@ -162,6 +162,11 @@ function involvesMember(event, name) {
     (event.action === "revoke" && event.subject === name) ||
     (event.action === "enroll" && event.subject?.startsWith(name + "/"));
 }
+// A shared UTC date keeps event filters consistent across reviewer time zones.
+function auditTimestamp(event) {
+  const when = new Date(event.utc_seconds * 1000);
+  return when.toISOString().slice(0, 19).replace("T", " ") + " UTC";
+}
 function shell(previousFilters = null) {
   if (!data) return;
   if (
@@ -192,6 +197,7 @@ function shell(previousFilters = null) {
   </section></div>`;
   const filter = $("#filter");
   if (filter) {
+    const day = $("#audit-day");
     const outcome = $("#audit-outcome");
     const revision = $("#audit-revision");
     const actor = $("#audit-actor");
@@ -203,6 +209,8 @@ function shell(previousFilters = null) {
     }
     const action = $("#audit-action");
     if (revision) {
+      const days = new Set(data.audit.map(event => auditTimestamp(event).slice(0, 10)));
+      for (const date of [...days].sort().reverse()) day.append(new Option(date, date));
       const actors = new Set(data.audit.map(event => event.actor));
       const subjects = new Set(data.audit.map(event => event.subject).filter(Boolean));
       for (const target of [...subjects].sort())
@@ -223,7 +231,7 @@ function shell(previousFilters = null) {
         role.append(new Option(cap(team), team));
     }
     const reset = $("#reset-filters");
-    const controls = [filter, revision, outcome, actor, subject, involving, action, role, access].filter(Boolean);
+    const controls = [filter, revision, day, outcome, actor, subject, involving, action, role, access].filter(Boolean);
     if (previousFilters) {
       for (const control of controls) {
         const old = previousFilters.querySelector("#" + control.id);
@@ -241,6 +249,7 @@ function shell(previousFilters = null) {
     const rows = Array.from(document.querySelectorAll(".page .data"), (row, index) => ({
       row,
       member: role && data.members[index],
+      date: day && auditTimestamp(data.audit[data.audit.length - 1 - index]).slice(0, 10),
       event: actor && data.audit[data.audit.length - 1 - index],
       text: [...row.querySelectorAll("strong, small, span, button")]
         .map(node => node.textContent).join(" ").toLowerCase(),
@@ -248,11 +257,12 @@ function shell(previousFilters = null) {
     const update = () => {
       const terms = filter.value.trim().toLowerCase().split(/\s+/);
       let matches = 0;
-      for (const { row, member, event, text } of rows) {
+      for (const { row, member, event, text, date } of rows) {
         row.hidden = !terms.every(term => text.includes(term)) ||
           Boolean(role?.value && member.team !== role.value) ||
           Boolean(access?.value && memberAccess(member) !== access.value) ||
           Boolean(involving?.value && !involvesMember(event, involving.value)) ||
+          Boolean(day?.value && day.value !== date) ||
           Boolean(actor?.value && event.actor !== actor.value) ||
           Boolean(subject?.value && (event.subject ? ":" + event.subject : "none") !== subject.value) ||
           Boolean(action?.value && event.action !== action.value) ||
@@ -516,6 +526,7 @@ function page() {
       ) +
       filter("Search events, people or revisions") +
       '<div class="row wrap directory-filters"><label class="inline">Revision <select id="audit-revision"><option value="">All events</option><option value="none">No revision</option></select></label>' +
+      '<label class="inline">Date (UTC) <select id="audit-day"><option value="">All dates</option></select></label>' +
       (data.members ? '<label class="inline">Involving <select id="audit-member" title="Actions by this member, plus their enrollment and revocation"><option value="">All members</option></select></label>' : "") +
       '<label class="inline">Actor <select id="audit-actor"><option value="">All actors</option></select></label>' +
       '<label class="inline">Subject <select id="audit-subject"><option value="">All subjects</option><option value="none">No subject</option></select></label>' +
@@ -528,7 +539,7 @@ function page() {
         .map((e) =>
           row(
             "#" + e.sequence + " · " + cap(e.actor) + " · " + e.action,
-            time(e.utc_seconds) +
+            auditTimestamp(e) +
               (e.revision ? " · Revision " + e.revision : "") +
               (e.subject ? " · " + e.subject : ""),
             `<span class="${e.result === "allowed" ? "pill" : "danger"}">${cap(e.result)}</span>`,

@@ -2130,13 +2130,23 @@ def run():
             assert admin.locator(".page .data:visible").count()
             assert not admin.locator('.page .data:not([data-revision="1"]):visible').count()
             admin.locator("#audit-outcome").select_option("allowed")
+            day = admin.locator("#audit-day")
+            timestamp = admin.locator(".page .data:visible small").first.inner_text()
+            assert " UTC" in timestamp
+            day.select_option(timestamp[:10])
             admin.locator("#filter").fill("revision")
             refresh_filters()
+            assert day.input_value() == timestamp[:10]
+            assert admin.locator(".page .data:visible small").evaluate_all(
+                "(rows, date) => rows.length > 0 && rows.every(r => r.textContent.startsWith(date))",
+                timestamp[:10],
+            )
             assert admin.locator("#audit-revision").input_value() == "1"
             assert admin.locator("#audit-outcome").input_value() == "allowed"
             assert admin.locator("#filter").input_value() == "revision"
             admin.locator("#reset-filters").click()
             assert admin.locator("#reset-filters").is_disabled()
+            assert day.input_value() == ""
             admin.locator("#audit-action").select_option("revoke")
             admin.locator("#audit-actor").select_option("casey")
             admin.locator("#audit-subject").select_option(label="casey")

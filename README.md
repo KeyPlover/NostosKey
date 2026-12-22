@@ -33,6 +33,10 @@ cd NostosKey
 
 A successful run reports the elapsed time for the recovery phase and exits with code zero. Allow space in the local temporary directory and /dev/shm for the disposable recovery set. No backup, key or live service is retained. Images and build cache remain available for reuse.
 
+### Review activity for a day
+
+In **Audit log**, select **Date (UTC)** to see events for a single day. Times include seconds and use UTC so reviewers in different time zones can compare the same events. Combine the date with a revision, actor or outcome. **Clear filters** returns to the full event list available to your account.
+
 ## Additional drills
 
 - [Two virtual hosts](RECOVERY.md#two-host-drill-with-disposable-virtual-machines) run the full web recovery test across two independent Linux boots on a single KVM host. The source VM exits before the target starts.
