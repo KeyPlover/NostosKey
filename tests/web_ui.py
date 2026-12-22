@@ -51,6 +51,7 @@ def stock(browser, alice, click_action):
                     "Migration field",
                     "Imported hidden marker",
                     "Synthetic label",
+                    "Private website annotation",
                     "Imported note marker",
                     "Private migration sample",
                     "Batch fixture",
@@ -536,16 +537,26 @@ def stock(browser, alice, click_action):
             click_action(frame, "import")
             private["items"] = [{
                 "categoryUuid": "005", "state": "active", "favIndex": 0,
-                "overview": {"title": "Standalone example", "url": "https://demo.test"},
+                "overview": {"title": "Standalone example", "url": "https://demo.test",
+                             "urls": [{"url": "https://demo.test", "label": "Private website annotation"}]},
                 "details": {"loginFields": [], "password": secret, "notesPlain": "Sample"},
             }]
             frame.locator("#csv").set_input_files({
                 "name": "export.data", "mimeType": "application/octet-stream",
                 "buffer": json.dumps({"accounts": [{"vaults": [private]}]}).encode(),
             })
-            frame.locator("#import-options input").wait_for(state="attached")
+            frame.locator("#website-labels").wait_for()
+            assert not frame.locator("#website-labels").is_checked()
+            assert frame.locator(".migration .primary").is_disabled()
+            frame.locator("#website-labels").check()
+            standalone = frame.locator("#import-options input")
+            standalone.wait_for()
+            assert not standalone.is_checked()
+            standalone.check()
             assert secret not in frame.locator("dialog").inner_html()
+            assert "Private website annotation" not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
+            frame.locator("#save-selection").click()
             frame.get_by_role("heading", name="Standalone example").wait_for(timeout=6000)
             frame.locator('[data-view="imported"]').click()
             frame.locator("#batch-tag").select_option(":")
@@ -556,6 +567,10 @@ def stock(browser, alice, click_action):
             assert "Standalone example" in frame.locator(".item").inner_text()
             frame.locator('[data-view="vault"]').click()
             frame.locator(".item").filter(has_text="Standalone example").click()
+            assert "Imported website 1 label" in frame.locator(".custom-data").inner_text()
+            assert "Private website annotation" not in frame.locator("body").inner_html()
+            click_action(frame, "customReveal:0")
+            assert frame.locator(".custom-data .value").inner_text() == "Private website annotation"
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")

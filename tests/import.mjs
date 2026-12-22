@@ -785,3 +785,30 @@ test("CSV diagnostics count logical records without retaining source values", ()
   assert.throws(() => parse(classic + '"A","B","a\\q","",""', [], "classic"),
     error => error.code === "escape" && error.record === 1);
 });
+
+test("1Password website labels require consent and stay hidden at their imported positions", () => {
+  const item = demoLogin();
+  item.overview.urls[1].label = " Synthetic label ";
+  const read = () => parse(privateExport([item]), [], "", false, false, true);
+  const skipped = parse(privateExport([item]), []);
+  assert.equal(skipped.unsupported, 1);
+  assert.ok(skipped.labelRecords.has(1));
+  assert.doesNotMatch(JSON.stringify(skipped), /Synthetic label/);
+  const login = read().ready[0];
+  assert.equal(login.custom[0].name, "Imported website 2 label");
+  assert.equal(login.custom[0].value, " Synthetic label ");
+  assert.equal(login.custom[0].type, 1);
+  assert.equal(parse(privateExport([item]), [login], "", false, false, true).duplicates, 1);
+  item.overview.url = "https://first.test";
+  assert.equal(read().ready[0].custom[0].name, "Imported website 3 label");
+  const field = { title: "Imported website 3 label", value: { string: "example" } };
+  item.details.sections = [{ fields: [field] }];
+  assert.equal(read().unsupported, 1);
+  item.details.sections = [{ fields: Array(32).fill({ ...field, title: "Other" }) }];
+  assert.equal(read().unsupported, 1);
+  item.details.sections = [];
+  for (const invalid of ["line\nbreak", "a".repeat(501), {}, false]) {
+    item.overview.urls[1].label = invalid;
+    assert.equal(read().unsupported, 1);
+  }
+});

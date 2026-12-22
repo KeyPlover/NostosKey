@@ -219,7 +219,7 @@ function onePasswordFields(sections) {
 }
 
 // Standalone export.data only. Never unpack archives or combine vaults.
-function onePasswordItems(data, existing, currentOnly) {
+function onePasswordItems(data, existing, currentOnly, keepLabels) {
   const account = data.accounts?.[0];
   const vault = account?.vaults?.[0];
   if (!Array.isArray(data.accounts) || data.accounts.length !== 1 ||
@@ -233,7 +233,7 @@ function onePasswordItems(data, existing, currentOnly) {
   if (vault.items.length > 500) throw new ImportProblem("count");
   const match = importMatches(existing);
   const result = {
-    source: "1Password data", historyRecords: new Set(),
+    source: "1Password data", historyRecords: new Set(), labelRecords: new Set(),
     ready: [], skipped: [], duplicates: 0, unsupported: 0,
   };
   for (const [i, record] of vault.items.entries()) {
@@ -322,8 +322,8 @@ function onePasswordItems(data, existing, currentOnly) {
     if (!validImportText(primary, 500) || (primary && !primary.trim()) ||
         !Array.isArray(urls) || urls.length > 32 ||
         urls.some(u => !validImportText(u?.url, 500) || !u.url.trim() ||
-          hasImportExtras(u, ["url"]))) {
-      skip("Invalid or labeled websites");
+          !validImportText(u.label ?? "", 500) || hasImportExtras(u, ["url", "label"]))) {
+      skip("Invalid website or label");
       continue;
     }
     const sites = urls.map(({ url }) => ({ url, match: null }));
@@ -338,6 +338,26 @@ function onePasswordItems(data, existing, currentOnly) {
     if (!custom) {
       skip("Unsupported section or custom field");
       continue;
+    }
+    // Retain labels as hidden snapshots, never as URL matching instructions.
+    const labels = [];
+    for (const [index, site] of urls.entries()) {
+      if (!site.label) continue;
+      const number = index + 1 + sites.length - urls.length;
+      labels.push({ type: 1, name: "Imported website " + number + " label", value: site.label });
+    }
+    if (labels.length) {
+      if (custom.length + labels.length > 32 ||
+          labels.some(label => custom.some(field => field.name.trim() === label.name))) {
+        skip("Website labels exceed the custom field limit or conflict with a field name");
+        continue;
+      }
+      result.labelRecords.add(i + 1);
+      if (keepLabels !== true) {
+        skip("Labeled websites. Choose hidden website labels to review this item.");
+        continue;
+      }
+      custom.push(...labels);
     }
     const history = details.passwordHistory;
     if (history != null && (!Array.isArray(history) || (history.length && (
@@ -366,7 +386,7 @@ function onePasswordItems(data, existing, currentOnly) {
 
 // Accept plain personal exports only. Discard source IDs and report unsupported
 // records without disclosing any source values or user-defined field names.
-function jsonItems(text, existing, currentOnly) {
+function jsonItems(text, existing, currentOnly, keepLabels) {
   let data;
   try {
     data = JSON.parse(text);
@@ -375,7 +395,7 @@ function jsonItems(text, existing, currentOnly) {
   }
   if (data?.encrypted === true) throw new ImportProblem("encrypted");
   if (data?.organizationId || data?.collections?.length) throw new ImportProblem("shared");
-  if (data && Object.hasOwn(data, "accounts")) return onePasswordItems(data, existing, currentOnly);
+  if (data && Object.hasOwn(data, "accounts")) return onePasswordItems(data, existing, currentOnly, keepLabels);
   if (data?.items?.length > 500 || data?.folders?.length > 500)
     throw new ImportProblem("count");
   if (Array.isArray(data?.items) && !data.items.length)
@@ -573,12 +593,12 @@ function classicEscapes(text) {
     text.includes("\\");
 }
 
-function importRows(text, existing, dialect = "", currentOnly = false, splitTags = false) {
+function importRows(text, existing, dialect = "", currentOnly = false, splitTags = false, keepLabels = false) {
   text = text.replace(/^\uFEFF/, "");
   const classic = dialect === "classic";
   if (classicEscapes(text) ? !["classic", "standard"].includes(dialect) : dialect)
     throw Error();
-  if (text.trimStart().startsWith("{")) return jsonItems(text, existing, currentOnly);
+  if (text.trimStart().startsWith("{")) return jsonItems(text, existing, currentOnly, keepLabels);
   // Diagnose common alternate delimiters without guessing how to parse values.
   const firstLine = /^[^\r\n]*/.exec(text.trimStart())[0];
   if (!firstLine.includes(",")) {
@@ -942,7 +962,7 @@ const exportLimits = new Map([
 ]);
 
 const importCoverage = new Map([
-  ["1Password data", "Single Private vault only. Password items become logins with a blank username. Text-only secure notes and active logins with basic username and password fields, unlabeled websites, tags and notes. Text and concealed fields use section titles as label prefixes. Previous passwords never transfer."],
+  ["1Password data", "Single Private vault only. Password items become logins with a blank username. Text-only secure notes and active logins with basic username and password fields, websites, tags and notes. Website labels require opting into hidden fields. Text and concealed fields use section titles as label prefixes. Previous passwords never transfer."],
   ["1Password", "1Password CSV covers Login and Password items only. Passkeys and linked items are absent. Rows with one-time codes are skipped."],
   ["Bitwarden", "CSV supports one website per login here. For multiple websites or supported custom fields, try a synthetic personal JSON export."],
   ["Bitwarden JSON", "Only personal logins and secure notes are supported. Attachments, passkeys and password histories are outside this import."],
@@ -1116,6 +1136,10 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       <label><input type="checkbox" id="split-tags" aria-describedby="split-help"> Split 1Password CSV tags at commas</label>
       <small id="split-help">Leave off for literal commas. Splitting trims spaces around each tag. Changing this setting clears your selection.</small>
     </div>
+    <div id="label-choice" hidden>
+      <label><input id="website-labels" type="checkbox" autocomplete="off" aria-describedby="label-help"> Keep website labels as hidden fields</label>
+      <small id="label-help">Off skips items with labeled websites. Numbers refer to the website order at import and stay fixed after edits. Changing this option clears the selection.</small>
+    </div>
     <div id="history-choice" hidden>
       <label for="history-mode">Logins with password history</label>
       <select id="history-mode" aria-describedby="history-help">
@@ -1213,6 +1237,8 @@ function openImport(run, focusSamples = false, rehearsal = false) {
   loginTag.oninput = updateSelection;
   const splitTags = $("#split-tags");
   const input = $("#csv"),
+    labelChoice = $("#label-choice"),
+    websiteLabels = $("#website-labels"),
     historyChoice = $("#history-choice"),
     historyMode = $("#history-mode"),
     format = $("#csv-format"),
@@ -1572,7 +1598,8 @@ function openImport(run, focusSamples = false, rehearsal = false) {
   };
   input.onchange = () => review(input.files[0]);
   splitTags.onchange = () => review(input.files[0], false, "", "", splitTags.checked);
-  historyMode.onchange = () => review(input.files[0], false, "", historyMode.value);
+  historyMode.onchange = websiteLabels.onchange = () =>
+    review(input.files[0], false, "", historyMode.value, null, websiteLabels.checked);
   dialect.onchange = () => review(input.files[0], false, dialect.value);
   const samples = $(".samples");
   const recovery = $("#sample-recovery");
@@ -1585,14 +1612,16 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     input.value = "";
     review(new Blob([sampleExport(event.target.dataset.format || event.target.textContent)]), true);
   };
-  async function review(file, sample = false, mode = "", history = "", split = null) {
+  async function review(file, sample = false, mode = "", history = "", split = null, keepLabels = false) {
     clearExport.hidden = !file;
     showUsers.checked = false;
     showUsers.parentElement.hidden = true;
     splitTags.checked = split === true;
     $("#tag-choice").hidden = split === null;
+    websiteLabels.checked = keepLabels;
+    if (!history) labelChoice.hidden = true;
     historyMode.value = history || "skip";
-    historyChoice.hidden = !history;
+    if (!history) historyChoice.hidden = true;
     format.hidden = !mode;
     dialect.value = mode;
     loginTag.value = "";
@@ -1653,8 +1682,9 @@ function openImport(run, focusSamples = false, rehearsal = false) {
           return;
         }
       }
-      const result = importRows(text, items, mode, history === "current", split);
+      const result = importRows(text, items, mode, history === "current", split, keepLabels);
       $("#tag-choice").hidden = !result.tagChoice || sample;
+      labelChoice.hidden = !result.labelRecords?.size;
       historyChoice.hidden = !result.historyRecords?.size;
       pending = result.ready;
       fileCounts = {
@@ -1792,6 +1822,8 @@ function openImport(run, focusSamples = false, rehearsal = false) {
         box.type = "checkbox";
         box.dataset.record = record;
         box.checked = !mode && !history && split === null;
+        const labeled = result.labelRecords?.has(record);
+        if (labeled) box.dataset.labeled = "true";
         const omitHistory = result.historyRecords?.has(record);
         if (omitHistory) {
           currentOnlyRows.add(entry);
@@ -1803,6 +1835,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
             `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}${omitHistory ? " · Current password only" : ""}`,
           ),
         );
+        if (labeled) description.append(" · Hidden website labels");
         const httpSites = [], httpPatterns = [];
         websites(entry).forEach((site, index) => {
           if (plainHttp(site.url)) (site.match === 4 ? httpPatterns : httpSites).push(index + 1);
@@ -1836,7 +1869,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       picker.hidden = true;
       options.replaceChildren();
       updateSelection();
-      historyChoice.hidden = true;
+      labelChoice.hidden = historyChoice.hidden = true;
       $("#tag-choice").hidden = true;
       if (format.hidden) input.value = "";
       error.textContent = importMessage(problem);
@@ -1869,11 +1902,12 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     // Retain original positions through selection, including gaps for skipped rows.
     const positions = Array.from(boxes).filter(box => box.checked).map(box => Number(box.dataset.record));
     const hidden = options.querySelectorAll("label[hidden] input:checked").length;
+    const labeled = options.querySelector("input[data-labeled]:checked");
     const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
     const overlaps = similar.size ? accountOverlaps(chosen, items).size : 0;
     const separated = splitTags.checked && chosen.some(item => item.tags?.length > 1);
     const escaping = !format.hidden && dialect.value;
-    if (!previewOnly && !escaping && !tagged.tag && !separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
+    if (!previewOnly && !labeled && !escaping && !tagged.tag && !separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1889,6 +1923,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       ${separated ? "<p>Commas in the Tags column will separate tags. Go back if a comma belongs inside a tag.</p>" : ""}
       ${tagged.tag ? `<p id="batch-summary">${rehearsal ? "Would add" : "Adding"} “<bdi>${esc(tagged.tag)}</bdi>” to ${tagged.added} selected login${tagged.added === 1 ? "" : "s"}. Existing tags and secure notes stay unchanged.</p>` : ""}
       ${masked ? `<p id="mask-summary">${rehearsal ? "Would save" : "Saving"} ${masked} custom text field${masked === 1 ? "" : "s"} as hidden. Values will be masked until revealed.</p>` : ""}
+      ${labeled ? "<p>Hidden website labels use the website numbers at import. Reordering websites later leaves these field names unchanged.</p>" : ""}
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
       <details id="selected-records" ${previewOnly ? "open" : ""}><summary>Review selected records</summary>
         <p>Choose a record to return to its checkbox. Hidden records appear first. Opening one clears your filters.</p>
