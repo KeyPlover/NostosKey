@@ -614,6 +614,7 @@ function shell() {
   <button data-a="lock">${icon("lock")}Lock vault</button></aside>
   <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><select id="sort-order" aria-label="Sort items">${sortOptions()}</select></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
   list();
+  if (interruptedImport) showImportReminder();
   const filter = $("#tag-search");
   if (!filter) return;
   const buttons = [...document.querySelectorAll("aside .navtag")];

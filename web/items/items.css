@@ -179,6 +179,7 @@ aside button[data-view="untagged"] svg {
   height: 58px;
   border-radius: 15px;
 }
+#import-reminder { margin: 8px 12px; color: #ffda92; min-height: 38px; justify-content: center }
 .item-status {
   display: flex;
   align-items: center;

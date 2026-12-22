@@ -1518,6 +1518,13 @@ def preview(browser, base):
         page.get_by_text("File record 2 has an unknown save status", exact=False).wait_for()
         assert "not attempted" not in page.locator("dialog").inner_text()
         page.keyboard.press("Escape")
+        reminder = page.locator("#import-reminder")
+        reminder.wait_for()
+        assert "Review interrupted import" in page.locator('aside [data-a="import"]').text_content()
+        reminder.press("Enter")
+        page.get_by_text("1 of 2 saves confirmed.", exact=True).wait_for()
+        assert page.evaluate("window.writes") == 2
+        page.keyboard.press("Escape")
         open_import()
         assert not page.locator("#csv").count()
         page.locator("#review-import").click()
@@ -1525,6 +1532,8 @@ def preview(browser, base):
         page.locator("#review-import").click()
         page.locator("dialog").wait_for(state="hidden")
         assert page.locator(".item").count() == 10
+        assert not reminder.count()
+        assert page.evaluate("window.writes") == 2
         open_import()
         page.locator(".samples").get_by_role("button", name="Bitwarden JSON", exact=True).click()
         page.locator(".migration [role=status]").filter(has_text="2 matching").wait_for()
@@ -1549,6 +1558,9 @@ def preview(browser, base):
         page.get_by_text("Only 0 of 1 items matched", exact=False).wait_for()
         page.get_by_text("File records to verify · 1", exact=True).wait_for()
         assert "synthetic-mismatch" not in page.locator("dialog").text_content()
+        page.keyboard.press("Escape")
+        reminder.click()
+        page.get_by_text("File records to verify · 1", exact=True).wait_for()
         page.locator("#review-import").click()
         page.locator("dialog").wait_for(state="hidden")
         assert page.evaluate("window.writes") == 3

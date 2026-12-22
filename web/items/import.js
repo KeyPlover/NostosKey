@@ -824,7 +824,24 @@ function unattempted(numbers) {
   return numbers.length ? `<p>File records not attempted · ${esc(recordRanges(numbers))}</p>` : "";
 }
 let interruptedImport = null;
+// Keep the unresolved state visible if the dialog is dismissed. Reopening
+// only shows the existing report. A successful refresh rebuilds the shell.
+function showImportReminder() {
+  const button = $('aside [data-a="import"]');
+  if (!button || $("#import-reminder")) return;
+  button.textContent = "Review interrupted import";
+  const reminder = document.createElement("button");
+  reminder.id = "import-reminder";
+  reminder.className = "border";
+  reminder.textContent = "Check your last import";
+  reminder.onclick = () => {
+    if (!busy && interruptedImport) openImport(generation);
+  };
+  $(".item-status").before(reminder);
+}
 function reviewInterruption(run) {
+  showImportReminder();
+  $(".split").classList.remove("viewing");
   const { saved, total, verified, uncertain, remaining, changed } = interruptedImport;
   const mismatch = verified !== undefined;
   modal.innerHTML = `<section class="migration">
