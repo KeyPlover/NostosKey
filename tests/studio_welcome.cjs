@@ -1,5 +1,5 @@
 // Run with Playwright and its Chromium browser installed. All requests are intercepted.
-const { chromium } = require("playwright");
+const { chromium, firefox } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -36,6 +36,7 @@ async function exercise(browser, width, scenario) {
       } });
     if (scenario === "guide" && file === "/api/dismiss-guide") {
       preferences.push(route.request().postDataJSON().hide);
+      if (preferences.length === 1) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: {} });
     }
     if (file === "/api/state") return route.fulfill({ status: 401, json: {} });
@@ -54,17 +55,25 @@ async function exercise(browser, width, scenario) {
     await page.locator("#hide-guide").waitFor();
     assert.equal(await page.isChecked("#hide-guide"), false);
     if (width > 600) await page.check("#hide-guide");
-    await page.click("#guide-later");
-    const replay = page.getByRole("button", { name: "View guide" });
-    await replay.click();
-    assert.equal(await page.locator("#hide-guide").count(), 0);
-    await page.keyboard.press("Escape");
-    await page.locator("dialog").waitFor({ state: "hidden" });
-    await replay.click();
-    assert(await page.evaluate(() => document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth));
-    await page.click("#guide-start");
+    const start = width === 320;
+    const choice = page.locator(start ? "#guide-start" : "#guide-later");
+    await choice.press("Enter");
+    await page.getByText("Couldn’t save your choice. Try again.").waitFor();
+    assert.equal(await page.isChecked("#hide-guide"), width > 600);
+    assert(await choice.evaluate(e => e === document.activeElement), "Retry lost keyboard focus");
+    await page.keyboard.press("Enter");
+    if (!start) {
+      const replay = page.getByRole("button", { name: "View guide" });
+      await replay.click();
+      assert.equal(await page.locator("#hide-guide").count(), 0);
+      await page.keyboard.press("Escape");
+      await page.locator("dialog").waitFor({ state: "hidden" });
+      await replay.click();
+      assert(await page.evaluate(() => document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth));
+      await page.click("#guide-start");
+    }
     await page.locator("dialog input[name=label]").waitFor();
-    assert.deepEqual(preferences, [width > 600]);
+    assert.deepEqual(preferences, [width > 600, width > 600]);
     assert.deepEqual(errors, []);
     await page.close();
     return;
@@ -86,6 +95,11 @@ async function exercise(browser, width, scenario) {
     await page.keyboard.press("Enter");
   }
   await page.locator(scenario === "owner" ? "#confirm" : "#passkey-login").waitFor();
+  if (scenario === "member") {
+    await page.locator(".pk-help summary").press("Enter");
+    assert(await page.locator(".pk-help strong").isVisible());
+    assert.equal(await page.locator(".pk-help strong").innerText(), "Sessions → Add passkey");
+  }
   assert.equal(await page.locator("form").count(), 1);
   assert.equal(calls, scenario === "retry" ? 2 : 1);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -93,11 +107,12 @@ async function exercise(browser, width, scenario) {
   await page.close();
 }
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+  const engine = process.argv.includes("--firefox") ? firefox : chromium;
+  const browser = await engine.launch(engine === chromium ? { executablePath: process.env.CHROMIUM } : {});
   try {
-    for (const width of [360, 1440])
+    for (const width of [320, 360, 1440])
       for (const scenario of ["owner", "member", "retry", "guide"])
         await exercise(browser, width, scenario);
-    console.log("Owner, member, keyboard retry and passkey tutorial checks passed at both widths");
+    console.log(engine.name(), "owner, member, keyboard retry and passkey tutorial passed at all three widths");
   } finally { await browser.close(); }
 })();

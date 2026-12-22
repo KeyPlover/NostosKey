@@ -194,6 +194,9 @@ window.studio = {
         tour.inert = false;
         tour.querySelector(".error").textContent =
           "Couldn’t save your choice. Try again.";
+        // Making the tutorial inert drops focus during the request.
+        if (modal.open && tour.isConnected)
+          tour.querySelector(start ? "#guide-start" : "#guide-later").focus();
       }
     };
     $("#guide-start").onclick = () => dismiss(true);

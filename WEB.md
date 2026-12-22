@@ -8,6 +8,10 @@ Run `python3 -m lab.preview` in the checkout. Open [the preview](http://127.0.0.
 
 Try the slash shortcut to search, filter by tag, star a login, edit a note or generate a new password. On narrow screens, tap a row to enter its detail view. Refresh items reads the current tab's records. Reloading the page or locking the preview discards edits. The preview uses a temporary AES-GCM key in the tab and starts unlocked. The full lab below tests the Vaultwarden protocol.
 
+## Check the welcome and passkey screens
+
+With Playwright and its browsers installed, run `node tests/studio_welcome.cjs` for Chromium and `node tests/studio_welcome.cjs --firefox` for Firefox. The tests intercept requests, simulate a failed preference save and check keyboard retry at 320, 360 and 1440 pixels. They stop before passkey enrollment.
+
 ## Prepare the lab
 
 Use Linux AMD64 with Python 3.12 or 3.13, local Docker Engine on a Unix socket, OpenSSL, a Chromium build supporting credentialless frames and WebAuthn JSON methods on PATH as `chromium`, iproute2 and util-linux with unprivileged user and network namespaces enabled. Prepare dependencies while connected, then run the lab in a private desktop terminal.
