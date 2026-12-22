@@ -782,6 +782,8 @@ aside [data-a="sync:menu"] {
   border: 1px solid #456077;
   border-radius: 6px;
 }
+.generator-group { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 8px }
+.generator-group select:disabled { opacity: .6 }
 .password-options small { font-size: 12px }
 .vault-filters {
   display: grid;

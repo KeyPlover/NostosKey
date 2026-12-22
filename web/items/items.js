@@ -359,10 +359,16 @@ function symbol(i) {
 const defaultSymbols = "!@#$%_-";
 // Printable ASCII punctuation only. Keep the symbol set separate from letters and digits.
 const validSymbols = value => /^[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]+$/.test(value);
-function generate(length = 24, numbers = true, symbols = true, avoid = true, allowed = defaultSymbols) {
+function generate(length = 24, numbers = true, symbols = true, avoid = true, allowed = defaultSymbols,
+    minNumbers = 1, minSymbols = 1) {
+  // Bound rejection costs when a site permits just one punctuation mark.
+  if (![1, 2, 3].includes(minNumbers) || ![1, 2, 3].includes(minSymbols)) throw Error();
   if (!Number.isInteger(length) || length < 16 || length > 128) throw Error();
   if (symbols && !validSymbols(allowed)) throw Error();
   const groups = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"];
+  const minima = [1, 1];
+  if (numbers) minima.push(minNumbers);
+  if (symbols) minima.push(minSymbols);
   if (numbers) groups.push("0123456789");
   if (symbols) groups.push([...new Set(allowed)].join(""));
   const alphabet = groups.join("");
@@ -377,7 +383,9 @@ function generate(length = 24, numbers = true, symbols = true, avoid = true, all
         if (candidate.length === length) break;
       }
     }
-    if (groups.every(group => [...candidate].some(c => group.includes(c))))
+    const counts = groups.map(() => 0);
+    for (const c of candidate) counts[groups.findIndex(group => group.includes(c))]++;
+    if (counts.every((count, i) => count >= minima[i]))
       return candidate;
   }
 }
@@ -438,8 +446,12 @@ function generatorOptions() {
     </div>
     <div id="character-options">
     <label>Length<input id="size" type="range" min="16" max="128" value="24"></label>
-    <label><input id="numbers" type="checkbox" checked> Numbers</label>
-    <label><input id="symbols" type="checkbox" checked> Symbols</label>
+    ${["numbers", "symbols"].map(group => `<div class="generator-group">
+      <label><input id="${group}" type="checkbox" checked> ${group === "numbers" ? "Numbers" : "Symbols"}</label>
+      <label>Minimum<select id="min-${group}" aria-label="Minimum ${group}">
+        <option>1</option><option>2</option><option>3</option>
+      </select></label>
+    </div>`).join("")}
     <label>Allowed symbols<input id="allowed-symbols" value="${defaultSymbols}" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="symbols-error"></label>
     <div id="symbols-error" role="alert"></div>
     <label><input id="avoid" type="checkbox" checked> Avoid similar characters</label>
@@ -1273,6 +1285,7 @@ document.addEventListener("click", async (e) => {
       ) : generate(
         $("#size").valueAsNumber, $("#numbers").checked,
         $("#symbols").checked, $("#avoid").checked, allowed.value,
+        Number($("#min-numbers").value), Number($("#min-symbols").value),
       );
       offerGenerationUndo($("#password"), $(".undo-generation"));
       $("#password").value = password;
@@ -1410,6 +1423,8 @@ document.addEventListener("input", (e) => {
     $("#size-label").textContent = phrase
       ? $("#word-count").value + " words" : $("#size").value + " characters";
     const allowed = $("#allowed-symbols");
+    $("#min-numbers").disabled = !$("#numbers").checked;
+    $("#min-symbols").disabled = !$("#symbols").checked;
     allowed.disabled = !$("#symbols").checked;
     const invalid = !allowed.disabled && !validSymbols(allowed.value);
     allowed.setAttribute("aria-invalid", String(invalid));

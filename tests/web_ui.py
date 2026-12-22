@@ -948,16 +948,20 @@ def preview(browser, base):
         assert len(page.locator("#password").input_value().split("#")) == 12
         mode.select_option("random")
         allowed.fill("+++")
+        page.locator("#min-numbers").select_option("3")
+        page.locator("#min-symbols").select_option("3")
         page.locator("#size").press("Home")
         page.locator('[data-a="generate"]').click()
         limited = page.locator("#password").input_value()
-        assert len(limited) == 16 and "+" in limited
+        assert len(limited) == 16 and limited.count("+") >= 3
         assert limited.replace("+", "").isalnum()
-        assert any(c.isdigit() for c in limited)
+        assert sum(c.isdigit() for c in limited) >= 3
         page.locator("#size").press("End")
         page.locator("#symbols").uncheck()
         assert allowed.is_disabled()
         page.locator("#numbers").uncheck()
+        assert page.locator("#min-numbers").is_disabled()
+        assert page.locator("#min-symbols").is_disabled()
         assert page.locator("#password").input_value() == limited
         page.locator('[data-a="generate"]').click()
         letters = page.locator("#password").input_value()

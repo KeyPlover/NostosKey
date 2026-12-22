@@ -116,7 +116,7 @@ For a simple email username such as `trial@example.test`, **Add random email tag
 
 ### Generate a password for a site's rules
 
-Expand **Password options** in the login, email or Wi-Fi editor. Set a length from 16 to 128 and enter only the ASCII punctuation the site accepts in **Allowed symbols**. Repeating a symbol does not increase its chance of selection. Turn off **Symbols** for a letters-and-digits policy. Both letter cases and every enabled group are required. Changing options leaves the password untouched until you choose **Generate**. Options reset when the editor closes.
+Expand **Password options** in the login, email or Wi-Fi editor. Set a length from 16 to 128 and enter only the ASCII punctuation the site accepts in **Allowed symbols**. Repeating a symbol does not increase its chance of selection. Turn off **Symbols** for a letters-and-digits policy. Both letter cases and every enabled group are required. Set **Minimum** beside **Numbers** or **Symbols** to require one, two or three characters from that group. The result can include more. Changing options leaves the password untouched until you choose **Generate**. Options reset when the editor closes.
 
 ### Generate a passphrase
 
