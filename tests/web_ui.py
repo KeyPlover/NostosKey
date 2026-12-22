@@ -2019,6 +2019,14 @@ def preview(browser, base):
         page.get_by_text("File records not attempted · 2", exact=True).wait_for()
         assert page.evaluate("window.writes") == 1
         page.locator(".migration .primary").click()
+        if width < 600:
+            page.locator('header [data-a="menu"]').click()
+        page.locator('[data-view="imported"]').click()
+        summary = page.locator("#import-totals")
+        summary.locator("summary").press("Enter")
+        assert "1 verified · 1 not attempted" in summary.inner_text()
+        assert "File records not attempted · 2" in summary.inner_text()
+        assert "Unchecked file records" not in summary.inner_text()
         open_import()
         page.locator(".samples").get_by_role("button", name="Bitwarden JSON", exact=True).click()
         page.locator(".migration [role=status]").filter(has_text="1 ready · 1 matching").wait_for()

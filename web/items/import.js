@@ -2093,6 +2093,11 @@ function openImport(run, focusSamples = false, rehearsal = false) {
         reviewInterruption(run);
         return;
       }
+      // Keep verified progress even after the stop dialog closes. Unchecked
+      // records were excluded by choice and must stay separate from the rest.
+      lastImportTotals = {
+        ...fileCounts, unchecked, uncheckedRanges, verified, unattemptedRecords: positions.slice(saved),
+      };
       if (remaining) {
         modal.innerHTML = `<section class="migration">
           <h2 id="import-title">Import stopped</h2>
@@ -2104,7 +2109,6 @@ function openImport(run, focusSamples = false, rehearsal = false) {
         $(".migration .primary").focus();
         return;
       }
-      lastImportTotals = { ...fileCounts, unchecked, uncheckedRanges, verified };
       closeEditor();
       toast(`Imported and verified ${saved} item${saved === 1 ? "" : "s"} · See Last import`);
     } catch {
