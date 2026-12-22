@@ -184,6 +184,7 @@ function list() {
   const grouping = view === "reuse" ? reused : view === "similar" ? relatedAccounts : null;
   if (grouping) items.sort((a, b) => grouping.get(a.id) - grouping.get(b.id));
   const current = items.find((i) => i.id === selected) || items[0];
+  const emptyVault = view === "vault" && !items.length && !active && !interruptedImport;
   selected = current?.id;
   $(".listtop h1").textContent = title();
   let group;
@@ -206,7 +207,15 @@ function list() {
           `${heading(i)}<button aria-pressed="${i.id === selected}" class="item ${i.id === selected ? "selected" : ""}" data-a="item:${esc(i.id)}">${mark(i)}<span><strong>${esc(i.title)}</strong><small>${view === "imported" ? `Record ${lastImport.get(i.id)} · ` : ""}${esc(i.deleted ? "Moved to trash" : i.username || i.site || formats[i.kind || "login"][0])}</small></span>${i.favorite ? `<span class="gold">${icon("star", 15)}</span>` : ""}</button>`,
       )
       .join("") ||
-    (view === "trash"
+    (emptyVault
+      ? `<section class="vault-start">
+          <h2>Your vault is empty</h2>
+          <p>Use invented data only. Try a sample from 1Password, Bitwarden or KeePass without exporting your passwords.</p>
+          <button class="primary" data-a="samples">Try a sample import</button>
+          <button class="border" data-a="pick:login">Create a login</button>
+          ${trash.length ? '<button class="border" data-a="nav" data-view="trash">Review trash</button>' : ""}
+        </section>`
+      : view === "trash"
       ? `<p class="empty">${active ? "No deleted titles match." : "No items available to restore."}</p>`
       : view === "missing" && !active
       ? '<p class="empty">No logins, email accounts or Wi-Fi entries without a password.</p>'
@@ -263,6 +272,8 @@ function list() {
     btn("back", "back", "Back to items", "back") +
     (current
       ? detail(current)
+      : emptyVault
+      ? '<p class="empty">Preview samples in this browser. Nothing is saved until you choose to import.</p>'
       : '<p class="empty">Select an item to see its details.</p>');
   $(".detail .matches")?.addEventListener("toggle", () => matchingLogins(current));
 
@@ -1165,7 +1176,7 @@ document.addEventListener("click", async (e) => {
   if (action === "lock") return lock();
   if (busy) return;
   try {
-    if (action === "import") return openImport(run);
+    if (action === "import" || action === "samples") return openImport(run, action === "samples");
     if (action === "menu") return $("aside").classList.toggle("open");
     if (action === "nav") {
       view = button.dataset.view;

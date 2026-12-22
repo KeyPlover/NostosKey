@@ -82,6 +82,18 @@ def stock(browser, alice, click_action):
             frame.locator("#repeat").fill(master)
             frame.locator("#createVault .primary").click()
             frame.locator('[data-a="new"]').wait_for()
+            start = frame.locator(".vault-start")
+            start.get_by_role("button", name="Try a sample import").click()
+            sample = frame.locator(".samples button").first
+            assert sample.evaluate("e => e === document.activeElement")
+            sample.press("Enter")
+            frame.locator("#choose-import summary").wait_for()
+            alice.keyboard.press("Escape")
+            start.get_by_role("button", name="Create a login").click()
+            frame.locator("#title").wait_for()
+            alice.keyboard.press("Escape")
+            start.wait_for()
+            assert not frame.locator(".item").count()
             click_action(alice, "closeVault")
             alice.locator('[data-a="openVault"]').wait_for()
             # The stock client remains an independent interoperability check.

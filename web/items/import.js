@@ -958,7 +958,7 @@ function selectionChecks(chosen) {
   ]);
 }
 
-function openImport(run) {
+function openImport(run, focusSamples = false) {
   conceal();
   $("aside").classList.remove("open");
   modal.setAttribute("aria-labelledby", "import-title");
@@ -1688,5 +1688,5 @@ function openImport(run) {
     }
   }
   modal.showModal();
-  input.focus();
+  (focusSamples ? samples.querySelector("button") : input).focus();
 }

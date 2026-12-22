@@ -133,6 +133,10 @@ aside button[data-view="untagged"] svg {
 #sort-order {
   flex-shrink: 0;
 }
+.vault-start { display: grid; gap: 12px; padding: 22px 14px }
+.vault-start h2 { margin: 0; font-size: 17px }
+.vault-start p { margin: 0 0 4px; color: var(--muted); line-height: 1.5 }
+.vault-start button { justify-content: center; min-height: 40px }
 .listbody {
   padding: 0 8px 12px;
 }
