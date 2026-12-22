@@ -46,6 +46,7 @@ def stock(browser, alice, click_action):
                     "Private demo login",
                     "Nested/Demo",
                     "Migration folder",
+                    "Rehearsal group",
                     "Previous fixture marker",
                     "Migration field",
                     "Imported hidden marker",
@@ -602,6 +603,7 @@ def stock(browser, alice, click_action):
             ]
             assert not frame.locator("#hide-import-text").is_checked()
             frame.locator("#hide-import-text").check()
+            frame.locator("#login-batch-tag").fill("Rehearsal group")
             assert frame.locator("#import-coverage dd").all_inner_texts()[-2:] == ["0", "2"]
             frame.locator("#import-scope").select_option("custom")
             frame.locator("#import-search").fill("Masked after transfer")
@@ -626,6 +628,7 @@ def stock(browser, alice, click_action):
             for marker in ("Imported hidden marker", "Migration field", "Imported note marker"):
                 assert marker not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
+            assert "Rehearsal group" in frame.locator("#batch-summary").inner_text()
             assert "Saving 1 custom text field as hidden" in frame.locator("#mask-summary").inner_text()
             frame.get_by_text("Current passwords only for 1 selected login", exact=False).wait_for()
             frame.locator("#save-selection").click()
@@ -633,7 +636,7 @@ def stock(browser, alice, click_action):
             frame.locator("dialog").wait_for(state="hidden")
             frame.get_by_text("https://secondary.test", exact=True).wait_for()
             frame.locator('[aria-label="Remove favorite"]').wait_for()
-            assert frame.locator(".item-tags .pill").inner_text() == "Migration folder"
+            assert frame.locator(".item-tags .pill").all_inner_texts() == ["Migration folder", "Rehearsal group"]
             assert frame.locator(".note").inner_text() == "Imported note marker"
             assert frame.locator(".custom-data small").all_inner_texts() == ["Migration field", "Extra label"]
             assert "Masked after transfer" not in frame.locator("body").inner_html()
@@ -1295,7 +1298,7 @@ def preview(browser, base):
                 b"Group,Title,Username,Password,URL,Notes,TOTP,Icon,Last Modified,Created\n"
                 b",Skip,trial,,,,,1,2025-01-02,2025-01-01\n"
                 b",Skip,trial,,,omitted-note,,1,2025-01-02,2025-01-01\n"
-                b",Skip,trial,changed,,,,1,2025-01-02,2025-01-01\n"
+                b",Skip,trial,omitted-credential-marker,,,,1,2025-01-02,2025-01-01\n"
                 b"private" + b"x" * 40 + b",Long,trial,,,,,1,2025-01-02,2025-01-01\n"
                 b"Demo,Pick <trial>,trial,short-example,http://example.test,,,1,2025-01-02,2025-01-01"
             ),
@@ -1338,7 +1341,7 @@ def preview(browser, base):
         assert "private" not in page.locator(".migration").text_content()
         page.get_by_text("Review skipped records", exact=True).click()
         assert "omitted-note" not in page.locator(".migration").text_content()
-        assert "changed" not in page.locator(".migration").inner_text()
+        assert "omitted-credential-marker" not in page.locator(".migration").inner_html()
         assert len(requests) == before_samples
         page.locator("#choose-import summary").click()
         assert "No password in export for 1 ready login" in page.locator(".migration [role=status]").inner_text()

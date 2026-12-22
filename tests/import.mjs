@@ -696,3 +696,26 @@ test("1Password CSV comma splitting requires explicit consent and rejects ambigu
   assert.equal(other.ready[0].tag, "A,B");
   assert.equal(other.tagChoice, undefined);
 });
+
+test("an extra login tag preserves source identity and refuses overflow", () => {
+  const tag = runInNewContext(
+    readFileSync(new URL("../web/items/import.js", import.meta.url), "utf8") +
+      "\ntagImportedLogins",
+  );
+  const source = parse(header + "Demo,trial,,,", []).ready;
+  const note = { kind: "note", title: "Test", notes: "Example" };
+  const tagged = tag([...source, note], "  Group  ");
+  assert.equal(tagged.added, 1);
+  assert.equal(tagged.entries[0].tag, "Group");
+  assert.equal(tagged.entries[1], note);
+  assert.equal(source[0].tag, "");
+  assert.equal(parse(header + "Demo,trial,,,", tagged.entries).duplicates, 1);
+  const tags = Array.from({ length: 32 }, (_, i) => String(i));
+  const full = { ...source[0], tags, tag: tags[0] };
+  assert.equal(tag([full], "2").added, 0);
+  const selected = [...source, full];
+  assert.equal(tag(selected, "Group").entries, selected);
+  assert.match(tag(selected, "Group").error, /32 tags/);
+  for (const invalid of [" ", "a".repeat(41), "one\ntwo", "\ud800"])
+    assert.ok(tag(source, invalid).error);
+});

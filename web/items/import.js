@@ -949,6 +949,27 @@ function hideImportedText(item) {
     field.type === 0 ? { ...field, type: 1 } : field) };
 }
 
+// Note identity includes the primary tag. Never change it during migration.
+function tagImportedLogins(entries, value) {
+  const tag = value.trim();
+  if (!value) return { entries, added: 0 };
+  if (!tag || !validImportText(tag, 40))
+    return { entries, error: "Enter a tag of 1–40 characters or clear the field." };
+  let added = 0;
+  const tagged = [];
+  for (const entry of entries) {
+    const tags = entry.tags ?? (entry.tag ? [entry.tag] : []);
+    if (entry.kind === "note" || tags.includes(tag)) tagged.push(entry);
+    else {
+      if (tags.length >= 32)
+        return { entries, error: "A selected login already has 32 tags. Deselect it or clear the extra tag." };
+      tagged.push({ ...entry, tag: tags[0] || tag, tags: [...tags, tag] });
+      added++;
+    }
+  }
+  return { entries: tagged, added, tag };
+}
+
 function selectionTotals(entries) {
   const totals = {
     "Logins": 0, "Secure notes": 0, "Websites": 0, "Tagged items": 0,
@@ -1069,6 +1090,12 @@ function openImport(run, focusSamples = false) {
       <label hidden><input type="checkbox" id="show-import-users" autocomplete="off"> Show usernames in this preview</label>
       <label><input id="select-import" type="checkbox"> Select all items</label>
       <div id="import-options"></div></details>
+    <div id="login-tag-choice" hidden>
+      <label for="login-batch-tag">Extra tag for selected logins (optional)</label>
+      <input id="login-batch-tag" autocomplete="off" spellcheck="false" aria-describedby="login-tag-help login-tag-error">
+      <small id="login-tag-help">Keep existing tags and folders. Secure notes stay unchanged. Filters use the original tags.</small>
+      <p id="login-tag-error" role="alert"></p>
+    </div>
     <div id="import-privacy" hidden>
       <label><input id="hide-import-text" type="checkbox" aria-describedby="hide-import-help"> Save text fields as hidden</label>
       <small id="hide-import-help">Mask custom text values in new items. Field names, usernames and notes stay visible. Source filters still use the original types.</small>
@@ -1086,6 +1113,8 @@ function openImport(run, focusSamples = false) {
   const privacy = $("#import-privacy");
   const hideText = $("#hide-import-text");
   hideText.onchange = updateSelection;
+  const loginTag = $("#login-batch-tag");
+  loginTag.oninput = updateSelection;
   const splitTags = $("#split-tags");
   const input = $("#csv"),
     historyChoice = $("#history-choice"),
@@ -1221,7 +1250,11 @@ function openImport(run, focusSamples = false) {
       link.textContent = `File record ${row} (${state})`;
     }
     const count = chosen.length;
-    renderCounts(coverage, pending.length ? Object.entries(selectionTotals(hideText.checked ? chosen.map(hideImportedText) : chosen)) : []);
+    const tagged = tagImportedLogins(chosen, loginTag.value);
+    $("#login-tag-error").textContent = tagged.error || "";
+    loginTag.setAttribute("aria-invalid", String(!!tagged.error));
+    const projected = hideText.checked ? tagged.entries.map(hideImportedText) : tagged.entries;
+    renderCounts(coverage, pending.length ? Object.entries(selectionTotals(projected)) : []);
     checks.hidden = !count;
     renderCounts(checks, count ? selectionChecks(chosen) : []);
     all.checked = count > 0 && count === pending.length;
@@ -1286,7 +1319,7 @@ function openImport(run, focusSamples = false) {
       if (!label.hidden) shown++;
       else if (label.firstElementChild.checked) hiddenSelected++;
     }
-    submit.disabled = !count || (byRecord && !shown);
+    submit.disabled = !count || (byRecord && !shown) || loginTag.getAttribute("aria-invalid") === "true";
     previewSelection.hidden = !pending.length;
     previewSelection.disabled = submit.disabled;
     if (invalid) {
@@ -1377,6 +1410,8 @@ function openImport(run, focusSamples = false) {
     historyChoice.hidden = !history;
     format.hidden = !mode;
     dialect.value = mode;
+    loginTag.value = "";
+    $("#login-tag-choice").hidden = true;
     privacy.hidden = true;
     hideText.checked = false;
     recovery.hidden = true;
@@ -1435,6 +1470,7 @@ function openImport(run, focusSamples = false) {
       $("#tag-choice").hidden = !result.tagChoice || sample;
       historyChoice.hidden = !result.historyRecords?.size;
       pending = result.ready;
+      $("#login-tag-choice").hidden = !pending.some(entry => entry.kind === "login");
       privacy.hidden = !pending.some(item => importContents.textField[1](item));
       similar = accountOverlaps(pending, items);
       countReadyItems();
@@ -1619,7 +1655,9 @@ function openImport(run, focusSamples = false) {
     const boxes = options.querySelectorAll("input");
     const selectedItems = pending.filter((entry, index) => boxes[index].checked);
     const masked = hideText.checked ? selectionTotals(selectedItems)["Text fields"] : 0;
-    const chosen = masked ? selectedItems.map(hideImportedText) : selectedItems;
+    const tagged = tagImportedLogins(selectedItems, loginTag.value);
+    if (tagged.error) return updateSelection();
+    const chosen = masked ? tagged.entries.map(hideImportedText) : tagged.entries;
     if (!chosen.length) return;
     // Retain original positions through selection, including gaps for skipped rows.
     const positions = Array.from(boxes).filter(box => box.checked).map(box => Number(box.dataset.record));
@@ -1627,7 +1665,7 @@ function openImport(run, focusSamples = false) {
     const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
     const overlaps = similar.size ? accountOverlaps(chosen, items).size : 0;
     const separated = splitTags.checked && chosen.some(item => item.tags?.length > 1);
-    if (!previewOnly && !separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
+    if (!previewOnly && !tagged.tag && !separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1638,6 +1676,7 @@ function openImport(run, focusSamples = false) {
         ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
       ${overlaps ? `<p id="similar-warning">Similar logins in this selection: ${overlaps}. A matching username and hostname can represent different accounts. Saving creates separate entries.</p>` : ""}
       ${separated ? "<p>Commas in the Tags column will separate tags. Go back if a comma belongs inside a tag.</p>" : ""}
+      ${tagged.tag ? `<p id="batch-summary">Adding “<bdi>${esc(tagged.tag)}</bdi>” to ${tagged.added} selected login${tagged.added === 1 ? "" : "s"}. Existing tags and secure notes stay unchanged.</p>` : ""}
       ${masked ? `<p id="mask-summary">Saving ${masked} custom text field${masked === 1 ? "" : "s"} as hidden. Values will be masked until revealed.</p>` : ""}
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
       <details id="selected-records" ${previewOnly ? "open" : ""}><summary>Review selected records</summary>
