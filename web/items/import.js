@@ -927,6 +927,12 @@ function reviewInterruption(run) {
   retry.focus();
 }
 
+const exportLimits = new Map([
+  ["1Password", "1Password CSV omits custom fields, security questions and linked items."],
+  ["Bitwarden", "Bitwarden CSV omits cards, identities, passkeys and SSH keys. Trash and Sends are excluded."],
+  ["Bitwarden JSON", "Bitwarden excludes trash and Sends from personal exports."],
+]);
+
 const importCoverage = new Map([
   ["1Password data", "Single Private vault only. Password items become logins with a blank username. Text-only secure notes and active logins with basic username and password fields, unlabeled websites, tags and notes. Text and concealed fields use section titles as label prefixes. Previous passwords never transfer."],
   ["1Password", "1Password CSV covers Login and Password items only. Passkeys and linked items are absent. Rows with one-time codes are skipped."],
@@ -1703,6 +1709,8 @@ function openImport(run, focusSamples = false) {
       }
       details.hidden = !result.skipped.length;
       status.textContent = `${sample ? "Sample · " : ""}${result.source} · ${pending.length} ready · ${result.duplicates} matching · ${result.unsupported} unsupported. Matches and unsupported records are skipped.`;
+      const limit = exportLimits.get(result.source);
+      if (limit) status.textContent += ` Counts cover only records in this file. ${limit}`;
       if (result.source === "KeePassXC")
         status.textContent += " Groups become tags. Source icons and timestamps are omitted.";
       if (result.skipped.some((row) => row.reason === passwordConflict))

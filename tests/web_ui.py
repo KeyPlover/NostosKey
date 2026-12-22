@@ -1252,6 +1252,15 @@ def preview(browser, base):
             page.locator(".migration [role=status]").filter(
                 has_text=f"Sample · {source} ·"
             ).wait_for()
+            notice = page.locator(".migration [role=status]").first.inner_text()
+            omissions = {
+                "1Password": "security questions",
+                "Bitwarden": "SSH keys",
+                "Bitwarden JSON": "trash and Sends",
+            }
+            assert ("Counts cover only records in this file" in notice) == (source in omissions)
+            if source in omissions:
+                assert omissions[source] in notice
             assert page.locator("#import-options input").count() == count
             page.locator("#import-coverage summary").click()
             totals = page.locator("#import-coverage dd").all_inner_texts()
