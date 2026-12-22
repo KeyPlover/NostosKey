@@ -1308,9 +1308,15 @@ def preview(browser, base):
                 page.locator("#import-tag").select_option(label="Tag · Work/Trial")
                 assert page.locator("#import-options label:visible").count() == 1
                 continue
-            assert totals[:3] == ["1", str(count - 1), "1"]
+            assert totals[:3] == ["1", str(count - 1), "2" if source == "Bitwarden JSON" else "1"]
             if source == "Bitwarden JSON":
                 page.locator("#choose-import summary").click()
+                for key in ["rule3", "rule5", "multiSite"]:
+                    page.locator("#import-kind").select_option(key)
+                    row = page.locator("#import-options label:visible").inner_text()
+                    assert "Website rules: Exact, Never" in row
+                    assert "demo.test" not in row
+                page.locator("#clear-import-filters").click()
                 page.locator("#import-favorites").check()
                 assert "Favorite" in page.locator("#import-options label:visible").inner_text()
                 assert page.locator("#import-options input:checked").count() == 2

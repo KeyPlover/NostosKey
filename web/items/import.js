@@ -779,7 +779,10 @@ function sampleExport(source) {
           type: 1,
           name: "Bitwarden demo",
           favorite: true,
-          login: { username: "trial", password, uris: [{ uri: url }] },
+          login: { username: "trial", password, uris: [
+            { uri: url, match: 3 },
+            { uri: "https://secondary.demo.test/team", match: 5 },
+          ] },
         },
         { type: 2, name: "Demo memo", notes: "Sample text", secureNote: { type: 0 } },
       ],
