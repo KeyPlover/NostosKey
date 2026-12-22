@@ -1527,8 +1527,14 @@ def preview(browser, base):
         assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
         assert "1 selected outside" in page.locator("#import-matches").inner_text()
         assert page.locator(".migration .primary").is_enabled()
+        # Replacing the file also replaces the preview's origin index.
+        scope.select_option("origin")
+        for value in ["https://demo.test", "https://example.test", "http://example.test:8443"]:
+            page.locator("#import-search").fill(value)
+            assert not page.locator("#import-options label:visible").count()
+        page.locator("#import-search").fill("http://example.test:80/path")
+        assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
         scope.select_option("hostname")
-        # A new file must discard the previous sample's hostname index.
         page.locator("#import-search").fill("demo.test")
         assert not page.locator("#import-options label:visible").count()
         page.locator("#import-search").fill("https://EXAMPLE.test:8443/path")

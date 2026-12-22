@@ -1190,6 +1190,19 @@ function openImport(run, focusSamples = false) {
     error = $(".migration .error");
   // Preview rows are immutable. Index only on demand and let discarded rows
   // take their index with them when the user replaces the file or closes.
+  const originsByRow = new WeakMap();
+  function matchesOrigin(entry, origin) {
+    if (!origin) return false;
+    let origins = originsByRow.get(entry);
+    if (!origins) {
+      origins = new Set();
+      for (const site of websites(entry)) {
+        if (site.match !== 4) origins.add(webOrigin(site.url));
+      }
+      originsByRow.set(entry, origins);
+    }
+    return origins.has(origin);
+  }
   const hostsByRow = new WeakMap();
   function hasHostname(entry, host, includeChildren) {
     let hosts = hostsByRow.get(entry);
@@ -1350,7 +1363,7 @@ function openImport(run, focusSamples = false) {
         const number = Number(box.dataset.record);
         return !invalid && numbers.has(number);
       }
-      if (scope.value === "origin") return hasWebOrigin(entry, origin);
+      if (scope.value === "origin") return matchesOrigin(entry, origin);
       if (byHost) return !!host && hasHostname(entry, host, scope.value === "hostTree");
       if (scope.value === "tree") return inTagTree(entry, term);
       if (scope.value === "username") return (entry.username || "").toLowerCase().includes(term);
