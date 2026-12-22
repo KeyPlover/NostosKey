@@ -499,6 +499,17 @@ def stock(browser, alice, click_action):
             frame.get_by_role("heading", name="Private text note").wait_for(timeout=6000)
             assert frame.locator(".note").inner_text() == "Imported note marker\nMigration line two"
             assert frame.locator(".item-tags .pill").count() == 2
+            click_action(frame, "import")
+            private["items"][0]["overview"]["tags"].reverse()
+            frame.locator("#csv").set_input_files({
+                "name": "export.data", "mimeType": "application/octet-stream",
+                "buffer": json.dumps({"accounts": [{"vaults": [private]}]}).encode(),
+            })
+            frame.get_by_text("Review skipped records", exact=True).click()
+            frame.get_by_text("Check tags.", exact=False).wait_for()
+            assert frame.locator(".migration .primary").is_disabled()
+            assert "Imported note marker" not in frame.locator("dialog").inner_html()
+            click_action(frame, "cancel")
             assert not frame.locator('[data-a="reveal"]').count()
             click_action(frame, "editItem")
             assert not frame.locator("#password").count()

@@ -612,3 +612,22 @@ test("1Password standalone passwords become logins without an invented username"
   assert.equal(read(item, true).ready[0].password, item.details.password);
   assert.doesNotMatch(JSON.stringify(read(item, true)), /former example/);
 });
+
+test("reordered secure note tags match without combining different sources", () => {
+  const note = (tags, notesPlain = "Example body") => ({
+    categoryUuid: "003", state: "active", favIndex: 0,
+    overview: { title: "Test", tags }, details: { notesPlain },
+  });
+  const a = note(["One", "Two"]);
+  const b = note(["Two", "One"]);
+  const result = parse(privateExport([a, b]), []);
+  assert.equal(result.ready.length, 1);
+  assert.deepEqual([...result.skipped[0].differences], ["tags"]);
+  assert.deepEqual([...result.skipped[0].sources], [1]);
+  assert.doesNotMatch(JSON.stringify(result.skipped), /Example body|One|Two/);
+  const retry = parse(privateExport([b]), result.ready);
+  assert.equal(retry.duplicates, 1);
+  assert.deepEqual([...retry.skipped[0].sources], [null]);
+  assert.equal(parse(privateExport([note(["Two", "Three"])]), result.ready).ready.length, 1);
+  assert.equal(parse(privateExport([note(["Two", "One"], "Changed")]), result.ready).ready.length, 1);
+});

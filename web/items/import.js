@@ -36,10 +36,14 @@ function importIdentity(i) {
       ]);
 }
 
-// A primary-site change must not duplicate a reimported multi-site login.
-// Compare complete address sets as well as the original primary-site key.
+// Reordering websites or note tags must not duplicate a reimported item.
+// Compare complete sets in addition to the original primary value.
 function importKeys(item) {
   const keys = [importIdentity(item)];
+  if (item.kind === "note" && item.tags?.length > 1) {
+    const tags = [...new Set(item.tags)].sort();
+    keys.push(JSON.stringify(["note", item.title, tags, item.notes || ""]));
+  }
   if (item.kind !== "note" && item.sites?.length > 1) {
     const urls = [...new Set(item.sites.map(s => s.url))].sort();
     keys.push(JSON.stringify([item.kind || "login", item.title, item.username || "", urls]));
