@@ -800,7 +800,7 @@ aside [data-a="sync:menu"] {
   font-size: 13px;
   padding: 6px;
 }
-#import-filter { grid-column: 1 / -1 }
+#import-filter, #batch-tag { grid-column: 1 / -1 }
 #sort-order:focus-visible,
 .vault-filters select:focus-visible { outline: 2px solid #83e4d4 }
 .vault-filters button:disabled { opacity: .4 }

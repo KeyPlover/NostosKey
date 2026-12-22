@@ -432,6 +432,9 @@ def stock(browser, alice, click_action):
             assert frame.locator(".custom-data .value").first.inner_text() == "Imported hidden marker"
             click_action(frame, "customReveal:0")
             frame.locator('[data-view="imported"]').click()
+            frame.locator("#batch-tag").select_option(":Nested/Demo")
+            frame.locator("#import-filter").select_option("favorite")
+            assert "Private demo login" in frame.locator(".item").inner_text()
             for check in ("multiSite", "multiTag", "textField", "hiddenField"):
                 frame.locator("#import-filter").select_option(check)
                 assert "Private demo login" in frame.locator(".item").inner_text()
@@ -463,6 +466,8 @@ def stock(browser, alice, click_action):
             frame.locator(".migration .primary").click()
             frame.get_by_role("heading", name="Standalone example").wait_for(timeout=6000)
             frame.locator('[data-view="imported"]').click()
+            frame.locator("#batch-tag").select_option(":")
+            assert "Standalone example" in frame.locator(".item").inner_text()
             frame.locator("#import-filter").select_option("noSite")
             assert not frame.locator(".item").count()
             frame.locator("#import-filter").select_option("noUsername")
@@ -656,6 +661,12 @@ def stock(browser, alice, click_action):
             frame.locator('[data-view="imported"]').click()
             assert frame.locator(".item").count() == 10
             assert frame.locator(".item .gold").count() == 5
+            frame.locator("#batch-tag").select_option(":Demo")
+            frame.locator("#import-filter").select_option("favorite")
+            assert frame.locator(".item").count() == 5
+            click_action(frame, "resetSearch")
+            assert frame.locator("#batch-tag").input_value() == ""
+            assert frame.locator(".item").count() == 10
             click_action(frame, "lock")
             frame.locator("#email").fill("trial@example.com")
             frame.locator("#master").fill(master)

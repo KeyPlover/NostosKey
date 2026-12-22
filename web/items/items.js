@@ -87,15 +87,33 @@ const importChecks = {
   http: ["HTTP website", hasHttp],
 };
 const importFilters = {
+  favorite: ["Favorites", item => item.favorite],
   ...importChecks, ...importContents,
   similar: ["Similar logins", item => relatedAccounts.has(item.id)],
 };
 function resetSearch() {
-  query = fieldFilter = typeFilter = importFilter = "";
+  query = fieldFilter = typeFilter = importFilter = batchTag = "";
 }
 const options = (entries, current) => Object.entries(entries).map(([key, label]) =>
     `<option value="${key}" ${key === current ? "selected" : ""}>${label}</option>`).join("");
 const orders = { recent: "Newest", oldest: "Oldest", asc: "Title A–Z", desc: "Title Z–A" };
+function batchTags(batch) {
+  const counts = new Map();
+  for (const item of batch) {
+    const tags = itemTags(item);
+    for (const tag of tags.length ? new Set(tags) : [""])
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+  }
+  // Keep the selected filter visible after the last item loses this tag.
+  if (batchTag && !counts.has(batchTag.slice(1))) counts.set(batchTag.slice(1), 0);
+  const choices = [...counts.keys()].sort().map(tag => {
+    const label = tag ? "Tag · " + tag : "Untagged";
+    return `<option value=":${esc(tag)}" ${batchTag === ":" + tag ? "selected" : ""}>${esc(label)} · ${counts.get(tag)}</option>`;
+  });
+  return `<select id="batch-tag" aria-label="Filter last import by tag or folder">
+    <option value="">All tags and folders</option>${choices.join("")}
+  </select>`;
+}
 function filters() {
   const batch = view === "imported" ? itemsInView() : null;
   const checks = batch && Object.fromEntries(Object.entries(importFilters).map(
@@ -114,7 +132,7 @@ function filters() {
     ${batch ? `<select id="import-filter" aria-label="Review last import">
       <option value="">All imported items · ${batch.length}</option>
       ${options(checks, importFilter)}
-    </select>` : ""}
+    </select>${batchTags(batch)}` : ""}
   </div>`;
 }
 function list() {
@@ -125,6 +143,10 @@ function list() {
   const host = exactHost ? websiteHostname(query) : "";
   const items = itemsInView().filter((i) => {
     if (view === "imported" && importFilter && !importFilters[importFilter][1](i)) return false;
+    if (view === "imported" && batchTag) {
+      const tags = itemTags(i);
+      if (batchTag === ":" ? tags.length : !tags.includes(batchTag.slice(1))) return false;
+    }
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
     if (byRecord) return records === undefined || records?.has(lastImport.get(i.id));
     if (fieldFilter === "exactUser") return exactUsername(i, query);
@@ -138,7 +160,7 @@ function list() {
     const text = searchableText(i, fieldFilter).toLowerCase();
     return terms.every(term => text.includes(term));
   });
-  const active = query || typeFilter || fieldFilter || importFilter;
+  const active = query || typeFilter || fieldFilter || importFilter || batchTag;
   $('[data-a="resetSearch"]').disabled = !active;
   $("#results").textContent = active ? `${items.length} ${items.length === 1 ? "match" : "matches"}` : "";
   $("#field-filter").hidden = $("#type-filter").hidden = view === "trash";
@@ -288,6 +310,7 @@ let items = [],
   fieldFilter = "",
   typeFilter = "",
   importFilter = "",
+  batchTag = "",
   timer,
   mask,
   idle,
@@ -1126,7 +1149,7 @@ document.addEventListener("click", async (e) => {
     if (action === "resetSearch") {
       resetSearch();
       $("#field-filter").value = $("#type-filter").value = $(".search input").value = "";
-      if ($("#import-filter")) $("#import-filter").value = "";
+      if ($("#import-filter")) $("#import-filter").value = $("#batch-tag").value = "";
       $(".split").classList.remove("viewing");
       list();
       $(".search input").focus();
@@ -1368,6 +1391,7 @@ document.addEventListener("change", (e) => {
   typeFilter = $("#type-filter").value;
   fieldFilter = $("#field-filter").value;
   importFilter = $("#import-filter")?.value || "";
+  batchTag = $("#batch-tag")?.value || "";
   $(".split").classList.remove("viewing");
   list();
 });
