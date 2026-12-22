@@ -447,6 +447,29 @@ def stock(browser, alice, click_action):
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             click_action(frame, "import")
+            private["items"] = [{
+                "categoryUuid": "003", "state": "active", "favIndex": 1,
+                "overview": {"title": "Private text note", "tags": ["Demo", "Work/Test"]},
+                "details": {"notesPlain": "Imported note marker\nMigration line two"},
+            }]
+            frame.locator("#csv").set_input_files({
+                "name": "export.data", "mimeType": "application/octet-stream",
+                "buffer": json.dumps({"accounts": [{"vaults": [private]}]}).encode(),
+            })
+            frame.locator("#choose-import summary").click()
+            frame.locator("#import-kind").select_option("note")
+            assert "Imported note marker" not in frame.locator("dialog").inner_html()
+            frame.locator(".migration .primary").click()
+            frame.get_by_role("heading", name="Private text note").wait_for(timeout=6000)
+            assert frame.locator(".note").inner_text() == "Imported note marker\nMigration line two"
+            assert frame.locator(".item-tags .pill").count() == 2
+            assert not frame.locator('[data-a="reveal"]').count()
+            click_action(frame, "editItem")
+            assert not frame.locator("#password").count()
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            click_action(frame, "import")
             export = {"encrypted": False, "folders": [
                 {"id": "test", "name": "Migration folder"},
             ], "items": [{

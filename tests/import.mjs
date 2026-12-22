@@ -545,3 +545,31 @@ test("record filters merge overlaps and reject partially valid requests", () => 
   for (const bad of ["0", "1,", "1,,2", "1, 3-2", "5, 501", "1, 2a", "1, 2-"])
     assert.equal(numbers(bad), null);
 });
+
+test("Private text notes preserve lines and reject attachments or mixed content", () => {
+  const note = {
+    categoryUuid: "003", state: "active", favIndex: 1,
+    overview: { title: "Test", tags: ["A", "B/C"], urls: [] },
+    details: { notesPlain: "one\ntwo", loginFields: [], sections: [] },
+  };
+  const result = parse(privateExport([note, note, demoLogin()]), []);
+  assert.equal(result.duplicates, 1);
+  assert.equal(result.ready.length, 2);
+  const item = result.ready[0];
+  assert.equal(item.kind, "note");
+  assert.equal(item.notes, "one\ntwo");
+  assert.equal(item.favorite, true);
+  assert.equal(item.tags[1], "B/C");
+  for (const change of [
+    n => n.details.loginFields = demoLogin().details.loginFields,
+    n => n.overview.url = "https://demo.test",
+    n => n.details.sections = [{ fields: [] }],
+    n => n.details.documentAttributes = { fileName: "test" },
+    n => n.details.notesPlain = " ",
+    n => n.state = "archived",
+  ]) {
+    const row = structuredClone(note);
+    change(row);
+    assert.equal(parse(privateExport([row]), []).unsupported, 1);
+  }
+});
