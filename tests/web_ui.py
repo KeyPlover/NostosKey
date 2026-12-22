@@ -215,6 +215,10 @@ def stock(browser, alice, click_action):
             click_action(frame, "addSite")
             frame.locator("#site-1").fill("https://fieldwork.test")
             assert "Websites 1 and 2 repeat an address." in frame.locator("#website-warning").inner_text()
+            frame.locator("#site-1").fill("HTTP://alternate.test")
+            warning = frame.locator("#website-warning")
+            assert "Website 2 uses HTTP" in warning.inner_text()
+            assert "alternate.test" not in warning.inner_text()
             frame.locator("#site-1").fill("https://alternate.test")
             assert frame.locator("#website-warning").is_hidden()
             frame.get_by_role("button", name="Make website 2 primary").click()
@@ -721,6 +725,7 @@ def stock(browser, alice, click_action):
             assert frame.locator("#site").input_value() == "https://example.test"
             assert frame.locator("#site-1").input_value() == "http://pattern.test/.*"
             assert "Regular expression" in frame.locator('label[for="site-1"]').inner_text()
+            assert "uses HTTP" not in frame.locator("#website-warning").inner_text()
             assert frame.locator("#site-1").evaluate("e => e === document.activeElement")
             frame.get_by_role("button", name="Make website 3 primary").click()
             assert "Never" in frame.locator('label[for="site"]').inner_text()

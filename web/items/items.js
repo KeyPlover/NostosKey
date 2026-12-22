@@ -886,7 +886,16 @@ function checkWebsiteRows() {
   const messages = repeatedSites(sites).map(({ first, next, differentRules }) =>
     `Websites ${first} and ${next} repeat an address` +
     (differentRules ? " with different matching rules." : "."));
-  const text = messages.length ? messages.join(" ") + " Saving keeps all entries." : "";
+  if (messages.length) messages.push("Saving keeps all entries.");
+  const http = [];
+  sites.forEach(({ url, match }, index) => {
+    if (match !== websiteRule(4) && plainHttp(url)) http.push(index + 1);
+  });
+  if (http.length) {
+    const where = http.length === 1 ? "Website " + http[0] + " uses" : "Websites " + http.join(", ") + " use";
+    messages.push(where + " HTTP. Check whether HTTPS is available before signing in.");
+  }
+  const text = messages.join(" ");
   if (warning.textContent !== text) warning.textContent = text;
 }
 function numberWebsites() {
