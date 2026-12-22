@@ -222,9 +222,13 @@ def stock(browser, alice, click_action):
             assert "Synthetic hidden marker" not in frame.locator("#edit").inner_html()
             frame.locator(".password-options summary").click()
             frame.locator("#generator-mode").select_option("phrase")
+            frame.locator("#phrase-capitalize").check()
+            frame.locator("#phrase-digit").check()
             click_action(frame, "generate")
             generated = frame.locator("#password").input_value()
             assert len(generated.split(".")) == 8
+            assert all(word[0].isupper() for word in generated.split("."))
+            assert sum(c.isdigit() for c in generated) == 1
             frame.locator("#edit .primary").click()
             frame.get_by_role("heading", name="Studio desk").wait_for(timeout=6000)
             click_action(frame, "lock")
@@ -619,11 +623,19 @@ def preview(browser, base):
         mode.select_option("phrase")
         assert page.locator("#password").input_value() == generated
         page.locator('[data-a="generate"]').click()
-        assert len(page.locator("#password").input_value().split(".")) == 8
+        phrase = page.locator("#password").input_value()
+        assert len(phrase.split(".")) == 8
+        assert phrase.islower() and not any(c.isdigit() for c in phrase)
+        page.locator("#phrase-capitalize").check()
+        page.locator("#phrase-digit").check()
+        assert page.locator("#password").input_value() == phrase
         page.locator("#word-count").press("End")
         page.locator("#separator").select_option("_")
         page.locator('[data-a="generate"]').click()
-        assert len(page.locator("#password").input_value().split("_")) == 12
+        phrase = page.locator("#password").input_value()
+        assert len(phrase.split("_")) == 12
+        assert all(word[0].isupper() for word in phrase.split("_"))
+        assert sum(c.isdigit() for c in phrase) == 1
         mode.select_option("random")
         allowed.fill("+++")
         page.locator("#size").press("Home")

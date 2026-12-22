@@ -276,16 +276,22 @@ function generate(length = 24, numbers = true, symbols = true, avoid = true, all
       return candidate;
   }
 }
-function generatePhrase(count, separator) {
+function generatePhrase(count, separator, capitalize, addDigit) {
   if (!Number.isInteger(count) || count < 6 || count > 12 ||
       ![".", "_", " "].includes(separator) || phraseWords.length !== 7776) throw Error();
-  // Reject the incomplete final interval so all words have equal probability.
-  const limit = 65536 - (65536 % phraseWords.length);
+  // Reject the incomplete final interval for each choice.
   const draw = new Uint16Array(1);
-  return Array.from({ length: count }, () => {
+  function pick(size) {
+    const limit = 65536 - (65536 % size);
     do { crypto.getRandomValues(draw); } while (draw[0] >= limit);
-    return phraseWords[draw[0] % phraseWords.length];
-  }).join(separator);
+    return draw[0] % size;
+  }
+  const words = Array.from({ length: count }, () => {
+    const word = phraseWords[pick(phraseWords.length)];
+    return capitalize ? word[0].toUpperCase() + word.slice(1) : word;
+  });
+  if (addDigit) words[pick(count)] += String(pick(10));
+  return words.join(separator);
 }
 function generatorOptions() {
   return `<button type="button" class="undo-generation" hidden>Undo password generation</button>
@@ -295,6 +301,8 @@ function generatorOptions() {
     <div id="phrase-options" hidden>
       <label>Words<input id="word-count" type="range" min="6" max="12" value="8"></label>
       <label>Separator<select id="separator"><option value=".">Period</option><option value="_">Underscore</option><option value=" ">Space</option></select></label>
+      <label><input id="phrase-capitalize" type="checkbox"> Capitalize each word</label>
+      <label><input id="phrase-digit" type="checkbox"> Add a digit to one random word</label>
       <small>Choose Generate to replace the password with random words from the EFF Long Wordlist stored in this app.</small>
     </div>
     <div id="character-options">
@@ -1055,6 +1063,7 @@ document.addEventListener("click", async (e) => {
       }
       const password = phrase ? generatePhrase(
         $("#word-count").valueAsNumber, $("#separator").value,
+        $("#phrase-capitalize").checked, $("#phrase-digit").checked,
       ) : generate(
         $("#size").valueAsNumber, $("#numbers").checked,
         $("#symbols").checked, $("#avoid").checked, allowed.value,

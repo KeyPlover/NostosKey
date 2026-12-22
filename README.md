@@ -105,7 +105,7 @@ Expand **Password options** in the login, email or Wi-Fi editor. Set a length fr
 
 ### Generate a passphrase
 
-In the login editor, open **Password options**, select **Passphrase**, choose 6–12 words and a separator, then click **Generate**. The browser draws words locally. Changing the options leaves your draft intact. **Undo password generation** restores the original value before you edit it manually.
+In the login editor, open **Password options**, select **Passphrase**, choose 6–12 words and a separator, then click **Generate**. For sites requiring uppercase letters or numbers, you can capitalize the first letter of each word and append a single digit to one randomly chosen word. Both options start unchecked. The browser draws words locally. Changing the options leaves your draft intact. **Undo password generation** restores the original value before you edit it manually.
 
 The bundled [EFF Long Wordlist](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) by the Electronic Frontier Foundation is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). NostosKey removes the dice indices and reformats whitespace, preserving all 7,776 words in their original order. See [EFF’s guide](https://www.eff.org/dice).
 
