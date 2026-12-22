@@ -962,7 +962,7 @@ function tagImportedLogins(entries, value) {
     if (entry.kind === "note" || tags.includes(tag)) tagged.push(entry);
     else {
       if (tags.length >= 32)
-        return { entries, error: "A selected login already has 32 tags. Deselect it or clear the extra tag." };
+        return { entries, blocked: tagged.length, error: "A selected login already has 32 tags. Deselect it or clear the extra tag." };
       tagged.push({ ...entry, tag: tags[0] || tag, tags: [...tags, tag] });
       added++;
     }
@@ -1095,6 +1095,7 @@ function openImport(run, focusSamples = false) {
       <input id="login-batch-tag" autocomplete="off" spellcheck="false" aria-describedby="login-tag-help login-tag-error">
       <small id="login-tag-help">Keep existing tags and folders. Secure notes stay unchanged. Filters use the original tags.</small>
       <p id="login-tag-error" role="alert"></p>
+      <button type="button" class="border" id="review-full-tag" hidden></button>
     </div>
     <div id="import-privacy" hidden>
       <label><input id="hide-import-text" type="checkbox" aria-describedby="hide-import-help"> Save text fields as hidden</label>
@@ -1243,7 +1244,8 @@ function openImport(run, focusSamples = false) {
   }
   function updateSelection() {
     const chosen = pending.filter((entry, index) => options.children[index].firstElementChild.checked);
-    const selectedRows = new Set(Array.from(options.querySelectorAll("input:checked"), box => box.dataset.record));
+    const checkedRows = options.querySelectorAll("input:checked");
+    const selectedRows = new Set(Array.from(checkedRows, box => box.dataset.record));
     for (const link of skippedList.querySelectorAll("[data-source]")) {
       const row = link.dataset.source;
       const state = selectedRows.has(row) ? "selected for import" : "not selected";
@@ -1252,6 +1254,11 @@ function openImport(run, focusSamples = false) {
     const count = chosen.length;
     const tagged = tagImportedLogins(chosen, loginTag.value);
     $("#login-tag-error").textContent = tagged.error || "";
+    const blocked = checkedRows[tagged.blocked];
+    const jump = $("#review-full-tag");
+    jump.hidden = !blocked;
+    jump.textContent = blocked ? "Review file record " + blocked.dataset.record : "";
+    jump.onclick = blocked ? () => focusRecord(blocked) : null;
     loginTag.setAttribute("aria-invalid", String(!!tagged.error));
     const projected = hideText.checked ? tagged.entries.map(hideImportedText) : tagged.entries;
     renderCounts(coverage, pending.length ? Object.entries(selectionTotals(projected)) : []);

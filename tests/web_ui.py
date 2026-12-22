@@ -1099,6 +1099,27 @@ def preview(browser, base):
             assert page.locator(".migration .primary").is_disabled()
             assert not page.locator("#import-options input").count()
         page.locator("#csv").set_input_files({
+            "name": "tag-limit.csv", "mimeType": "text/csv",
+            "buffer": (
+                "Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n"
+                "Old,,trial,,,,1,,\n"
+                'Full,,trial,,,,,"' + ",".join(str(i) for i in range(32)) + '",\n'
+                "Other,,trial,,,,,Example,"
+            ).encode(),
+        })
+        page.locator("#split-tags").check()
+        page.locator("#select-import").check()
+        page.locator("#import-search").fill("Other")
+        page.locator("#login-batch-tag").fill("Group")
+        assert page.locator(".migration .primary").is_disabled()
+        page.get_by_role("button", name="Review file record 2").press("Enter")
+        assert page.locator("#import-search").input_value() == ""
+        assert page.locator("#import-options input:checked").count() == 2
+        assert page.locator("#import-options input").first.evaluate("e => e === document.activeElement")
+        page.keyboard.press("Space")
+        assert page.locator("#review-full-tag").is_hidden()
+        assert page.locator(".migration .primary").is_enabled()
+        page.locator("#csv").set_input_files({
             "name": "classic.csv",
             "mimeType": "text/csv",
             "buffer": (b'"Account","Login Name","Password","Web Site","Comments"\n'
