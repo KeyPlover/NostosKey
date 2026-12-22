@@ -245,6 +245,12 @@ test("classic KeePass resolves escapes only after an explicit format choice", ()
   assert.equal(entry.notes, "two\r\nlines");
   const ambiguous = columns + '"Demo","trial","a\\\\b","",""';
   assert.throws(() => parse(ambiguous, []));
+  for (const prefix of ["\n", '\r\n"",""\r\n', '""\n\n']) {
+    const padded = "\uFEFF" + prefix + ambiguous.slice(1);
+    assert.throws(() => parse(padded, []));
+    assert.equal(parse(padded, [], "standard").ready[0].password, "a\\\\b");
+    assert.equal(parse(padded, [], "classic").ready[0].password, "a\\b");
+  }
   assert.equal(parse(ambiguous, [], "standard").ready[0].password, "a\\\\b");
   assert.equal(parse(ambiguous, [], "classic").ready[0].password, "a\\b");
   assert.throws(() => parse(columns + '"Demo","trial","a\\q","",""', [], "classic"));

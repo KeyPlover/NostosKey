@@ -549,7 +549,9 @@ function jsonItems(text, existing, currentOnly) {
 
 // Parse a bounded, UTF-8 CSV in memory. Never include source values in errors.
 function classicEscapes(text) {
-  return /^"Account","Login Name","Password","Web Site","Comments"[\r\n]/i.test(text) &&
+  // The parser skips empty records, including rows of quoted empty fields.
+  // They must never hide an ambiguous password from the format chooser.
+  return /^\uFEFF?[\r\n,"]*"Account","Login Name","Password","Web Site","Comments"[\r\n]/i.test(text) &&
     text.includes("\\");
 }
 

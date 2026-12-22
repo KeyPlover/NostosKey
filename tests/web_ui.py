@@ -1170,7 +1170,7 @@ def preview(browser, base):
         # Both interpretations parse this file but yield different passwords.
         page.locator("#csv").set_input_files({
             "name": "paired.csv", "mimeType": "text/csv",
-            "buffer": (b'"Account","Login Name","Password","Web Site","Comments"\n'
+            "buffer": (b'\r\n"",""\r\n"Account","Login Name","Password","Web Site","Comments"\n'
                        b'"Trial","demo","a\\\\b","",""\n"Other","demo","example","",""'),
         })
         page.locator("#csv-dialect").select_option("classic")
