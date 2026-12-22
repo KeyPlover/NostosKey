@@ -322,6 +322,10 @@ def stock(browser, alice, click_action):
             assert frame.locator("#import-coverage dd").all_inner_texts() == [
                 "1", "0", "2", "1", "1", "0", "1",
             ]
+            frame.locator("#import-kind").select_option("reuse")
+            assert frame.locator("#import-options label:visible").count() == 1
+            assert frame.locator("#reuse-scope").is_visible()
+            frame.locator("#clear-import-filters").click()
             frame.locator("#import-checks summary").click()
             assert frame.locator("#import-checks dd").first.inner_text() == "1"
             for marker in ("Imported hidden marker", "Migration field", "Imported note marker"):
@@ -757,6 +761,11 @@ def preview(browser, base):
         page.locator("#import-kind").select_option("login")
         assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
         page.locator("#import-kind").select_option("")
+        for key, expected in [("http", 1), ("short", 1), ("reuse", 0)]:
+            page.locator("#import-kind").select_option(key)
+            assert page.locator("#import-options label:visible").count() == expected
+        page.locator("#clear-import-filters").click()
+        assert page.locator("#reuse-scope").is_hidden()
         scope = page.locator("#import-scope")
         scope.select_option("hostname")
         # A new file must discard the previous sample's hostname index.

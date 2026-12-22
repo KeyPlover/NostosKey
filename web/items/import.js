@@ -658,7 +658,13 @@ function openImport(run) {
         <option value="login">Logins with passwords</option>
         <option value="empty">Logins without passwords</option>
         <option value="note">Secure notes</option>
+        <optgroup label="Check all ready items">
+          <option value="reuse">Reused passwords</option>
+          <option value="short">Passwords under 16 characters</option>
+          <option value="http">HTTP websites</option>
+        </optgroup>
       </select>
+      <small id="reuse-scope" hidden>Reuse compares all ready logins, including unchecked ones, with each other and your active vault.</small>
       <select id="import-tag" aria-label="Filter by source tag or folder" hidden></select>
       <label hidden><input type="checkbox" id="import-favorites"> Favorites only</label>
       <div id="import-matches" aria-live="polite"></div>
@@ -716,6 +722,23 @@ function openImport(run) {
     }
     return hosts.has(host);
   }
+  // Keep the reuse filter stable as users deselect a pair. Unlike the
+  // selected counts, this snapshot covers every ready login in this file.
+  let reusedRows;
+  function matchesKind(entry) {
+    if (!kind.value) return true;
+    if (kind.value === "reuse") {
+      if (!reusedRows) {
+        const preview = pending.map(row => ({ ...row, id: Symbol() }));
+        const groups = passwordGroups(items.concat(preview));
+        reusedRows = new WeakSet(pending.filter((_, i) => groups.has(preview[i].id)));
+      }
+      return reusedRows.has(entry);
+    }
+    if (kind.value === "short") return shortPassword(entry);
+    if (kind.value === "http") return hasHttp(entry);
+    return category(entry) === kind.value;
+  }
   let pending = [],
     revision = 0;
   skipFilter.onchange = () => {
@@ -761,6 +784,7 @@ function openImport(run) {
     filterRows();
   }
   function filterRows() {
+    $("#reuse-scope").hidden = kind.value !== "reuse";
     const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
@@ -782,7 +806,7 @@ function openImport(run) {
       label.hidden = !matchesTerm(entry, term) ||
         (favorites.checked && !entry.favorite) ||
         (filterTag && (entry.tag || "") !== tagFilter.value.slice(1)) ||
-        (kind.value !== "" && category(entry) !== kind.value);
+        !matchesKind(entry);
       if (!label.hidden) shown++;
       else if (label.firstElementChild.checked) hiddenSelected++;
     }
@@ -849,6 +873,7 @@ function openImport(run) {
     format.hidden = !mode;
     dialect.value = mode;
     const current = ++revision;
+    reusedRows = undefined;
     pending = [];
     picker.hidden = true;
     picker.open = false;

@@ -67,6 +67,8 @@ Under **Choose items**, search by **Title**, **Username** or **Exact hostname**.
 
 **Try favorites first.** Choose the Bitwarden sample, open **Choose items**, check **Favorites only** and click **Select only matches**. Click **Clear filters** to verify that just the favorite login is checked. You can combine this filter with title, item type and folder. It appears when the ready list contains both favorites and other items.
 
+In **Choose items**, filter for reused passwords, passwords under 16 characters or HTTP websites. The reuse filter includes every ready login and your active vault. Deselecting one entry leaves the others visible for review. No passwords appear in the results.
+
 Before saving, open **Check selected items**. The browser counts logins with a missing password, a password under 16 characters, a reused password or an HTTP website. Reuse includes matches with your active vault. Deselect a login to exclude it from the comparison. Filtering alone leaves your selection intact.
 
 If several kinds of records were skipped, open **Review skipped records** and filter by **Password differences**, **Other differences**, **Unchanged matches** or **Unsupported**. The numbers refer to source records, excluding the CSV header. Check those records in the original vault. Changing this filter never adds a skipped record to the import.
