@@ -312,6 +312,7 @@ function confirmReviewAction(action) {
     <h2 id="vote-title">${label} for revision ${esc(String(project.revision))}?</h2>
     <p>${esc(project.title || "Demo")} · ${esc(environment)} · By ${esc(cap(project.author))}</p>
     <p>${project.approvals.length} of ${project.required} approvals recorded. ${consequence}</p>
+    ${!policy && project.approvals.length ? `<p>Approved by ${esc(project.approvals.map(cap).join(", "))}</p>` : ""}
     ${policy ? reviewerCapacity(project, required) : votePreview(project)}
     <div class="row wrap"><button class="border" data-a="close">Cancel</button>
     <button class="primary" id="cast-vote">${label}</button></div></section>`;
@@ -326,8 +327,21 @@ function confirmReviewAction(action) {
     try {
       const payload = { revision: project.revision };
       if (policy) Object.assign(payload, { required, reviewVersion: project.reviewVersion });
+      else payload.expectedVote = { required: project.required, approvals: project.approvals };
       await change(action, payload);
     } catch (error) {
+      const hint = $(".review-hint");
+      if (hint && data?.project === project && error.message.startsWith("Approval status changed.")) {
+        const refresh = document.createElement("button");
+        refresh.dataset.a = "refresh";
+        refresh.className = "border";
+        refresh.textContent = "Refresh revision";
+        hint.replaceChildren(error.message + " ", refresh);
+        for (const control of document.querySelectorAll(".project-heading button"))
+          if (voteChoices.has(control.dataset.a)) control.disabled = true;
+        refresh.focus();
+        return;
+      }
       toast(error.message);
     }
   };

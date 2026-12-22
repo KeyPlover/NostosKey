@@ -233,12 +233,14 @@ def verify_custody(label, base):
     from .sessions import verify
 
     os.environ["KP_CHANNELS"] = str(base)
-    if call("factor", user="drew", action="issue") != {"ok": False}:
+    # Both reviewers sign in during the parallel vote test. Use a fresh
+    # test identity here so its current TOTP has not already been consumed.
+    if call("factor", user="audit", action="issue") != {"ok": False}:
         raise RuntimeError("Custodian exposed issuance")
     if time.time() % 30 > 27:
         time.sleep(3)
-    code = credential(label, "factor", "drew").decode()
-    if not verify("drew", code) or verify("drew", code):
+    code = credential(label, "factor", "audit").decode()
+    if not verify("audit", code) or verify("audit", code):
         raise RuntimeError("Custody verification or replay check failed")
     pending = credential(label, "factor", "runner").decode()
     docker("rm", "-fv", label + "-factor")

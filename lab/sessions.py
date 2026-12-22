@@ -276,6 +276,18 @@ def perform(db, action, body, who, team, sid):
             db.execute("DELETE FROM sessions WHERE name=?", (args.member,))
         return
     require(body.get("revision") == head, "Revision changed. Refresh and retry.")
+    # Compare the decision shown in the browser inside the write transaction.
+    # Older clients omit the snapshot. All callers still pass transition checks.
+    if action in ("approve", "request-changes", "withdraw") and "expectedVote" in body:
+        expected = body["expectedVote"]
+        current = decision(db, head)
+        require(
+            type(expected) is dict
+            and type(expected.get("required")) is int
+            and expected["required"] == current["required"]
+            and expected.get("approvals") == current["approvals"],
+            "Approval status changed. Refresh and review the current votes.",
+        )
     if action == "edit":
         spec["environments"][env]["preview"] = body.get("fields")
         edit(db, head, who, spec)

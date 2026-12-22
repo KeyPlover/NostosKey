@@ -108,6 +108,33 @@ class Sessions(unittest.TestCase):
             self.assertNotIn("previousFields", project)
             self.assertNotIn("fields", project)
 
+    def test_vote_preview_changes_before_confirmation(self):
+        self.db = Path(shutil.copy(self.db, self.seeds / "votes.db"))
+        editor = self.signin()
+        casey = self.signin("casey")
+        drew = self.signin("drew")
+        admin = self.signin("admin")
+        original = editor[1]["project"]
+        edited = self.send(editor, "edit", revision=original["revision"],
+                           fields={**original["fields"], "LABEL": "Parallel review"})
+        head = edited["project"]["revision"]
+        version = self.send(admin, "state")["project"]["reviewVersion"]
+        self.send(admin, "policy", revision=head, reviewVersion=version, required=2)
+        self.send(editor, "submit", revision=head)
+        self.send(casey, "review", revision=head)
+        self.send(drew, "review", revision=head)
+        preview = {"required": 2, "approvals": []}
+        self.send(drew, "approve", revision=head, expectedVote=preview)
+        for action in ("approve", "request-changes"):
+            with self.assertRaisesRegex(Failure, "Refresh"):
+                self.send(casey, action, revision=head, expectedVote=preview)
+        self.assertEqual(self.send(casey, "state")["project"]["approvals"], ["drew"])
+        preview = {"required": 2, "approvals": ["drew"]}
+        approved = self.send(casey, "approve", revision=head, expectedVote=preview)
+        self.assertEqual(approved["project"]["status"], "approved")
+        with self.assertRaisesRegex(Failure, "Refresh"):
+            self.send(drew, "withdraw", revision=head, expectedVote=preview)
+
     def test_policy_requires_current_revision_and_review_version(self):
         # Keep new revisions and policy events out of the shared class fixture.
         self.db = Path(shutil.copy(self.db, self.seeds / "policy.db"))

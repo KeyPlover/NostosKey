@@ -50,6 +50,8 @@ The [upstream trial](https://github.com/KeyPlover/research/blob/main/docs/resear
 
 ## Editing and reviewing a shared draft
 
+The **Projects** sidebar shows your next task for the current revision. Reviewers see **Review** before marking a revision reviewed and **Decide** when they can vote. Check the resolved message in the confirmation dialog. If another reviewer changes the votes or the required count changes, the browser asks you to **Refresh revision** before deciding again. Refreshing never casts a vote. Older clients without a vote snapshot still use the existing server authorization and revision checks.
+
 In the browser, members with audit access can choose **Projects → Revision activity** to see events for the displayed revision. The **Revision** selector uses an exact number, so revision 2 excludes revisions 20 and 21. Combine it with an exact actor, action or outcome. The actor carried out the action. To find the member affected by a revocation, select the revoke action and search for the member’s name. **No revision** shows events without a revision number. The list uses the current workspace snapshot. Use the workspace **Refresh** button to load newer decisions while keeping the selected revision and filters.
 
 On **Team**, filter by role and revocation status. **Not revoked** includes memberships that might have expired. Filtering never changes access. Both pages support **Clear filters**. Filters stay in the current view only and clear on navigation, browser reload or sign-out.
