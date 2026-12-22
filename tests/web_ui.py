@@ -924,7 +924,7 @@ def preview(browser, base):
         page.locator("#csv-dialect").select_option("classic")
         page.locator(".migration .primary:enabled").wait_for()
         assert page.locator(".migration").evaluate("e => e.scrollWidth <= e.clientWidth")
-        for source, count in [("Bitwarden", 2), ("KeePass", 1), ("1Password", 1), ("1Password data", 1)]:
+        for source, count in [("Bitwarden", 2), ("KeePass", 1), ("1Password", 1), ("1Password data", 2)]:
             page.locator(".samples").get_by_role(
                 "button", name="1Password CSV" if source == "1Password" else source, exact=True
             ).click()
@@ -935,9 +935,12 @@ def preview(browser, base):
             page.locator("#import-coverage summary").click()
             totals = page.locator("#import-coverage dd").all_inner_texts()
             if source == "1Password data":
-                assert totals[:3] == ["1", "0", "2"]
+                assert totals[:3] == ["1", "1", "2"]
                 assert "1 unsupported" in page.locator(".migration [role=status]").first.inner_text()
                 page.locator("#choose-import summary").click()
+                page.locator("#import-kind").select_option("note")
+                assert "3. Private note demo" in page.locator("#import-options label:visible").inner_text()
+                assert "Notebook and charger" not in page.locator("dialog").inner_html()
                 assert totals[-2:] == ["1", "1"]
                 for check in ("multiSite", "multiTag", "textField", "hiddenField"):
                     page.locator("#import-kind").select_option(check)

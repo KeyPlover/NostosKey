@@ -721,7 +721,12 @@ function sampleExport(source) {
       },
     };
     const archived = { ...login, state: "archived" };
-    const vault = { attrs: { type: "P" }, items: [login, archived] };
+    const note = {
+      categoryUuid: "003", state: "active", favIndex: 0,
+      overview: { title: "Private note demo", tags: ["Demo"] },
+      details: { notesPlain: "A sample travel list\nNotebook and charger" },
+    };
+    const vault = { attrs: { type: "P" }, items: [login, archived, note] };
     return JSON.stringify({ accounts: [{ vaults: [vault] }] });
   }
   if (source === "1Password")
