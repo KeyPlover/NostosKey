@@ -947,6 +947,7 @@ function addCustomField(f) {
   row.dataset.source = f.index ?? "";
   row.innerHTML = `<label>Field name<input required maxlength="80" spellcheck="false"></label>
     <label>${f.type === 1 ? "Hidden value" : "Text value"}<input maxlength="500" spellcheck="false" type="${f.type === 1 ? "password" : "text"}" autocomplete="off"></label>
+    ${f.type === 0 ? '<button class="icon" type="button" aria-label="Convert to hidden field" title="Convert to hidden field" data-a="hideField">' + icon("hide") + '</button>' : ""}
     <button class="icon" type="button" aria-label="Remove custom field" data-a="removeField">${icon("close",16)}</button>`;
   const [name, value] = row.querySelectorAll("input");
   name.value = f.name || "";
@@ -1353,6 +1354,19 @@ document.addEventListener("click", async (e) => {
     if (action === "removeTag") return removeDraftRow(button.closest(".extra-tag"), "tag");
     if (action === "addField") {
       addCustomField({type:Number(value)}).focus();
+      return;
+    }
+    if (action === "hideField") {
+      const row = button.closest(".custom-row");
+      if (row.dataset.type !== "0") return;
+      const input = row.querySelectorAll("input")[1];
+      input.type = "password";
+      input.parentElement.firstChild.textContent = "Hidden value";
+      row.dataset.type = "1";
+      $("#edit").dataset.dirty = "true";
+      button.remove();
+      input.focus();
+      toast("Value masked. Save to keep it hidden.");
       return;
     }
     if (action === "removeField") return removeDraftRow(button.closest(".custom-row"), "field");

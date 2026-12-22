@@ -203,6 +203,8 @@ Choose **Edit → Move to trash**, then confirm. Open **Trash** to search suppor
 
 ### Custom fields
 
+To mask a visible custom field after import, edit the item and choose **Convert to hidden field** beside that field. Save to keep the value masked. Cancel the draft to abandon the change. Conversion is one-way in this editor and affects display only. Anyone who can unlock the item can still reveal its value.
+
 In the item editor, choose **Text field** for a visible value or **Hidden field** for a masked one. Both names and values are encrypted in the browser. Revealed passwords and hidden custom values are masked again after 12 seconds, when the tab becomes hidden or when focus moves outside the vault window or frame. This preserves your draft and leaves the vault unlocked until its normal timeout. The default **Basic fields** search covers titles, usernames, websites and tags. Choose **Field name** to list items with custom fields, then type a label to narrow the results. Custom values, notes and passwords stay out of search. Trash searches titles only. The editor supports single-line names up to 80 characters and values up to 500 characters. It preserves unsupported existing fields when saving other changes.
 
 ### Organize a personal item

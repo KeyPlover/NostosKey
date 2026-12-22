@@ -503,6 +503,17 @@ def stock(browser, alice, click_action):
             frame.locator(".item").filter(has_text="Private demo login").click()
             assert "secondary.test" in frame.locator("body").inner_text()
             click_action(frame, "editItem")
+            frame.get_by_role("button", name="Convert to hidden field").press("Enter")
+            assert frame.locator(".custom-row input[type=password]").count() == 2
+            assert not frame.locator('[data-a="hideField"]').count()
+            frame.locator("#edit .primary").click()
+            frame.locator('[data-a="customReveal:1"]').wait_for(timeout=6000)
+            assert "Synthetic label" not in frame.locator("body").inner_html()
+            click_action(frame, "customReveal:1")
+            assert frame.locator(".custom-data .value").last.inner_text() == "Synthetic label"
+            click_action(frame, "customReveal:1")
+            click_action(frame, "editItem")
+            assert not frame.locator('[data-a="hideField"]').count()
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)

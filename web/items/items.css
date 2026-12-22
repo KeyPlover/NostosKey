@@ -866,7 +866,8 @@ aside [data-a="sync:menu"] {
 .custom-data small { overflow-wrap: anywhere }
 @media (max-width: 500px) {
   .custom-row { display: grid; grid-template-columns: minmax(0,1fr) auto }
-  .custom-row button { grid-area: 1 / 2 / 3 / 3 }
+  .custom-row button { grid-area: 1 / 2 / 2 / 3 }
+  .custom-row [data-a="hideField"] { grid-row: 2 }
 }
 .item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px }
 .item-tags button { white-space: normal; overflow-wrap: anywhere; max-width: 100% }

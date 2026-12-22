@@ -329,7 +329,10 @@ const vault = (() => {
         !["KeyPlover template", "KeyPlover tag"].includes(f.name));
       if (f.index == null) added.push(f);
       else {
-        require(originals.get(f.index)?.type === f.type && !edited.has(f.index));
+        const old = originals.get(f.index);
+        // An existing text field can become hidden, never the reverse.
+        require(old && (old.type === f.type || (old.type === 0 && f.type === 1)) &&
+          !edited.has(f.index));
         edited.set(f.index, f);
       }
     }
@@ -341,7 +344,7 @@ const vault = (() => {
       const old = originals.get(index), next = edited.get(index);
       if (!old) fields.push(raw);
       else if (next) fields.push(old.name === next.name && old.value === next.value
-        ? raw : {...raw, ...await encryptField(next)});
+        ? {...raw, type: next.type} : {...raw, ...await encryptField(next)});
     }
     for (const f of added) fields.push(await encryptField(f));
     if (!existing && ["email", "member", "wifi", "license"].includes(item.kind))
