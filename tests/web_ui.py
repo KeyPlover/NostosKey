@@ -1289,6 +1289,8 @@ def preview(browser, base):
         page.locator(".samples").get_by_role("button", name="Bitwarden").click()
         page.locator(".migration .primary").click()
         page.get_by_text("1 of 2 saves confirmed.", exact=True).wait_for()
+        page.get_by_text("File record 2 has an unknown save status", exact=False).wait_for()
+        assert "not attempted" not in page.locator("dialog").inner_text()
         page.keyboard.press("Escape")
         open_import()
         assert not page.locator("#csv").count()
@@ -1319,6 +1321,7 @@ def preview(browser, base):
         assert page.evaluate("window.writes") == 2
         page.locator("#save-selection").click()
         page.get_by_text("Only 0 of 1 items matched", exact=False).wait_for()
+        page.get_by_text("File records to verify · 1", exact=True).wait_for()
         assert "synthetic-mismatch" not in page.locator("dialog").text_content()
         page.locator("#review-import").click()
         page.locator("dialog").wait_for(state="hidden")
@@ -1363,6 +1366,7 @@ def preview(browser, base):
         assert page.locator("dialog").is_visible()
         page.evaluate("window.finishWrite()")
         page.get_by_text("1 saved and verified. 1 remaining.", exact=True).wait_for()
+        page.get_by_text("File records not attempted · 2", exact=True).wait_for()
         assert page.evaluate("window.writes") == 1
         page.locator(".migration .primary").click()
         open_import()

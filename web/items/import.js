@@ -744,7 +744,7 @@ function sampleExport(source) {
 
 // Compare the selected fields after the normal encrypted save and vault read.
 // No source content is retained for retries.
-function verifiedImports(entries, ids, current) {
+function verifiedImports(entries, ids, current, mismatches = []) {
   const byId = new Map(current.map(item => [item.id, item]));
   let verified = 0;
   for (const [index, entry] of entries.entries()) {
@@ -753,14 +753,27 @@ function verifiedImports(entries, ids, current) {
     if (item && importIdentity(item) === importIdentity(entry) &&
         (item.password ?? "") === (entry.password ?? "") &&
         importDetails(item) === importDetails(entry)) verified++;
+    else mismatches.push(index);
   }
   return verified;
 }
 
-// Retain counts only. A lost response can mean a write reached the server.
+// Only counts and file positions survive a failed attempt. Never store item values.
+function recordRanges(numbers) {
+  const ranges = [];
+  for (let n = 0; n < numbers.length; n++) {
+    const start = numbers[n];
+    while (numbers[n + 1] === numbers[n] + 1) n++;
+    ranges.push(start === numbers[n] ? String(start) : start + "–" + numbers[n]);
+  }
+  return ranges.join(", ");
+}
+function unattempted(numbers) {
+  return numbers.length ? `<p>File records not attempted · ${esc(recordRanges(numbers))}</p>` : "";
+}
 let interruptedImport = null;
 function reviewInterruption(run) {
-  const { saved, total, verified } = interruptedImport;
+  const { saved, total, verified, uncertain, remaining, changed } = interruptedImport;
   const mismatch = verified !== undefined;
   modal.innerHTML = `<section class="migration">
     <h2 id="import-title">${mismatch ? "Check your imported items" : saved === total ? "Vault refresh failed" : "Import interrupted"}</h2>
@@ -768,6 +781,9 @@ function reviewInterruption(run) {
     <p>${mismatch ? `Only ${verified} of ${total} items matched after reading the vault. Keep your original vault intact and review Last import.` :
       saved === total ? "The vault could not be checked after saving." : "The last attempted item may also have been saved."}
     Refresh to check all items before importing again. Refreshing does not retry any saves.</p>
+    ${uncertain ? `<p>File record ${esc(String(uncertain))} has an unknown save status. Check it before retrying.</p>` : ""}
+    ${mismatch ? `<p>File records to verify · ${esc(recordRanges(changed))}</p>` : ""}
+    ${unattempted(remaining)}
     <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Close</button><button class="primary" id="review-import">Refresh vault</button></div>
   </section>`;
@@ -1445,9 +1461,13 @@ function openImport(run) {
       pending.length = saved;
       await refresh(run, true);
       if (run !== generation) return;
-      const verified = verifiedImports(pending, ids, items);
+      const mismatches = [];
+      const verified = verifiedImports(pending, ids, items, mismatches);
       if (verified !== saved) {
-        interruptedImport = { saved, total: pending.length, verified };
+        interruptedImport = {
+          saved, total: pending.length, verified, remaining: positions.slice(saved),
+          changed: mismatches.map(index => positions[index]),
+        };
         reviewInterruption(run);
         return;
       }
@@ -1455,6 +1475,7 @@ function openImport(run) {
         modal.innerHTML = `<section class="migration">
           <h2 id="import-title">Import stopped</h2>
           <p role="status">${saved} saved and verified. ${remaining} remaining.</p>
+          ${unattempted(positions.slice(saved))}
           <p>Review Last import. To continue, reopen the same export and check the selection. Matching records will be skipped.</p>
           <div class="actions"><button data-a="cancel" class="primary">Done</button></div>
         </section>`;
@@ -1465,7 +1486,11 @@ function openImport(run) {
       toast(`Imported and verified ${saved} item${saved === 1 ? "" : "s"} · See Last import`);
     } catch {
       if (run !== generation) return;
-      interruptedImport = { saved, total: pending.length };
+      const uncertain = saved < pending.length ? positions[saved] : null;
+      interruptedImport = {
+        saved, total: pending.length, uncertain,
+        remaining: positions.slice(saved + (uncertain ? 1 : 0)),
+      };
       reviewInterruption(run);
     } finally {
       pending = [];

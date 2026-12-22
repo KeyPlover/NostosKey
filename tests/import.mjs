@@ -573,3 +573,17 @@ test("Private text notes preserve lines and reject attachments or mixed content"
     assert.equal(parse(privateExport([row]), []).unsupported, 1);
   }
 });
+
+test("recovery guidance uses original positions and keeps gaps", () => {
+  const { recordRanges, verifiedImports } = runInNewContext(
+    readFileSync(new URL("../web/items/import.js", import.meta.url), "utf8") +
+      "\n({ recordRanges, verifiedImports })",
+  );
+  assert.equal(recordRanges([2, 4, 5, 6, 8, 499, 500]), "2, 4–6, 8, 499–500");
+  const entry = parse(header + "Demo,trial,example,,", []).ready[0];
+  const mismatches = [];
+  const count = verifiedImports([entry, entry, entry], ["a", "b", "c"],
+    [{ ...entry, id: "b" }, { ...entry, id: "c", username: "changed" }], mismatches);
+  assert.equal(count, 1);
+  assert.deepEqual(mismatches, [0, 2]);
+});
