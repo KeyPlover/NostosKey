@@ -316,6 +316,8 @@ function list() {
       </details>`);
     }
   }
+  if (view.startsWith("review:"))
+    $(".listbody").insertAdjacentHTML("afterbegin", `<div class="reuse-info"><button class="vh-return" data-a="nav" data-view="health">${icon("back",15)} Vault Health</button><p>${healthChecks[view.slice(7)][2]}</p></div>`);
   if (view === "missing" && items.length)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">An empty password can be intentional. If you imported these items, compare them with your source vault. A new password here will not change the account at the service.</p>');
   if (view === "short")
@@ -636,6 +638,7 @@ function hasHttp(item) {
   return websites(item).some(site => plainHttp(site.url));
 }
 function title() {
+  if (view.startsWith("review:")) return healthChecks[view.slice(7)][0];
   if (view === "imported") return "Last import";
   if (view === "trash") return "Trash";
   if (view === "missing") return "No saved password";
@@ -652,6 +655,10 @@ function title() {
         : view.slice(4);
 }
 function itemsInView() {
+  if (view.startsWith("review:")) {
+    const ids = healthReport(items,reused).findings[view.slice(7)];
+    return items.filter(i => ids.has(i.id));
+  }
   if (view === "imported") return items.filter(i => lastImport.has(i.id));
   if (view === "trash") return trash;
   if (view === "missing") return items.filter(missingPassword);
@@ -683,6 +690,7 @@ function shell() {
   <div class="actions">${btn("sync", "refresh", "Refresh items")}<button class="primary" data-a="new" aria-label="New item">${icon("plus")}<span class="newlabel">New item</span></button></div></header>
   <aside><div class="profile"><span class="avatar">${esc(account[0].toUpperCase())}</span><div><strong>Personal vault</strong><small>${esc(account)}</small></div>${btn("menu", "close", "Close menu", "mobile icon")}</div>
   <div class="sidebar-nav">${nav("vault", "vault", "All items", items.length)}${nav("star", "star", "Favorites", items.filter((i) => i.favorite).length)}
+  ${nav("health", "shield", "Vault Health", "")}
   ${lastImport.size ? nav("imported", "history", "Last import", items.filter(i => lastImport.has(i.id)).length) : ""}
   ${nav("trash", "history", "Trash", trash.length)}
   <button data-a="sync:menu">${icon("refresh")}Refresh items</button>
@@ -701,7 +709,10 @@ function shell() {
   <button data-a="import">${icon("plus")}Import items</button>
   <button data-a="lock">${icon("lock")}Lock vault</button></aside>
   <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><select id="sort-order" aria-label="Sort items">${sortOptions()}</select></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
-  list();
+  if (view === "health") {
+    $(".split").hidden = true;
+    $(".workspace").insertAdjacentHTML("afterbegin", healthPanel());
+  } else list();
   if (interruptedImport) showImportReminder();
   const filter = $("#tag-search");
   if (!filter) return;
@@ -751,6 +762,7 @@ function lock() {
   lastImport.clear();
   lastImportTotals = null;
   interruptedImport = null;
+  mutedChecks.clear();
   reused.clear();
   relatedAccounts.clear();
   selected = null;
@@ -1331,13 +1343,41 @@ document.addEventListener("click", async (e) => {
   if (action === "lock") return lock();
   if (busy) return;
   try {
-    if (action === "import" || action === "samples") return openImport(run, action === "samples");
+    if (action === "import" || action === "samples") {
+      if (view === "health") { view = "vault"; shell(); }
+      return openImport(run, action === "samples");
+    }
     if (action === "menu") return $("aside").classList.toggle("open");
+    if (action === "copyScore") {
+      const {score} = healthReport(items,reused);
+      if (score !== null) {
+        try {
+          await navigator.clipboard.writeText(score + " / 1000");
+          if (run === generation) toast("Score copied");
+        } catch {
+          if (run === generation) toast("Clipboard blocked. Check browser permissions.");
+        }
+      }
+      return;
+    }
+    if (action === "muteCheck" || action === "restoreChecks") {
+      if (action === "muteCheck") mutedChecks.add(value);
+      else mutedChecks.clear();
+      const position = $(".vh-scroll").scrollTop;
+      shell();
+      $(".vh-scroll").scrollTop = position;
+      ($('[data-a="restoreChecks"]') || $(".vh h1")).focus({preventScroll:true});
+      return;
+    }
     if (action === "nav") {
+      conceal();
       view = button.dataset.view;
       selected = null;
       resetSearch();
-      return shell();
+      shell();
+      if (view === "health") $(".vh h1").focus({preventScroll:true});
+      if (view.startsWith("review:")) $(".vh-return").focus();
+      return;
     }
     if (action === "sameHost" || action === "sameUser") {
       const byUser = action === "sameUser";
@@ -1703,6 +1743,12 @@ document.addEventListener("input", (e) => {
   }
   if (e.target.matches(".search input")) {
     query = e.target.value;
+    if (view === "health") {
+      view = "vault";
+      shell();
+      $(".search input").focus();
+      return;
+    }
     $(".split").classList.remove("viewing");
     list();
     $(".listbody").scrollTop = 0;

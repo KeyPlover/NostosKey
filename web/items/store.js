@@ -288,6 +288,8 @@ const vault = (() => {
       const i = {
         id: c.id,
         kind,
+        hasTotp: Boolean(c.login?.totp),
+        hasPasskey: Boolean(c.login?.fido2Credentials?.length),
         custom,
         title: await field(c.name),
         username: await field(c.login?.username),

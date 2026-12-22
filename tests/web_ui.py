@@ -950,6 +950,48 @@ def stock(browser, alice, click_action):
     )
 
 
+def check_health(page, requests):
+    before = len(requests)
+    # Modify only the disposable in-memory preview, then restore its encrypted records.
+    page.evaluate("""() => {
+      const fixture = (id,password,site,extra={}) => ({
+        id, title:"Example "+id, updated:new Date().toISOString(), password, site, ...extra
+      });
+      const shared = "synthetic shared example";
+      const expiry = value => [{type:0, name:"[NK1/date] Expiry", value}];
+      items = [
+        fixture("one",shared,"https://github.com",{custom:expiry("2027-01-31")}),
+        fixture("two",shared,"https://github.com.invalid",{custom:expiry("2027-02-01")}),
+        fixture("three","12345","http://accounts.google.com",{hasTotp:true}),
+        fixture("four","Synthetic unique test 19","https://dropbox.com",{hasPasskey:true}),
+        fixture("five","","",{kind:"note"}),
+      ];
+      reused = passwordGroups(items);
+      shell();
+    }""")
+    assert page.evaluate("""() => {
+      const report = healthReport(items,reused,new Date(2027,0,1));
+      return [...report.findings.expiry];
+    }""") == ["one"]
+    assert page.evaluate("healthReport([],new Map()).score") is None
+    page.locator('aside [data-view="health"]').evaluate("e => e.click()")
+    assert page.locator(".vh-meter strong").inner_text() == "250"
+    for check, count in dict(reused=2, weak=1, passkeys=2, mfa=1, insecure=1).items():
+        assert page.locator(".vh-" + check + " strong").inner_text() == str(count)
+    assert page.locator(".vh-scroll").evaluate("e=>e.scrollWidth<=e.clientWidth")
+    assert "synthetic shared example" not in page.locator("body").inner_html()
+    page.locator('[data-a="muteCheck:mfa"]').click()
+    assert not page.locator(".vh-mfa").count()
+    page.locator('[data-a="restoreChecks"]').click()
+    page.locator('.vh-reused [data-a="nav"]').click()
+    assert page.locator(".item").count() == 2
+    page.locator(".vh-return").click()
+    page.locator(".search input").fill("Example four")
+    assert page.locator(".item").count() == 1
+    assert len(requests) == before
+    page.evaluate("refresh(generation,true)")
+
+
 def preview(browser, base):
     for width in (1360, 390):
         page = browser.new_page(viewport={"width": width, "height": 820})
@@ -959,6 +1001,7 @@ def preview(browser, base):
         page.goto(base)
         page.locator(".item").first.wait_for()
         assert page.locator(".item").count() == 8
+        check_health(page, requests)
         assert page.request.get(base + "api/state").status == 404
         assert page.request.get(base + "items/store.js").status == 404
         assert (
