@@ -1021,7 +1021,9 @@ function openImport(run) {
     const box = Array.from(options.querySelectorAll("input")).find(
       input => input.dataset.record === target.dataset.source,
     );
-    if (!box) return;
+    if (box) focusRecord(box);
+  };
+  function focusRecord(box) {
     if (box.parentElement.hidden) {
       clearFilters();
       updateSelection();
@@ -1029,7 +1031,7 @@ function openImport(run) {
     picker.open = true;
     box.focus();
     box.scrollIntoView({ block: "nearest" });
-  };
+  }
   $("#clear-import-filters").onclick = () => {
     clearFilters();
     updateSelection();
@@ -1214,6 +1216,10 @@ function openImport(run) {
       <p id="confirm-summary">You selected ${chosen.length} of ${pending.length} ready items for ${destination}.
         ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
+      <details id="selected-records"><summary>Review selected records</summary>
+        <p>Choose a record to return to its checkbox. Hidden records appear first. Opening one clears your filters.</p>
+        <ul></ul>
+      </details>
       <p>Saving creates individual items. Stopping later keeps completed saves.</p>
       <div class="actions"><button id="review-selection" class="border">Back to selection</button>
       <button id="save-selection" class="primary">Import ${chosen.length} item${chosen.length === 1 ? "" : "s"}</button></div>
@@ -1228,6 +1234,21 @@ function openImport(run) {
       reviewPage.hidden = false;
       submit.focus();
     };
+    const records = $("#selected-records ul");
+    const selected = Array.from(boxes).filter(box => box.checked);
+    selected.sort((a, b) => Number(b.parentElement.hidden) - Number(a.parentElement.hidden));
+    for (const box of selected) {
+      const row = document.createElement("li");
+      const jump = document.createElement("button");
+      jump.type = "button";
+      jump.textContent = (box.parentElement.hidden ? "Hidden · " : "") + box.parentElement.textContent;
+      jump.onclick = () => {
+        back.click();
+        focusRecord(box);
+      };
+      row.append(jump);
+      records.append(row);
+    }
     back.focus();
     $("#save-selection").onclick = () => {
       if (busy || run !== generation || !back.isConnected) return;

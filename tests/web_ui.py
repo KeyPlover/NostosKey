@@ -804,6 +804,16 @@ def preview(browser, base):
                 page.keyboard.press("Escape")
                 assert page.locator("#import-favorites").is_checked()
                 assert page.locator("#import-options input:checked").count() == 2
+                page.locator(".migration .primary:visible").click()
+                page.locator("#selected-records summary").click()
+                rows = page.locator("#selected-records button")
+                assert rows.count() == 2
+                assert rows.first.inner_text().startswith("Hidden · 2. Demo memo")
+                rows.first.click()
+                assert page.locator("#import-options input").last.evaluate("e => e === document.activeElement")
+                assert page.locator("#import-options input:checked").count() == 2
+                assert not page.locator("#import-favorites").is_checked()
+                page.locator("#import-favorites").check()
                 page.locator("#only-matches").click()
                 page.locator("#import-kind").select_option("note")
                 assert not page.locator("#import-options label:visible").count()
