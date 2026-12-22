@@ -996,6 +996,7 @@ function openImport(run) {
         <option value="username">Username</option>
         <option value="exactUser">Exact username</option>
         <option value="hostname">Exact hostname</option>
+        <option value="custom">Field name</option>
         <option value="tree">Tag and subtags</option>
         <option value="record">File record or range</option>
       </select>
@@ -1184,17 +1185,23 @@ function openImport(run) {
     if (!reuse) reuseGroup.value = "";
     reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
     $("#reuse-scope").hidden = !reuse;
-    const hint = { title: "Filter by item title", username: "Filter by username", exactUser: "Full username, case-sensitive", hostname: "Hostname or website URL", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
+    const hint = { title: "Filter by item title", username: "Filter by username", exactUser: "Full username, case-sensitive", hostname: "Hostname or website URL", custom: "Custom field names only", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
     const count = options.querySelectorAll("input:checked").length;
     const host = scope.value === "hostname" ? websiteHostname(search.value) : "";
     const term = scope.value === "exactUser" ? search.value : search.value.trim().toLowerCase();
+    const fieldTerms = scope.value === "custom" ? term.split(/\s+/) : null;
     const byRecord = scope.value === "record" && !!term;
     const numbers = byRecord ? recordNumbers(term) : null;
     const invalid = byRecord && !numbers;
     search.setAttribute("aria-invalid", String(invalid));
     function matchesTerm(entry, box) {
+      if (fieldTerms) {
+        if (!entry.custom?.length) return false;
+        const names = searchableText(entry, "custom").toLowerCase();
+        return fieldTerms.every(word => names.includes(word));
+      }
       if (scope.value === "exactUser" && term) return exactUsername(entry, term);
       if (!term) return true;
       if (byRecord) {
@@ -1208,7 +1215,7 @@ function openImport(run) {
       return entry.title.toLowerCase().includes(term);
     }
     const filterTag = tagFilter.selectedIndex > 0;
-    const filtered = !!(term || kind.value || filterTag || favorites.checked);
+    const filtered = !!(fieldTerms || term || kind.value || filterTag || favorites.checked);
     let shown = 0, hiddenSelected = 0;
     for (const [index, label] of Array.from(options.children).entries()) {
       const entry = pending[index];

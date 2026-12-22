@@ -411,6 +411,14 @@ def stock(browser, alice, click_action):
             assert not row.is_checked()
             assert "Previous fixture marker" not in frame.locator("dialog").inner_html()
             row.check()
+            frame.locator("#import-scope").select_option("custom")
+            for query in ("Imported hidden marker", "Synthetic label", "Imported note marker"):
+                frame.locator("#import-search").fill(query)
+                assert not frame.locator("#import-options label:visible").count()
+            frame.locator("#import-search").fill("FIELD trial")
+            assert frame.locator("#import-options label:visible").count() == 1
+            assert row.is_checked()
+            frame.locator("#clear-import-filters").click()
             for marker in ("Imported hidden marker", "Migration field", "Synthetic label"):
                 assert marker not in frame.locator("dialog").inner_html()
             frame.locator("#import-coverage summary").click()
@@ -557,6 +565,12 @@ def stock(browser, alice, click_action):
             assert not frame.locator("#hide-import-text").is_checked()
             frame.locator("#hide-import-text").check()
             assert frame.locator("#import-coverage dd").all_inner_texts()[-2:] == ["0", "2"]
+            frame.locator("#import-scope").select_option("custom")
+            frame.locator("#import-search").fill("Masked after transfer")
+            assert not frame.locator("#import-options label:visible").count()
+            frame.locator("#import-search").fill("label")
+            assert frame.locator("#import-options label:visible").count() == 1
+            frame.locator("#clear-import-filters").click()
             frame.locator("#import-kind").select_option("matchRules")
             rule_summary = frame.locator("#import-options label:visible").inner_text()
             assert "Website rules: Base domain, Never, Regular expression" in rule_summary
