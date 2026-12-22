@@ -341,7 +341,13 @@ def stock(browser, alice, click_action):
             frame.locator("#save-selection").click()
             frame.get_by_role("heading", name="Sample login").wait_for(timeout=6000)
             frame.locator('[data-view="imported"]').click()
+            totals = frame.locator("#import-totals")
+            totals.locator("summary").press("Enter")
+            assert "1 verified" in totals.inner_text()
+            assert "2 records · 0 unchecked · 0 matching · 1 unsupported" in totals.inner_text()
+            assert "sample.csv" not in totals.inner_text()
             frame.locator("#import-filter").select_option("similar")
+            assert totals.evaluate("e => e.open")
             assert frame.locator(".item").count() == 1
             frame.locator("#field-filter").select_option("record")
             frame.locator(".search input").fill("1")

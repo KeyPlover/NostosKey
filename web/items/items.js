@@ -234,6 +234,7 @@ function list() {
     group = next;
     return `<h2 class="group">${esc(next)}</h2>`;
   }
+  const totalsOpen = $("#import-totals")?.open;
   $(".listbody").innerHTML =
     items
       .map(
@@ -295,6 +296,14 @@ function list() {
       http: "At least one address uses HTTP. Verify the destination before signing in.",
     }[Object.hasOwn(ruleFilters, importFilter) ? "matchRules" : importFilter] || "Numbers refer to the original file records, excluding the header. Locking clears this list. Your saved items stay in the vault.";
     $(".listbody").insertAdjacentHTML("afterbegin", `<p class="reuse-info">${esc(hint)}</p>`);
+    if (lastImportTotals) {
+      const { total, matching, unsupported, unchecked, verified } = lastImportTotals;
+      $(".listbody").insertAdjacentHTML("afterbegin", `<details class="reuse-info" id="import-totals" ${totalsOpen ? "open" : ""}>
+        <summary>Import summary · ${verified} verified</summary>
+        <p>At import · ${total} record${total === 1 ? "" : "s"} · ${unchecked} unchecked · ${matching} matching · ${unsupported} unsupported.</p>
+        <p>These totals stay the same after edits or filtering. Locking clears this summary.</p>
+      </details>`);
+    }
   }
   if (view === "missing" && items.length)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">An empty password can be intentional. If you imported these items, compare them with your source vault. A new password here will not change the account at the service.</p>');
@@ -366,6 +375,7 @@ function detail(i) {
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
 }
 const lastImport = new Map();
+let lastImportTotals = null;
 let items = [],
   trash = [],
   view = "vault",
@@ -730,6 +740,7 @@ function lock() {
   items = [];
   trash = [];
   lastImport.clear();
+  lastImportTotals = null;
   interruptedImport = null;
   reused.clear();
   relatedAccounts.clear();

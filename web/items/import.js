@@ -1285,6 +1285,7 @@ function openImport(run, focusSamples = false) {
       option.text = pending.length ? label + " · " + count : label;
     }
   }
+  let fileCounts;
   let pending = [],
     revision = 0;
   function filterSkipped() {
@@ -1591,6 +1592,10 @@ function openImport(run, focusSamples = false) {
       $("#tag-choice").hidden = !result.tagChoice || sample;
       historyChoice.hidden = !result.historyRecords?.size;
       pending = result.ready;
+      fileCounts = {
+        total: pending.length + result.duplicates + result.unsupported,
+        matching: result.duplicates, unsupported: result.unsupported,
+      };
       $("#login-tag-choice").hidden = !pending.some(entry => entry.kind === "login");
       privacy.hidden = !pending.some(item => importContents.textField[1](item));
       similar = accountOverlaps(pending, items);
@@ -1852,6 +1857,7 @@ function openImport(run, focusSamples = false) {
   }
   async function saveSelection(chosen, positions) {
     similar.clear();
+    const unchecked = pending.length - chosen.length;
     pending = chosen;
     busy = true;
     input.value = "";
@@ -1874,6 +1880,7 @@ function openImport(run, focusSamples = false) {
     const ids = [];
     let saved = 0;
     lastImport.clear();
+    lastImportTotals = null;
     try {
       for (const entry of pending) {
         if (run !== generation) return;
@@ -1916,6 +1923,7 @@ function openImport(run, focusSamples = false) {
         $(".migration .primary").focus();
         return;
       }
+      lastImportTotals = { ...fileCounts, unchecked, verified };
       closeEditor();
       toast(`Imported and verified ${saved} item${saved === 1 ? "" : "s"} · See Last import`);
     } catch {

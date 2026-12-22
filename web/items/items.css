@@ -902,6 +902,7 @@ aside [data-a="sync:menu"] {
 #edit :is(.undo-generation, .undo-row)[hidden] { display: none }
 #email-tag small { display: block; padding: 0 6px; color: #b6cadd; line-height: 1.5 }
 .detail .matches { margin-top: 16px; font-size: 13px }
+#import-totals summary { cursor: pointer; color: #b6d5ff; padding: 6px 0 }
 .matches summary { cursor: pointer; color: #b6d5ff; padding: 10px 0 }
 .matches > div { max-height: 15rem; overflow: auto }
 .matches button {
