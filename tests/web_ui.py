@@ -658,6 +658,8 @@ def stock(browser, alice, click_action):
             frame.locator("#import-kind").select_option("matchRules")
             rule_summary = frame.locator("#import-options label:visible").inner_text()
             assert "Website rules: Base domain, Never, Regular expression" in rule_summary
+            assert "HTTP pattern: 3" in rule_summary
+            assert "Unencrypted HTTP" not in rule_summary
             assert "pattern.test" not in rule_summary
             frame.locator("#import-scope").select_option("site")
             for query, count in [("SECONDARY.test", 1), ("pattern.test /.*", 1), ("trial", 0)]:
@@ -1615,6 +1617,8 @@ def preview(browser, base):
         page.locator("#import-kind").select_option("login")
         assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
         page.locator("#import-kind").select_option("")
+        http_row = page.locator("#import-options label").filter(has_text="Pick <trial>").inner_text()
+        assert "Unencrypted HTTP: 1" in http_row and "example.test" not in http_row
         for key, expected in [("http", 1), ("short", 1), ("reuse", 0)]:
             page.locator("#import-kind").select_option(key)
             assert page.locator("#import-options label:visible").count() == expected

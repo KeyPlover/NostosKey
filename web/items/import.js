@@ -1781,6 +1781,12 @@ function openImport(run, focusSamples = false, rehearsal = false) {
             `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}${omitHistory ? " · Current password only" : ""}`,
           ),
         );
+        const httpSites = [], httpPatterns = [];
+        websites(entry).forEach((site, index) => {
+          if (plainHttp(site.url)) (site.match === 4 ? httpPatterns : httpSites).push(index + 1);
+        });
+        if (httpSites.length) description.append(" · Unencrypted HTTP: " + httpSites.join(", "));
+        if (httpPatterns.length) description.append(" · HTTP pattern: " + httpPatterns.join(", "));
         const repeats = repeatedSites(websites(entry));
         if (repeats.length) description.append(repeats.some(pair => pair.differentRules)
           ? " · Repeated address with different rules" : " · Repeated address");
