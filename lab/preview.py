@@ -14,6 +14,7 @@ FILES = {
     "/import.js": "items/import.js",
     "/words.js": "items/words.js",
     "/fields.js": "items/fields.js",
+    "/breach.js": "items/breach.js",
     "/health.js": "items/health.js",
     "/items.js": "items/items.js",
     "/register.js": "items/register.js",

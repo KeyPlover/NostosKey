@@ -318,7 +318,7 @@ function list() {
     }
   }
   if (view.startsWith("review:"))
-    $(".listbody").insertAdjacentHTML("afterbegin", `<div class="reuse-info"><button class="vh-return" data-a="nav" data-view="health">${icon("back",15)} Vault Health</button><p>${healthChecks[view.slice(7)][2]}</p></div>`);
+    $(".listbody").insertAdjacentHTML("afterbegin", `<div class="reuse-info"><button class="vh-return" data-a="nav" data-view="health">${icon("back",15)} Vault Health</button><p>${view === "review:breach" ? "Change the matching password at each service, then save the replacement here." : healthChecks[view.slice(7)][2]}</p></div>`);
   if (view === "missing" && items.length)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">An empty password can be intentional. If you imported these items, compare them with your source vault. A new password here will not change the account at the service.</p>');
   if (view === "short")
@@ -360,6 +360,13 @@ function updatedLabel(value) {
   const label = date.toLocaleString("en-US", {dateStyle:"full", timeStyle:"long"});
   return `Last updated <time datetime="${date.toISOString()}">${esc(label)}</time>`;
 }
+function strengthBadge(i) {
+  if (!i?.password || !usesPassword(i)) return "";
+  const match = breach.has(i.id);
+  const band = match ? 0 : healthBand(i.password);
+  const label = match ? "Breach match" : ["Weak","Fair","Good","Strong"][band];
+  return `<span class="strength band-${band}" title="Vault Health estimate">${label}</span>`;
+}
 function detail(i) {
   if (i.deleted)
     return `<div class="content trash-detail">
@@ -372,7 +379,7 @@ function detail(i) {
   (i.custom || []).forEach((f,n) => {
     (extraInfo(f).kind === "otp" ? codes : others).push(extraDetail(f,n));
   });
-  const strength = i.password && usesPassword(i) ? healthBand(i.password) : null;
+
   const field = (title, value, action, extra = "") =>
     `<div class="data between"><div><small>${title}</small><div class="value">${esc(value || "—")}</div></div><div class="actions">${extra}${value ? btn("copy:" + action, "copy", "Copy " + title.toLowerCase()) : ""}</div></div>`;
   return `<div class="detailbar between"><div class="row">${icon("vault", 16)} Personal <span> / </span> ${icon(symbol, 16)} ${label}</div>
@@ -387,7 +394,7 @@ function detail(i) {
  <div class="data between password-line"><div><small>${secret}</small>${i.password
    ? '<div class="value password">••••••••••••</div>'
    : `<div class="value muted">${secret === "Password" ? "No password saved" : "No value saved"}</div>`}</div>
-   ${i.password ? `<div class="actions">${strength === null ? "" : `<span class="strength band-${strength}" title="Vault Health estimate">${["Weak","Fair","Good","Strong"][strength]}</span>`}${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div>` : ""}</div>
+   ${i.password ? `<div class="actions">${strengthBadge(i)}${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div>` : ""}</div>
  ${codes.join("")}</div>`
  }${i.kind === "note" ? codes.join("") : ""}${websites(i).map((site, index) => field(websiteLabel(site, index), site.url, "url-" + index,
    literalHostname(site) ? btn("sameHost:" + index, "search", "Find items on the same hostname as website " + (index + 1)) : "")).join("")}
@@ -652,6 +659,7 @@ function hasHttp(item) {
   return websites(item).some(site => plainHttp(site.url));
 }
 function title() {
+  if (view === "review:breach") return "Breach matches";
   if (view.startsWith("review:")) return healthChecks[view.slice(7)][0];
   if (view === "imported") return "Last import";
   if (view === "trash") return "Trash";
@@ -669,6 +677,7 @@ function title() {
         : view.slice(4);
 }
 function itemsInView() {
+  if (view === "review:breach") return items.filter(i => breach.has(i.id));
   if (view.startsWith("review:")) {
     const ids = healthReport(items,reused).findings[view.slice(7)];
     return items.filter(i => ids.has(i.id));
@@ -779,6 +788,7 @@ function lock() {
   lastImportTotals = null;
   interruptedImport = null;
   mutedChecks.clear();
+  breach.clear();
   reused.clear();
   relatedAccounts.clear();
   selected = null;
@@ -815,6 +825,8 @@ async function refresh(run, showAll = false) {
   trash = next.filter(i => i.deleted);
   items = next.filter(i => !i.deleted);
   reused = passwordGroups(items);
+  if (view === "review:breach") { view = "health"; resetSearch(); selected = null; }
+  breach.refresh();
   groupRelatedAccounts(items);
   shell();
   resetTimer();
@@ -1363,6 +1375,9 @@ document.addEventListener("click", async (e) => {
       return openImport(run, action === "samples");
     }
     if (action === "menu") return $("aside").classList.toggle("open");
+    if (action === "loadBreach") return breach.choose();
+    if (action === "clearBreach") return breach.cancel();
+    if (action === "sortedBreach") return breach.confirm();
     if (action === "copyScore") {
       const {score} = healthReport(items,reused);
       if (score !== null) {
@@ -1476,6 +1491,7 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (action === "showCode") return toggleCode(button);
+    if (action === "draftCode") return await copyDraftCode(button, run);
     if (action === "copyCode") {
       const now = Date.now();
       const code = await rollingCode(item.custom[Number(value)].value, now);

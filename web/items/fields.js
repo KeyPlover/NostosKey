@@ -229,7 +229,13 @@ function addCustomField(f) {
   if (kind === "otp") {
     value.required = true;
     value.oninput = () => value.setCustomValidity(decodeSeed(value.value) ? "" : "Enter a Base32 setup key of 16–128 characters.");
-    row.insertAdjacentHTML("beforeend", "<small>Use the site’s setup key for six digits every 30 seconds (SHA-1). Keep workspace MFA separate.</small>");
+    row.insertAdjacentHTML("beforeend", `<div class="draft-code">
+      <button type="button" class="border" data-a="draftCode">${icon("copy",15)} Copy current code</button>
+      <span role="status">Six digits · 30 seconds · SHA-1</span></div>
+      <small>Use the site’s setup key. Keep workspace MFA separate.</small>`);
+    value.addEventListener("input", () => {
+      row.querySelector('[role="status"]').textContent = "Six digits · 30 seconds · SHA-1";
+    });
   }
   if (kind === "file") {
     value.maxLength = 16384;
@@ -241,4 +247,31 @@ function addCustomField(f) {
   }
   $("#custom-rows").append(row);
   return kind === "file" && !f.value ? row.querySelector("[type=file]") : name.value && !fixed && !value.value ? value : name;
+}
+
+// Read the current draft, never the saved value or the workspace factor.
+async function copyDraftCode(button, run) {
+  const row = button.closest(".custom-row");
+  const input = row.querySelectorAll("input")[1];
+  const status = row.querySelector('[role="status"]');
+  const seed = input.value, now = Date.now();
+  if (!decodeSeed(seed)) {
+    status.textContent = "Enter a valid Base32 setup key.";
+    input.focus();
+    return;
+  }
+  const active = () => generation === run && modal.open && button.isConnected &&
+    !button.form.hidden && !button.closest("[inert]") && !document.hidden && input.value === seed;
+  try {
+    const code = await rollingCode(seed,now);
+    if (!active()) return;
+    if (Math.floor(now/30000) !== Math.floor(Date.now()/30000)) {
+      status.textContent = "Code changed. Copy again.";
+      return;
+    }
+    await navigator.clipboard.writeText(code);
+    if (active()) status.textContent = "Six-digit code copied";
+  } catch {
+    if (active()) status.textContent = "Couldn’t copy. Check clipboard permissions.";
+  }
 }

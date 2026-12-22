@@ -1,5 +1,6 @@
 """Cross-service browser drill. Out-of-band codes enter only through test stdin."""
 
+import hashlib
 import json
 import secrets
 import sys
@@ -301,6 +302,21 @@ def stock(browser, alice, click_action):
             otp.fill("123456")
             assert not otp.evaluate("e => e.checkValidity()")
             otp.fill(seed)
+            # Intercept clipboard writes inside the disposable test frame.
+            otp.evaluate("""e => {
+              window.draftTest = [];
+              Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+                writeText: async value => window.draftTest.push(value)
+              }});
+            }""")
+            click_action(frame, "draftCode")
+            frame.locator(".draft-code").get_by_text("Six-digit code copied").wait_for()
+            assert otp.evaluate("""e => {
+              const copied = window.draftTest;
+              delete navigator.clipboard;
+              delete window.draftTest;
+              return copied.length === 1 && /^[0-9]{6}$/.test(copied[0]);
+            }""")
             attachment = add_extra("file").last
             content = "Test line\n" * 100
             attachment.set_input_files(dict(name="fixture.txt", mimeType="text/plain", buffer=content.encode()))
@@ -991,6 +1007,37 @@ def check_health(page, requests):
         assert page.locator(".vh-" + check + " strong").inner_text() == str(count)
     assert page.locator(".vh-scroll").evaluate("e=>e.scrollWidth<=e.clientWidth")
     assert "synthetic shared example" not in page.locator("body").inner_html()
+    sample = hashlib.sha1(b"synthetic shared example").hexdigest()
+    def load_list(body):
+        page.locator("#breach-file").set_input_files(
+            dict(name="test.txt", mimeType="text/plain", buffer=body.encode())
+        )
+    load_list(sample + ":2\r\n" + "0" * 40 + ":1")
+    page.locator("#breach-check").get_by_text("2 of 4 items matched", exact=False).wait_for()
+    assert sample not in page.content().lower()
+    page.locator('#breach-check [data-a="nav"]').click()
+    assert page.locator(".item").count() == 2
+    page.locator(".vh-return").click()
+    load_list(sample + ":1\ninvalid")
+    page.locator("#breach-check").get_by_text("Not checked", exact=False).wait_for()
+    assert not page.locator('#breach-check [data-a="nav"]').count()
+    load_list("0" * 40)
+    page.locator("#breach-check").get_by_text("0 of 4 items matched", exact=False).wait_for()
+    # Exercise the bounded large-file path with a synthetic sorted Blob.
+    if page.viewport_size["width"] > 800:
+        target = hashlib.sha1(b"Synthetic unique test 19").hexdigest().upper()
+        page.locator("#breach-file").evaluate("""(input, hash) => {
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([("0".repeat(40)+":1\\n").repeat(400000),
+            hash+":2\\n", ("F".repeat(40)+":3\\n").repeat(400000)],"synthetic.txt"));
+          input.files = transfer.files;
+          input.dispatchEvent(new Event("change",{bubbles:true}));
+        }""", target)
+        page.locator('[data-a="sortedBreach"]').click()
+        page.locator("#breach-check").get_by_text("1 of 4 items matched", exact=False).wait_for()
+        assert page.locator(".vh-meter strong").inner_text() == "0"
+    page.locator('[data-a="clearBreach"]').click()
+    assert page.locator(".vh-meter strong").inner_text() == "250"
     page.locator('[data-a="muteCheck:mfa"]').click()
     assert not page.locator(".vh-mfa").count()
     page.locator('[data-a="restoreChecks"]').click()

@@ -1084,3 +1084,18 @@ aside [data-a="sync:menu"] {
   .digits { font-size:16px }
   .code-line { gap:6px }
 }
+#breach-check {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:14px; padding:18px 20px; margin:0 0 16px; border:1px solid #385464;
+  border-radius:14px; background:#192c39; color:#91e4d7
+}
+#breach-check.breach-hit { color:#ffb69e; border-color:#754a41; background:#30272b }
+#breach-check > div:first-child { display:flex; flex:1 1 320px; gap:12px; align-items:flex-start }
+#breach-check svg { flex:none }
+#breach-check h2 { color:#f1f5fb }
+#breach-check p { font-size:13px; margin:4px 0 0; color:#c1d1e0 }
+#breach-check small { display:block; font-size:12px; margin-top:5px }
+.breach-actions,.draft-code { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.breach-actions .primary { background:#83e4d4; color:#102841; font-size:13px; padding:7px 12px; min-height:34px }
+#edit .draft-code { flex-basis:100%; grid-column:1/-1; color:#bfcedc; font-size:12px }
+#edit .draft-code button { min-height:34px; font-size:13px; color:#96efdf; padding:7px 10px; background:#203943; border-color:#345661 }
