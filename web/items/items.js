@@ -103,6 +103,8 @@ const importContents = {
   noSite: ["Logins without websites", item => (item.kind || "login") === "login" && !websites(item).some(site => site.url.trim())],
   loginNotes: ["Logins with notes", item => (item.kind || "login") === "login" && !!item.notes],
   multiline: ["Multiline notes", item => /[\r\n]/.test(item.notes || "")],
+  noOrigin: ["Sites outside web origin search", item =>
+    websites(item).some(site => site.url.trim() && (site.match === 4 || !webOrigin(site.url)))],
   repeatedSite: ["Repeated website addresses", item => repeatedSites(websites(item)).length > 0],
   matchRules: ["Website match rules", item => websites(item).some(site => site.match != null)],
   ...ruleFilters,

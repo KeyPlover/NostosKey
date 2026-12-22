@@ -664,7 +664,7 @@ def stock(browser, alice, click_action):
                 frame.locator("#import-search").fill(query)
                 assert frame.locator("#import-options label:visible").count() == count
             frame.locator("#import-search").fill("")
-            for key in ["rule0", "rule4", "rule5"]:
+            for key in ["rule0", "rule4", "rule5", "noOrigin"]:
                 frame.locator("#import-kind").select_option(key)
                 assert frame.locator("#import-options label:visible").count() == 1
             assert frame.locator('#import-kind option[value="rule1"]').evaluate("o => o.hidden")
@@ -730,7 +730,7 @@ def stock(browser, alice, click_action):
             frame.locator('[data-view="imported"]').click()
             frame.locator("#import-filter").select_option("repeatedSite")
             assert "JSON trial" in frame.locator(".item").inner_text()
-            for key in ["rule0", "rule4", "rule5"]:
+            for key in ["rule0", "rule4", "rule5", "noOrigin"]:
                 frame.locator("#import-filter").select_option(key)
                 assert "JSON trial" in frame.locator(".item").inner_text()
             frame.locator("#import-filter").select_option("matchRules")

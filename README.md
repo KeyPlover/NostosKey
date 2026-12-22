@@ -102,6 +102,8 @@ If matches occur in both the current vault and the export, **Match location** se
 
 **Review repeated addresses.** Choose **Repeated website addresses** before or after import to find identical addresses within one item. The preview flags different match settings. The importer keeps every address, including repeated ones. Check the rules before removing an address.
 
+**Check website search coverage.** In **Choose items** or **Last import**, select **Sites outside web origin search**. A login appears if any nonempty address is a regular expression or lacks a recognized HTTP or HTTPS origin. This includes bare hostnames and app links. Such addresses can be intentional. The filter leaves them unchanged. Use **Website** to search their text.
+
 **Review notes.** Choose **Logins with notes** to find logins with attached text. **Multiline notes** includes both logins and secure notes with line breaks. These filters work in **Choose items** and **Last import**. The preview keeps note text out of the results. Try the KeePassXC sample to compare the two filters.
 
 Use **Selected items** or **Unchecked items** in **Choose items** to audit the selection. Counts cover the full ready list. Combine the selection filter with a website, folder or item filter to narrow the results. Ticking a box moves that record out of the unchecked view. **Clear filters** shows the full list and keeps your choices.
