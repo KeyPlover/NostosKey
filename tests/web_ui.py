@@ -1997,6 +1997,14 @@ def run():
             assert admin.locator("#filter").evaluate("e => e === document.activeElement")
             assert admin.locator("#reset-filters").is_disabled()
             assert admin.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        admin.get_by_role("button", name="Activity for Casey").press("Enter")
+        assert admin.locator("#audit-member").input_value() == "casey"
+        assert admin.locator("#audit-member").evaluate("e => e === document.activeElement")
+        admin.get_by_text("Admin · revoke", exact=False).first.wait_for()
+        assert admin.locator(".page .data:visible").filter(has_text="Casey · approve").count()
+        refresh_filters()
+        assert admin.locator("#audit-member").input_value() == "casey"
+        admin.locator("#reset-filters").click()
         click(admin, "nav:history")
         admin.get_by_text("Admin · revoke", exact=False).first.wait_for()
         for width in [1350, 360]:

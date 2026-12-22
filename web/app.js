@@ -155,6 +155,13 @@ function projectTask() {
   if (!p.reviewed.includes(data.name)) return "Review";
   return can("approve") || can("request-changes") ? "Decide" : "";
 }
+// Subjects also identify roles, policy thresholds and key slots. Only
+// enrollment and revocation encode an affected member in this snapshot.
+function involvesMember(event, name) {
+  return event.actor === name ||
+    (event.action === "revoke" && event.subject === name) ||
+    (event.action === "enroll" && event.subject?.startsWith(name + "/"));
+}
 function shell(previousFilters = null) {
   if (!data) return;
   if (
@@ -189,6 +196,11 @@ function shell(previousFilters = null) {
     const revision = $("#audit-revision");
     const actor = $("#audit-actor");
     const subject = $("#audit-subject");
+    const involving = $("#audit-member");
+    if (involving) {
+      for (const { member } of data.members)
+        involving.append(new Option(cap(member), member));
+    }
     const action = $("#audit-action");
     if (revision) {
       const actors = new Set(data.audit.map(event => event.actor));
@@ -211,7 +223,7 @@ function shell(previousFilters = null) {
         role.append(new Option(cap(team), team));
     }
     const reset = $("#reset-filters");
-    const controls = [filter, revision, outcome, actor, subject, action, role, access].filter(Boolean);
+    const controls = [filter, revision, outcome, actor, subject, involving, action, role, access].filter(Boolean);
     if (previousFilters) {
       for (const control of controls) {
         const old = previousFilters.querySelector("#" + control.id);
@@ -240,6 +252,7 @@ function shell(previousFilters = null) {
         row.hidden = !terms.every(term => text.includes(term)) ||
           Boolean(role?.value && member.team !== role.value) ||
           Boolean(access?.value && memberAccess(member) !== access.value) ||
+          Boolean(involving?.value && !involvesMember(event, involving.value)) ||
           Boolean(actor?.value && event.actor !== actor.value) ||
           Boolean(subject?.value && (event.subject ? ":" + event.subject : "none") !== subject.value) ||
           Boolean(action?.value && event.action !== action.value) ||
@@ -481,11 +494,15 @@ function page() {
             cap(m.member),
             cap(m.team) + (m.expires == null || m.revoked ? "" :
               (m.expired ? " · Expired " : " · Expires ") + new Date(m.expires * 1000).toLocaleString()),
-            m.revoked
+            '<div class="row wrap member-actions">' +
+            (data.audit
+              ? `<button class="border" data-a="memberAudit:${esc(m.member)}" aria-label="Activity for ${esc(cap(m.member))}">Activity</button>`
+              : "") +
+            (m.revoked
               ? '<span class="muted">Revoked</span>'
               : can("revoke") && !["admins", "owners"].includes(m.team)
                 ? actionButton("revoke:" + m.member, "Revoke", "border danger")
-                : m.expired ? '<span class="muted">Expired</span>' : '<span class="pill">Active</span>',
+                : m.expired ? '<span class="muted">Expired</span>' : '<span class="pill">Active</span>') + "</div>",
           ),
         )
         .join("") +
@@ -495,10 +512,11 @@ function page() {
     return (
       heading(
         "Audit log",
-        "Newest first. Actor shows who acted. Subject shows the affected account or setting when recorded.",
+        "Newest first. Actor shows who acted. Subject can identify an account, role, policy or key.",
       ) +
       filter("Search events, people or revisions") +
       '<div class="row wrap directory-filters"><label class="inline">Revision <select id="audit-revision"><option value="">All events</option><option value="none">No revision</option></select></label>' +
+      (data.members ? '<label class="inline">Involving <select id="audit-member" title="Actions by this member, plus their enrollment and revocation"><option value="">All members</option></select></label>' : "") +
       '<label class="inline">Actor <select id="audit-actor"><option value="">All actors</option></select></label>' +
       '<label class="inline">Subject <select id="audit-subject"><option value="">All subjects</option><option value="none">No subject</option></select></label>' +
       '<label class="inline">Action <select id="audit-action"><option value="">All actions</option></select></label>' +
@@ -871,6 +889,15 @@ document.addEventListener("click", async (e) => {
     if (window.studio && ["invite", "create"].includes(a))
       return window.studio.form(a);
     if (a === "editProject") return openForm(false);
+    if (a === "memberAudit" && data.audit && data.members?.some(m => m.member === v)) {
+      view = "history";
+      shell();
+      const member = $("#audit-member");
+      member.value = v;
+      member.onchange();
+      member.focus();
+      return;
+    }
     if (a === "revisionAudit" && data.audit && data.project) {
       view = "history";
       shell();

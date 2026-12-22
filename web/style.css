@@ -1855,3 +1855,7 @@ textarea {
 .desk #projectForm[hidden] { display: none }
 .desk #discard-preview p { margin: 14px 0; color: #c2d8e6 }
 .desk #discard-preview .primary { background: #83e4d4; color: #102841 }
+
+@media (max-width: 520px) {
+  .desk .member-actions { width: 100%; justify-content: space-between }
+}
