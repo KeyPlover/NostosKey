@@ -102,6 +102,10 @@ If an edit, favorite change, move to trash or restore succeeds but the next read
 
 The copy button beside a login field or note writes its value to the system clipboard and masks any revealed secrets. Entries without a saved password have no password copy or reveal controls. A blocked write shows an error. The vault never reads or automatically clears your clipboard. Clipboard history and sync can retain copies after you lock the vault, so use invented values only.
 
+### Suggest a username
+
+In a login editor, choose **Suggest** beside Username. The browser combines two short words from the bundled list with three digits. It sends no availability check to the website. Use **Undo username suggestion** to restore your original username after one or more suggestions. Typing in the field or closing the editor ends this undo opportunity. Password generation has a separate undo. Saving the item does not register or rename an account on the website.
+
 ### Generate a password for a site's rules
 
 Expand **Password options** in the login, email or Wi-Fi editor. Set a length from 16 to 128 and enter only the ASCII punctuation the site accepts in **Allowed symbols**. Repeating a symbol does not increase its chance of selection. Turn off **Symbols** for a letters-and-digits policy. Both letter cases and every enabled group are required. Changing options leaves the password untouched until you choose **Generate**. Options reset when the editor closes.

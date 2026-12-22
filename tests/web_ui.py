@@ -216,6 +216,10 @@ def stock(browser, alice, click_action):
             click_action(frame, "new")
             click_action(frame, "pick:login")
             frame.locator("#title").fill("Studio desk")
+            click_action(frame, "generateUser")
+            suggestion = frame.locator("#username").input_value()
+            assert suggestion[:-3].isalpha() and suggestion[-3:].isdigit()
+            assert 9 <= len(suggestion) <= 19
             click_action(frame, "addField:0")
             click_action(frame, "addField:1")
             custom = frame.locator(".custom-row input")
@@ -239,6 +243,7 @@ def stock(browser, alice, click_action):
             frame.locator("#unlock button").click()
             frame.get_by_role("heading", name="Studio desk").wait_for(timeout=7000)
             assert frame.locator(".item").count() == 2
+            assert frame.locator(".detail .value").first.inner_text() == suggestion
             assert "Synthetic hidden marker" not in frame.locator("body").inner_html()
             search = frame.locator(".search input")
             search.fill("Private label")
@@ -696,6 +701,19 @@ def preview(browser, base):
         page.locator(".item").click()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.locator('[data-a="editItem"]').click()
+        username = page.locator("#username")
+        original_user = username.input_value()
+        before_suggestion = len(requests)
+        suggest = page.get_by_role("button", name="Suggest username")
+        suggest.click()
+        suggest.click()
+        assert username.input_value() != original_user
+        page.locator("#undo-user").click()
+        assert username.input_value() == original_user
+        suggest.click()
+        username.fill(original_user)
+        assert page.locator("#undo-user").is_hidden()
+        assert len(requests) == before_suggestion
         old = page.locator("#password").input_value()
         page.locator('[data-a="generate"]').click()
         generated = page.locator("#password").input_value()

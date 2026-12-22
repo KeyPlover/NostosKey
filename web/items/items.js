@@ -303,21 +303,27 @@ function generate(length = 24, numbers = true, symbols = true, avoid = true, all
       return candidate;
   }
 }
+// Reject the incomplete final interval so each choice is equally likely.
+function randomIndex(size) {
+  if (!Number.isInteger(size) || size < 1 || size > 65536) throw Error();
+  const draw = new Uint16Array(1);
+  const limit = 65536 - (65536 % size);
+  do { crypto.getRandomValues(draw); } while (draw[0] >= limit);
+  return draw[0] % size;
+}
+function generateUsername() {
+  const words = phraseWords.filter(word => /^[a-z]{3,8}$/.test(word));
+  const word = () => words[randomIndex(words.length)];
+  return word() + word() + String(randomIndex(1000)).padStart(3, "0");
+}
 function generatePhrase(count, separator, capitalize, addDigit) {
   if (!Number.isInteger(count) || count < 6 || count > 12 ||
       ![".", "_", " "].includes(separator) || phraseWords.length !== 7776) throw Error();
-  // Reject the incomplete final interval for each choice.
-  const draw = new Uint16Array(1);
-  function pick(size) {
-    const limit = 65536 - (65536 % size);
-    do { crypto.getRandomValues(draw); } while (draw[0] >= limit);
-    return draw[0] % size;
-  }
   const words = Array.from({ length: count }, () => {
-    const word = phraseWords[pick(phraseWords.length)];
+    const word = phraseWords[randomIndex(phraseWords.length)];
     return capitalize ? word[0].toUpperCase() + word.slice(1) : word;
   });
-  if (addDigit) words[pick(count)] += String(pick(10));
+  if (addDigit) words[randomIndex(count)] += String(randomIndex(10));
   return words.join(separator);
 }
 function generatorOptions() {
@@ -345,8 +351,7 @@ function generatorOptions() {
 }
 // Keep only the pre-generation value on this editor's undo handler.
 // Manual input invalidates it, and closing the editor drops the controls.
-function offerPasswordUndo(input) {
-  const undo = $(".undo-generation");
+function offerGenerationUndo(input, undo) {
   if (!undo.hidden) return;
   const previous = input.value;
   const clear = () => {
@@ -362,7 +367,7 @@ function offerPasswordUndo(input) {
     input.value = previous;
     clear();
     input.focus();
-    toast("Previous password restored");
+    toast(input.id === "username" ? "Previous username restored" : "Previous password restored");
   };
 }
 function toast(message) {
@@ -748,10 +753,15 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
       kind === "note"
         ? ""
         : `<div class="entry-group">
-    ${field("username", user, 180, kind === "login" ? "Email or username" : user)}
+    ${kind === "login"
+      ? `<div class="entry secret-entry">${icon("user", 17)}
+        <div><label for="username">Username</label><input id="username" name="username" maxlength="180" spellcheck="false" placeholder="Email or username" value="${esc(i?.username || "")}"></div>
+        <button type="button" class="generate" data-a="generateUser" aria-label="Suggest username" title="Suggest a random username">${icon("refresh", 14)} Suggest</button></div>`
+      : field("username", user, 180, user)}
     <div class="entry secret-entry">${icon("lock", 17)}<div><label for="password">${secret}</label><input id="password" type="password" name="password" placeholder="Enter ${secret.toLowerCase()}" autocomplete="new-password" maxlength="256"></div>
     <button type="button" class="icon" aria-label="Show password" data-a="show">${icon("eye")}</button>
     ${["login", "wifi", "email"].includes(kind) ? `<button type="button" class="generate" data-a="generate">${icon("refresh", 14)} Generate</button>` : ""}</div></div>
+    ${kind === "login" ? '<button type="button" class="undo-row" id="undo-user" hidden>Undo username suggestion</button>' : ""}
     ${["login", "wifi", "email"].includes(kind) ? generatorOptions() : ""}
     ${kind === "wifi" ? "" : websiteEditor(i, site)}`
     }
@@ -1115,6 +1125,16 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (action === "removeSite") return removeDraftRow(button.closest(".website-row"), "site");
+    if (action === "generateUser") {
+      const input = $("#username");
+      const next = generateUsername();
+      offerGenerationUndo(input, $("#undo-user"));
+      input.value = next;
+      $("#edit").dataset.dirty = "true";
+      conceal();
+      toast("Username suggested. Availability hasn’t been checked.");
+      return;
+    }
     if (action === "generate") {
       const allowed = $("#allowed-symbols");
       const phrase = $("#generator-mode").value === "phrase";
@@ -1130,7 +1150,7 @@ document.addEventListener("click", async (e) => {
         $("#size").valueAsNumber, $("#numbers").checked,
         $("#symbols").checked, $("#avoid").checked, allowed.value,
       );
-      offerPasswordUndo($("#password"));
+      offerGenerationUndo($("#password"), $(".undo-generation"));
       $("#password").value = password;
       $("#edit").dataset.dirty = "true";
       toast("New password generated");
