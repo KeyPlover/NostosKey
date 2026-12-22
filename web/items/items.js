@@ -882,7 +882,7 @@ function appendTag(value = "") {
   row.innerHTML = `${icon("tag",17)}<label>Additional tag<input maxlength="40" list="tag-options" spellcheck="false"></label>
     <button class="icon" type="button" aria-label="Remove tag" data-a="removeTag">${icon("close",16)}</button>`;
   const input = row.querySelector("input");
-  input.value = value;
+  input.defaultValue = value;
   $("#extra-tags").append(row);
   return input;
 }
@@ -928,7 +928,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     <div class="custom-actions"><button type="button" data-a="addField:0">${icon("plus",14)} Text field</button>
     <button type="button" data-a="addField:1">${icon("plus",14)} Hidden field</button></div>
     <button class="undo-row" type="button" id="undo-field" hidden>Undo field removal</button>
-    <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…">${esc(i?.notes)}</textarea></div>
+    <div class="entry entry-notes">${icon("note", 17)}<label for="notes">${kind === "note" ? "Secure note" : "Notes"}</label><textarea id="notes" name="notes" maxlength="2000" spellcheck="false" placeholder="Add notes about this item…"></textarea></div>
     ${field("tag", "Tag", 40, tagOptions.length ? "Choose or create a tag" : "Add a tag", i?.tag ?? (view.startsWith("tag:") ? title() : ""))}
     <div id="extra-tags"></div>
     <button type="button" data-a="addTag">${icon("plus",14)} Add another tag</button>
@@ -937,6 +937,8 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
     ${i ? '<button type="button" class="danger" data-a="delete">Move to trash</button>' : ""}
     <p class="error" role="alert"></p></div>
     <div class="edit-foot"><span>${icon("vault", 16)} Personal vault</span><button type="button" class="icon" data-a="cancel">Cancel</button><button class="primary">Save</button></div></form>`;
+  // Parsing textarea markup would drop the first newline of an imported note.
+  $("#notes").value = i?.notes ?? "";
   for (const tag of i?.tags?.slice(1) || []) appendTag(tag);
   for (const field of i?.custom || []) addCustomField(field);
   modal.dataset.id = i?.id || "";
@@ -1046,8 +1048,13 @@ document.addEventListener("submit", async (e) => {
       }
     } else {
       const original = items.find(i => i.id === modal.dataset.id);
+      // Browsers normalize textarea line breaks. Retain the source text when
+      // the visible content is unchanged, including mixed CRLF and LF.
+      if (original?.notes && fields.notes === original.notes.replace(/\r\n?/g, "\n"))
+        fields.notes = original.notes;
       fields.tags = [...new Set(Array.from(form.querySelectorAll("#tag, #extra-tags input"),
-        input => input.value.trim()).filter(Boolean))];
+        input => original && input.value === input.defaultValue
+          ? input.value : input.value.trim()).filter(Boolean))];
       fields.tag = fields.tags[0] || "";
       fields.custom = [];
       for (const row of form.querySelectorAll(".custom-row")) {
@@ -1074,8 +1081,8 @@ document.addEventListener("submit", async (e) => {
         }
         fields.site = fields.sites[0]?.url || "";
       }
-      fields.title = fields.title.trim();
-      if (!fields.title) {
+      if (fields.title !== original?.title) fields.title = fields.title.trim();
+      if (!fields.title.trim()) {
         form.querySelector(".error").textContent =
           "Enter a title for this item.";
         $("#title").focus();

@@ -527,8 +527,8 @@ def stock(browser, alice, click_action):
             click_action(frame, "import")
             private["items"] = [{
                 "categoryUuid": "003", "state": "active", "favIndex": 1,
-                "overview": {"title": "Private text note", "tags": ["Demo", "Work/Test"]},
-                "details": {"notesPlain": "Imported note marker\nMigration line two"},
+                "overview": {"title": " Private text note ", "tags": [" Demo ", "Work/Test "]},
+                "details": {"notesPlain": "\r\nImported note marker\rMigration line two"},
             }]
             frame.locator("#csv").set_input_files({
                 "name": "export.data", "mimeType": "application/octet-stream",
@@ -539,7 +539,11 @@ def stock(browser, alice, click_action):
             assert "Imported note marker" not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
             frame.get_by_role("heading", name="Private text note").wait_for(timeout=6000)
-            assert frame.locator(".note").inner_text() == "Imported note marker\nMigration line two"
+            assert frame.locator(".note").text_content() == "\nImported note marker\nMigration line two"
+            click_action(frame, "editItem")
+            assert frame.locator("#notes").input_value() == "\nImported note marker\nMigration line two"
+            frame.locator("#edit .primary").click()
+            frame.get_by_role("heading", name="Private text note").wait_for(timeout=6000)
             assert frame.locator(".item-tags .pill").count() == 2
             click_action(frame, "import")
             private["items"][0]["overview"]["tags"].reverse()
