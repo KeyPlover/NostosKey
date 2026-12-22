@@ -1324,6 +1324,27 @@ def preview(browser, base):
         assert "Group 2" not in page.locator("#import-options").inner_text()
         assert page.locator("#reuse-group").is_hidden()
         page.locator("#csv").set_input_files({
+            "name": "restricted.json", "mimeType": "application/json",
+            "buffer": json.dumps({"encrypted": False, "folders": [], "items": [
+                {"type": 1, "name": "Restricted", "login": {}, **extra} for extra in [
+                    {"organizationId": "demo"}, {"collectionIds": ["demo"]},
+                    {"deletedDate": "demo"}, {"reprompt": 1}, {"login": {"totp": "demo"}},
+                    {"login": {"fido2Credentials": [{}]}},
+                    {"login": {"totp": "demo", "fido2Credentials": [{}]}},
+                ]
+            ]}).encode(),
+        })
+        page.get_by_text("Review skipped records", exact=True).click()
+        for label, numbers in [
+            ("Shared entry", [1, 2]), ("Deleted entry", [3]),
+            ("Requires password confirmation", [4]), ("Contains a one-time code", [5]),
+            ("Contains a passkey", [6]), ("Contains a one-time code and passkey", [7]),
+        ]:
+            page.locator("#skip-filter").select_option(label=f"{label} · {len(numbers)}")
+            assert page.locator(".migration li:visible").evaluate_all(
+                "rows => rows.map(row => Number(row.dataset.record))") == numbers
+        assert page.locator(".migration .primary").is_disabled()
+        page.locator("#csv").set_input_files({
             "name": "locations.json", "mimeType": "application/json",
             "buffer": json.dumps({"encrypted": False, "folders": [], "items": [
                 {"type": 1, "name": "Fieldwork", "login": {

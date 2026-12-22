@@ -413,17 +413,22 @@ function jsonItems(text, existing, currentOnly) {
       continue;
     }
     const login = note ? {} : payload;
-    if (
-      record.organizationId ||
-      record.collectionIds?.length ||
-      record.deletedDate ||
-      (record.reprompt != null && record.reprompt !== 0)
-    ) {
-      skip("Shared, deleted or restricted entry");
+    if (record.organizationId || record.collectionIds?.length) {
+      skip("Shared entry");
       continue;
     }
-    if (login.totp || login.fido2Credentials?.length) {
-      skip("Contains a one-time code or passkey");
+    if (record.deletedDate) {
+      skip("Deleted entry");
+      continue;
+    }
+    if (record.reprompt != null && record.reprompt !== 0) {
+      skip("Requires password confirmation");
+      continue;
+    }
+    const passkey = login.fido2Credentials?.length;
+    if (login.totp || passkey) {
+      skip(login.totp && passkey ? "Contains a one-time code and passkey"
+        : passkey ? "Contains a passkey" : "Contains a one-time code");
       continue;
     }
     const history = record.passwordHistory;
