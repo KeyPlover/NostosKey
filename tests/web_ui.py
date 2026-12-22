@@ -319,11 +319,23 @@ def stock(browser, alice, click_action):
             frame.locator("#similar-warning").wait_for(timeout=5000)
             frame.locator("#save-selection").click()
             frame.get_by_role("heading", name="Sample login").wait_for(timeout=6000)
+            frame.locator('[data-view="imported"]').click()
+            frame.locator("#import-filter").select_option("similar")
+            assert frame.locator(".item").count() == 1
+            related = frame.locator('[data-view="similar"]')
+            assert related.locator(".count").inner_text() == "2"
+            related.click()
+            assert frame.locator(".item").count() == 2
+            assert frame.locator(".group").count() == 1
+            frame.locator(".item").filter(has_text="Sample login").click()
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")
             click_action(frame, "delete")
             click_action(frame, "confirmDelete")
+            frame.get_by_text("No saved accounts share", exact=False).wait_for(timeout=6000)
+            assert related.locator(".count").inner_text() == "0"
+            frame.locator('[data-view="vault"]').click()
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             click_action(frame, "import")
             frame.locator("#csv").set_input_files({

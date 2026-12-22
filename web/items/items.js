@@ -84,7 +84,10 @@ const importChecks = {
   missing: ["No password", missingPassword],
   http: ["HTTP website", hasHttp],
 };
-const importFilters = { ...importChecks, ...importContents };
+const importFilters = {
+  ...importChecks, ...importContents,
+  similar: ["Similar logins", item => relatedAccounts.has(item.id)],
+};
 function resetSearch() {
   query = fieldFilter = typeFilter = importFilter = "";
 }
@@ -139,13 +142,14 @@ function list() {
   items.sort((a, b) => direction * (byTitle
     ? a.title.localeCompare(b.title)
     : Date.parse(a.updated) - Date.parse(b.updated)));
-  if (view === "reuse") items.sort((a,b) => reused.get(a.id) - reused.get(b.id));
+  const grouping = view === "reuse" ? reused : view === "similar" ? relatedAccounts : null;
+  if (grouping) items.sort((a, b) => grouping.get(a.id) - grouping.get(b.id));
   const current = items.find((i) => i.id === selected) || items[0];
   selected = current?.id;
   $(".listtop h1").textContent = title();
   let group;
   function heading(i) {
-    const next = view === "reuse" ? "Group " + reused.get(i.id) : byTitle
+    const next = grouping ? (view === "reuse" ? "Group " : "Username ") + grouping.get(i.id) : byTitle
       ? Array.from(i.title)[0]?.toUpperCase()
       : new Date(i.updated).toLocaleDateString("en-US", {
           month: "long",
@@ -170,6 +174,8 @@ function list() {
       ? '<p class="empty">No saved passwords under 16 characters in these categories.</p>'
       : view === "http" && !active
       ? '<p class="empty">No saved addresses start with http://.</p>'
+      : view === "similar" && !relatedAccounts.size
+      ? '<p class="empty">No saved accounts share both a username and a website hostname.</p>'
       : view === "reuse" && !reused.size
       ? '<p class="empty">No repeated passwords found in logins, email accounts or Wi-Fi networks.</p>'
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
@@ -183,6 +189,7 @@ function list() {
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Search saved regular expressions as plain text. Patterns never run here.</p>');
   if (view === "imported") {
     const hint = {
+      similar: "Open Similar logins to compare these entries with the rest of the vault.",
       multiSite: "Compare website order and matching rules with your source.",
       multiTag: "Check each tag, including nested paths.",
       textField: "Check the labels and values of visible custom fields.",
@@ -200,6 +207,8 @@ function list() {
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Saved login, email and Wi-Fi passwords under 16 characters. Length alone cannot establish strength. Change passwords at the service before updating the vault.</p>');
   if (view === "http" && items.length)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">These items include a plain HTTP address. Verify the correct HTTPS address before signing in. No websites were contacted.</p>');
+  if (view === "similar" && items.length)
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Grouped by exact username. Each login shares at least one hostname with another entry. Accounts on different paths may be separate. Compare them before making changes.</p>');
   if (view === "reuse" && items.length)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Each group shares one password. Change it with each service first, then update the saved item. Checked in this browser only.</p>');
   $(".detail").innerHTML =
@@ -422,6 +431,17 @@ function passwordGroups(entries) {
   return result;
 }
 let reused = new Map();
+// Keep only IDs and temporary group numbers. The same username can occur
+// across multiple pairs of matching hosts, so group by account name.
+const relatedAccounts = new Map();
+function groupRelatedAccounts(entries) {
+  relatedAccounts.clear();
+  const names = new Map();
+  for (const entry of accountOverlaps(entries, []).keys()) {
+    if (!names.has(entry.username)) names.set(entry.username, names.size + 1);
+    relatedAccounts.set(entry.id, names.get(entry.username));
+  }
+}
 // A length filter for migration review, not a password strength estimate.
 function shortPassword(i) {
   return usesPassword(i) && Boolean(i.password) && Array.from(i.password).length < 16;
@@ -438,6 +458,7 @@ function title() {
   if (view === "missing") return "No saved password";
   if (view === "short") return "Under 16 characters";
   if (view === "http") return "HTTP websites";
+  if (view === "similar") return "Similar logins";
   if (view === "reuse") return "Reused passwords";
   return view === "vault"
     ? "All items"
@@ -453,6 +474,7 @@ function itemsInView() {
   if (view === "missing") return items.filter(missingPassword);
   if (view === "short") return items.filter(shortPassword);
   if (view === "http") return items.filter(hasHttp);
+  if (view === "similar") return items.filter(i => relatedAccounts.has(i.id));
   if (view === "reuse") return items.filter(i => reused.has(i.id));
   return items.filter(
     (i) =>
@@ -482,6 +504,7 @@ function shell() {
   ${nav("trash", "history", "Trash", trash.length)}
   <button data-a="sync:menu">${icon("refresh")}Refresh items</button>
   <p class="navlabel">Security</p>
+  ${nav("similar", "user", "Similar logins", relatedAccounts.size)}
   ${nav("reuse", "shield", "Reused passwords", reused.size)}
   ${nav("short", "key", "Short passwords", items.filter(shortPassword).length)}
   ${nav("missing", "key", "No password", items.filter(missingPassword).length)}
@@ -544,6 +567,7 @@ function lock() {
   lastImport.clear();
   interruptedImport = null;
   reused.clear();
+  relatedAccounts.clear();
   selected = null;
   view = "vault";
   account = "";
@@ -576,6 +600,7 @@ async function refresh(run, showAll = false) {
   trash = next.filter(i => i.deleted);
   items = next.filter(i => !i.deleted);
   reused = passwordGroups(items);
+  groupRelatedAccounts(items);
   shell();
   resetTimer();
 }
