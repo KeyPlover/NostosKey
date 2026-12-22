@@ -1750,6 +1750,9 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       fileCounts = {
         total: pending.length + result.duplicates + result.unsupported,
         matching: result.duplicates, unsupported: result.unsupported,
+        // Keep only file positions, never the source entries or match targets.
+        matchingRanges: recordRanges(result.skipped.filter(row => row.matching).map(row => row.record)),
+        unsupportedRanges: recordRanges(result.skipped.filter(row => !row.matching).map(row => row.record)),
       };
       $("#login-tag-choice").hidden = !pending.some(entry => entry.kind === "login");
       privacy.hidden = !pending.some(item => importContents.textField[1](item));
@@ -2033,6 +2036,9 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     similar.clear();
     repeatedTitles.clear();
     const unchecked = pending.length - chosen.length;
+    const uncheckedRanges = recordRanges(Array.from(
+      options.querySelectorAll("input:not(:checked)"), box => Number(box.dataset.record),
+    ));
     pending = chosen;
     busy = true;
     input.value = "";
@@ -2098,7 +2104,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
         $(".migration .primary").focus();
         return;
       }
-      lastImportTotals = { ...fileCounts, unchecked, verified };
+      lastImportTotals = { ...fileCounts, unchecked, uncheckedRanges, verified };
       closeEditor();
       toast(`Imported and verified ${saved} item${saved === 1 ? "" : "s"} · See Last import`);
     } catch {

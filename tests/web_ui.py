@@ -354,6 +354,8 @@ def stock(browser, alice, click_action):
             totals = frame.locator("#import-totals")
             totals.locator("summary").press("Enter")
             assert "Saved file records · 2" in totals.inner_text()
+            assert "Unsupported file records · 1" in totals.inner_text()
+            assert "Unchecked file records" not in totals.inner_text()
             assert "1 verified" in totals.inner_text()
             assert "2 records · 0 unchecked · 0 matching · 1 unsupported" in totals.inner_text()
             assert "sample.csv" not in totals.inner_text()
@@ -1988,6 +1990,11 @@ def preview(browser, base):
         page.locator("#save-selection").click()
         page.locator("dialog").wait_for(state="hidden")
         assert page.locator(".item").count() == 18
+        if width < 600:
+            page.locator('header [data-a="menu"]').click()
+        page.locator('[data-view="imported"]').click()
+        page.locator("#import-totals summary").click()
+        assert "Unchecked file records · 11–13" in page.locator("#import-totals").inner_text()
         # Hold a single synthetic write in flight while requesting a stop.
         page.reload()
         page.locator(".item").first.wait_for()

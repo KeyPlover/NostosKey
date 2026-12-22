@@ -303,10 +303,14 @@ function list() {
     $(".listbody").insertAdjacentHTML("afterbegin", `<p class="reuse-info">${esc(hint)}</p>`);
     if (lastImportTotals) {
       const { total, matching, unsupported, unchecked, verified } = lastImportTotals;
+      const { uncheckedRanges, matchingRanges, unsupportedRanges } = lastImportTotals;
       $(".listbody").insertAdjacentHTML("afterbegin", `<details class="reuse-info" id="import-totals" ${totalsOpen ? "open" : ""}>
         <summary>Import summary · ${verified} verified</summary>
         <p>At import · ${total} record${total === 1 ? "" : "s"} · ${unchecked} unchecked · ${matching} matching · ${unsupported} unsupported.</p>
         <p>Saved file records · ${esc(recordRanges([...lastImport.values()]))}</p>
+        ${unchecked ? `<p>Unchecked file records · ${esc(uncheckedRanges)}</p>` : ""}
+        ${matching ? `<p>Matching file records · ${esc(matchingRanges)}</p>` : ""}
+        ${unsupported ? `<p>Unsupported file records · ${esc(unsupportedRanges)}</p>` : ""}
         <p>These totals stay the same after edits or filtering. Locking clears this summary.</p>
       </details>`);
     }
