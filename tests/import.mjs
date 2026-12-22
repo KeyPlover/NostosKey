@@ -589,3 +589,26 @@ test("recovery guidance uses original positions and keeps gaps", () => {
   assert.equal(count, 1);
   assert.deepEqual(mismatches, [0, 2]);
 });
+
+test("1Password standalone passwords become logins without an invented username", () => {
+  const item = demoLogin();
+  item.categoryUuid = "005";
+  item.details.loginFields = [];
+  item.details.password = " synthetic example ";
+  const read = (row, current = false) => parse(privateExport([row]), [], "", current);
+  const [entry] = read(item).ready;
+  assert.equal(entry.kind, "login");
+  assert.equal(entry.username, "");
+  assert.equal(entry.password, item.details.password);
+  assert.equal(entry.sites.length, 2);
+  assert.equal(parse(privateExport([item]), [entry]).duplicates, 1);
+  for (const fields of [
+    { password: "" }, { password: null }, { password: "a\nb" },
+    { loginFields: demoLogin().details.loginFields }, { loginFields: "invalid" },
+    { documentAttributes: { fileName: "test" } },
+  ]) assert.equal(read({ ...item, details: { ...item.details, ...fields } }).unsupported, 1);
+  item.details.passwordHistory = [{ value: "former example", time: 1600000000 }];
+  assert.equal(read(item).ready.length, 0);
+  assert.equal(read(item, true).ready[0].password, item.details.password);
+  assert.doesNotMatch(JSON.stringify(read(item, true)), /former example/);
+});

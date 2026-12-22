@@ -210,9 +210,16 @@ function onePasswordItems(data, existing, currentOnly) {
     const info = record?.overview;
     const details = record?.details;
     const note = record?.categoryUuid === "003";
-    if ((!note && record?.categoryUuid !== "001") || record.state !== "active" ||
-        !info || !details || (!note && !Array.isArray(details.loginFields))) {
-      skip("Expected an active login or secure note");
+    const standalone = record?.categoryUuid === "005";
+    const login = record?.categoryUuid === "001";
+    if ((!note && !standalone && !login) || record.state !== "active" ||
+        !info || !details || (login && !Array.isArray(details.loginFields))) {
+      skip("Expected an active login, password or secure note");
+      continue;
+    }
+    if (standalone && (typeof details.password !== "string" || !details.password ||
+        (details.loginFields != null && (!Array.isArray(details.loginFields) || details.loginFields.length)))) {
+      skip("Missing password or conflicting form fields");
       continue;
     }
     if (note && (hasImportExtras(details, ["notesPlain"]) ||
@@ -224,7 +231,7 @@ function onePasswordItems(data, existing, currentOnly) {
     if (hasImportExtras(record, ["uuid", "favIndex", "createdAt", "updatedAt",
           "state", "categoryUuid", "overview", "details"]) ||
         hasImportExtras(info, ["title", "subtitle", "url", "urls", "tags", "ps", "pbe", "pgrng"]) ||
-        hasImportExtras(details, ["loginFields", "notesPlain", "passwordHistory", "sections"])) {
+        hasImportExtras(details, [standalone ? "password" : "loginFields", "notesPlain", "passwordHistory", "sections"])) {
       skip("Contains attachments or other unsupported data");
       continue;
     }
@@ -240,12 +247,13 @@ function onePasswordItems(data, existing, currentOnly) {
         break;
       fields.set(key, field.value);
     }
-    if (!note && (!fields.size || fields.size !== details.loginFields.length)) {
+    if (login && (!fields.size || fields.size !== details.loginFields.length)) {
       skip("Ambiguous or unsupported form fields");
       continue;
     }
     const title = info.title, notes = details.notesPlain ?? "";
-    const username = fields.get("username") ?? "", password = fields.get("password") ?? "";
+    const username = fields.get("username") ?? "";
+    const password = standalone ? details.password : fields.get("password") ?? "";
     const limit = importLimit({ title, username, password, notes });
     if (limit || !validImportText(title, 100) || !title.trim() ||
         !validImportText(notes, 2000, true) || !validImportText(username, 180) ||
@@ -808,7 +816,7 @@ function reviewInterruption(run) {
 }
 
 const importCoverage = new Map([
-  ["1Password data", "Single Private vault only. Text-only secure notes and active logins with basic username and password fields, unlabeled websites, tags and notes. Text and concealed fields use section titles as label prefixes. Previous passwords never transfer."],
+  ["1Password data", "Single Private vault only. Password items become logins with a blank username. Text-only secure notes and active logins with basic username and password fields, unlabeled websites, tags and notes. Text and concealed fields use section titles as label prefixes. Previous passwords never transfer."],
   ["1Password", "1Password CSV covers Login and Password items only. Passkeys and linked items are absent. Rows with one-time codes are skipped."],
   ["Bitwarden", "CSV supports one website per login here. For multiple websites or supported custom fields, try a synthetic personal JSON export."],
   ["Bitwarden JSON", "Only personal logins and secure notes are supported. Attachments, passkeys and password histories are outside this import."],

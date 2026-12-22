@@ -450,6 +450,28 @@ def stock(browser, alice, click_action):
             frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
             click_action(frame, "import")
             private["items"] = [{
+                "categoryUuid": "005", "state": "active", "favIndex": 0,
+                "overview": {"title": "Standalone example", "url": "https://demo.test"},
+                "details": {"loginFields": [], "password": secret, "notesPlain": "Sample"},
+            }]
+            frame.locator("#csv").set_input_files({
+                "name": "export.data", "mimeType": "application/octet-stream",
+                "buffer": json.dumps({"accounts": [{"vaults": [private]}]}).encode(),
+            })
+            frame.locator("#import-options input").wait_for(state="attached")
+            assert secret not in frame.locator("dialog").inner_html()
+            frame.locator(".migration .primary").click()
+            frame.get_by_role("heading", name="Standalone example").wait_for(timeout=6000)
+            click_action(frame, "reveal")
+            assert frame.locator(".password").inner_text() == secret
+            click_action(frame, "editItem")
+            assert frame.locator("#username").input_value() == ""
+            assert frame.locator("#site").input_value() == "https://demo.test"
+            click_action(frame, "delete")
+            click_action(frame, "confirmDelete")
+            frame.get_by_role("heading", name="Fieldwork").wait_for(timeout=6000)
+            click_action(frame, "import")
+            private["items"] = [{
                 "categoryUuid": "003", "state": "active", "favIndex": 1,
                 "overview": {"title": "Private text note", "tags": ["Demo", "Work/Test"]},
                 "details": {"notesPlain": "Imported note marker\nMigration line two"},
