@@ -1331,10 +1331,12 @@ function openImport(run) {
     const boxes = options.querySelectorAll("input");
     const chosen = pending.filter((entry, index) => boxes[index].checked);
     if (!chosen.length) return;
+    // Retain original positions through selection, including gaps for skipped rows.
+    const positions = Array.from(boxes).filter(box => box.checked).map(box => Number(box.dataset.record));
     const hidden = options.querySelectorAll("label[hidden] input:checked").length;
     const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
     const overlaps = similar.size ? accountOverlaps(chosen, items).size : 0;
-    if (chosen.length < 10 && !hidden && !withoutHistory && !overlaps) return saveSelection(chosen);
+    if (chosen.length < 10 && !hidden && !withoutHistory && !overlaps) return saveSelection(chosen, positions);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1383,10 +1385,10 @@ function openImport(run) {
       if (busy || run !== generation || !back.isConnected) return;
       modal.setAttribute("aria-labelledby", "import-title");
       modal.removeAttribute("aria-describedby");
-      return saveSelection(chosen);
+      return saveSelection(chosen, positions);
     };
   };
-  async function saveSelection(chosen) {
+  async function saveSelection(chosen, positions) {
     similar.clear();
     pending = chosen;
     busy = true;
@@ -1419,7 +1421,7 @@ function openImport(run) {
         if (run !== generation) return;
         // Never persist the file name, source, or batch membership.
         ids.push(id);
-        lastImport.add(id);
+        lastImport.set(id, positions[saved]);
         saved++;
         if (stopping) break;
       }

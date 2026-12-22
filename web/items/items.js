@@ -106,6 +106,7 @@ function filters() {
     </select>
     <select id="field-filter" aria-label="Search in">
       <option value="">Basic fields</option>${options(searchFields, fieldFilter)}
+      ${batch ? options({ record: "File record or range" }, fieldFilter) : ""}
     </select>
     ${btn("resetSearch", "close", "Clear search and filters")}
     ${batch ? `<select id="import-filter" aria-label="Review last import">
@@ -116,11 +117,14 @@ function filters() {
 }
 function list() {
   const terms = query.toLowerCase().trim().split(/\s+/);
+  const byRecord = view === "imported" && fieldFilter === "record";
+  const records = byRecord && query.trim() ? recordNumbers(query) : undefined;
   const exactHost = fieldFilter === "hostname";
   const host = exactHost ? websiteHostname(query) : "";
   const items = itemsInView().filter((i) => {
     if (view === "imported" && importFilter && !importFilters[importFilter][1](i)) return false;
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
+    if (byRecord) return records === undefined || records?.has(lastImport.get(i.id));
     if (fieldFilter === "exactUser") return exactUsername(i, query);
     if (fieldFilter === "tree") return inTagTree(i, query);
     if (exactHost) return websites(i).some(site => {
@@ -136,7 +140,7 @@ function list() {
   $('[data-a="resetSearch"]').disabled = !active;
   $("#results").textContent = active ? `${items.length} ${items.length === 1 ? "match" : "matches"}` : "";
   $("#field-filter").hidden = $("#type-filter").hidden = view === "trash";
-  $(".search input").placeholder = view === "trash" ? "Search deleted titles" : fieldFilter ? "Search by " + searchFields[fieldFilter].toLowerCase() : "Search personal vault";
+  $(".search input").placeholder = view === "trash" ? "Search deleted titles" : byRecord ? "File records, e.g. 3, 10-25, 42" : fieldFilter ? "Search by " + searchFields[fieldFilter].toLowerCase() : "Search personal vault";
   const byTitle = order === "asc" || order === "desc";
   const direction = order === "oldest" || order === "asc" ? 1 : -1;
   items.sort((a, b) => direction * (byTitle
@@ -163,7 +167,7 @@ function list() {
     items
       .map(
         (i) =>
-          `${heading(i)}<button aria-pressed="${i.id === selected}" class="item ${i.id === selected ? "selected" : ""}" data-a="item:${esc(i.id)}">${mark(i)}<span><strong>${esc(i.title)}</strong><small>${esc(i.deleted ? "Moved to trash" : i.username || i.site || formats[i.kind || "login"][0])}</small></span>${i.favorite ? `<span class="gold">${icon("star", 15)}</span>` : ""}</button>`,
+          `${heading(i)}<button aria-pressed="${i.id === selected}" class="item ${i.id === selected ? "selected" : ""}" data-a="item:${esc(i.id)}">${mark(i)}<span><strong>${esc(i.title)}</strong><small>${view === "imported" ? `Record ${lastImport.get(i.id)} · ` : ""}${esc(i.deleted ? "Moved to trash" : i.username || i.site || formats[i.kind || "login"][0])}</small></span>${i.favorite ? `<span class="gold">${icon("star", 15)}</span>` : ""}</button>`,
       )
       .join("") ||
     (view === "trash"
@@ -188,7 +192,7 @@ function list() {
   if (fieldFilter === "pattern")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Search saved regular expressions as plain text. Patterns never run here.</p>');
   if (view === "imported") {
-    const hint = {
+    const hint = records === null ? "Use record numbers from 1 to 500, separated by commas or ascending ranges." : {
       similar: "Open Similar logins to compare these entries with the rest of the vault.",
       multiSite: "Compare website order and matching rules with your source.",
       multiTag: "Check each tag, including nested paths.",
@@ -198,7 +202,7 @@ function list() {
       short: "These passwords have fewer than 16 characters. Length alone cannot establish strength.",
       missing: "An empty password may be intentional. Compare it with the original vault.",
       http: "At least one address uses HTTP. Verify the destination before signing in.",
-    }[importFilter] || "Confirmed saves from your latest import, excluding trash. Locking clears this list. Your saved items stay in the vault.";
+    }[importFilter] || "Numbers refer to the original file records, excluding the header. Locking clears this list. Your saved items stay in the vault.";
     $(".listbody").insertAdjacentHTML("afterbegin", `<p class="reuse-info">${esc(hint)}</p>`);
   }
   if (view === "missing" && items.length)
@@ -268,7 +272,7 @@ function detail(i) {
  ${relatedAccounts.has(i.id) ? '<details class="matches"><summary>Other logins with this username and site</summary><div></div></details>' : ""}
  <div class="foot row">${icon("history", 15)} Updated ${time(Date.parse(i.updated) / 1000)}</div></div>`;
 }
-let lastImport = new Set();
+const lastImport = new Map();
 let items = [],
   trash = [],
   view = "vault",

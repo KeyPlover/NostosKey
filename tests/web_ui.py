@@ -310,6 +310,7 @@ def stock(browser, alice, click_action):
                 "name": "sample.csv",
                 "mimeType": "text/csv",
                 "buffer": ("Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n"
+                           "Skipped,,,,synthetic,0,0,,\n"
                            f"Sample login,https://alternate.test/other,alice@keyplover.test,{secret},,1,0,Demo,Sample").encode(),
             })
             frame.locator("#choose-import summary").click()
@@ -322,9 +323,18 @@ def stock(browser, alice, click_action):
             frame.locator('[data-view="imported"]').click()
             frame.locator("#import-filter").select_option("similar")
             assert frame.locator(".item").count() == 1
+            frame.locator("#field-filter").select_option("record")
+            frame.locator(".search input").fill("1")
+            assert not frame.locator(".item").count()
+            frame.locator(".search input").fill("2, 4-6")
+            assert "Record 2 ·" in frame.locator(".item small").inner_text()
+            frame.locator(".search input").fill("2, 6-4")
+            assert not frame.locator(".item").count()
+            frame.get_by_text("Use record numbers", exact=False).wait_for()
             related = frame.locator('[data-view="similar"]')
             assert related.locator(".count").inner_text() == "2"
             related.click()
+            assert not frame.locator('#field-filter option[value="record"]').count()
             assert frame.locator(".item").count() == 2
             assert frame.locator(".group").count() == 1
             frame.locator(".item").filter(has_text="Sample login").click()
