@@ -66,12 +66,21 @@ function searchableText(item, scope) {
   };
   return scope ? fields[scope] || "" : Object.values(fields).join(" ");
 }
+// Use identical content tests before saving and after encrypted read-back.
+// Only structure is inspected, never the values of custom fields.
+const importContents = {
+  multiSite: ["Multiple websites", item => websites(item).length > 1],
+  multiTag: ["Multiple tags", item => itemTags(item).length > 1],
+  textField: ["Text fields", item => item.custom?.some(field => field.type === 0)],
+  hiddenField: ["Hidden fields", item => item.custom?.some(field => field.type === 1)],
+};
 const importChecks = {
   reuse: ["Reused password", (item, groups = reused) => groups.has(item.id)],
   short: ["Under 16 characters", shortPassword],
   missing: ["No password", missingPassword],
   http: ["HTTP website", hasHttp],
 };
+const importFilters = { ...importChecks, ...importContents };
 function resetSearch() {
   query = fieldFilter = typeFilter = importFilter = "";
 }
@@ -80,7 +89,7 @@ const options = (entries, current) => Object.entries(entries).map(([key, label])
 const orders = { recent: "Newest", oldest: "Oldest", asc: "Title A–Z", desc: "Title Z–A" };
 function filters() {
   const batch = view === "imported" ? itemsInView() : null;
-  const checks = batch && Object.fromEntries(Object.entries(importChecks).map(
+  const checks = batch && Object.fromEntries(Object.entries(importFilters).map(
     ([key, [label, matches]]) => [key, label + " · " + batch.filter(item => matches(item)).length],
   ));
   return `<div class="vault-filters">
@@ -103,7 +112,7 @@ function list() {
   const exactHost = fieldFilter === "hostname";
   const host = exactHost ? websiteHostname(query) : "";
   const items = itemsInView().filter((i) => {
-    if (view === "imported" && importFilter && !importChecks[importFilter][1](i)) return false;
+    if (view === "imported" && importFilter && !importFilters[importFilter][1](i)) return false;
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
     if (fieldFilter === "tree") return inTagTree(i, query);
     if (exactHost) return websites(i).some(site => {
@@ -167,6 +176,10 @@ function list() {
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Search saved regular expressions as plain text. Patterns never run here.</p>');
   if (view === "imported") {
     const hint = {
+      multiSite: "Compare website order and matching rules with your source.",
+      multiTag: "Check each tag, including nested paths.",
+      textField: "Check the labels and values of visible custom fields.",
+      hiddenField: "Hidden fields stay masked until you reveal them individually.",
       reuse: "These imported passwords also appear elsewhere in the active vault. Open Reused passwords to see the groups.",
       short: "These passwords have fewer than 16 characters. Length alone cannot establish strength.",
       missing: "An empty password may be intentional. Compare it with the original vault.",

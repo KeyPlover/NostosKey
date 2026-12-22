@@ -707,6 +707,10 @@ function sampleExport(source) {
           { designation: "password", fieldType: "P", value: password },
         ],
         notesPlain: "A private vault example",
+        sections: [{ title: "Travel", fields: [
+          { title: "Label", value: { string: "Demo text" } },
+          { title: "Reference", value: { concealed: crypto.randomUUID() } },
+        ] }],
       },
     };
     const archived = { ...login, state: "archived" };
@@ -862,6 +866,10 @@ function openImport(run) {
         <option value="login">Logins with passwords</option>
         <option value="empty">Logins without passwords</option>
         <option value="note">Secure notes</option>
+        <optgroup label="Inspect item contents">
+          ${Object.entries(importContents).map(([key, [label]]) =>
+            `<option value="${key}">${label}</option>`).join("")}
+        </optgroup>
         <optgroup label="Check all ready items">
           <option value="reuse">Reused passwords</option>
           <option value="short">Passwords under 16 characters</option>
@@ -956,6 +964,7 @@ function openImport(run) {
   }
   function matchesKind(entry) {
     if (!kind.value) return true;
+    if (Object.hasOwn(importContents, kind.value)) return importContents[kind.value][1](entry);
     if (kind.value === "reuse")
       return reusedRows.has(entry) && (!reuseGroup.value || reusedRows.get(entry) === reuseGroup.value);
     if (kind.value === "short") return shortPassword(entry);

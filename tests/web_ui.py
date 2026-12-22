@@ -376,6 +376,11 @@ def stock(browser, alice, click_action):
             click_action(frame, "customReveal:0")
             assert frame.locator(".custom-data .value").first.inner_text() == "Imported hidden marker"
             click_action(frame, "customReveal:0")
+            frame.locator('[data-view="imported"]').click()
+            for check in ("multiSite", "multiTag", "textField", "hiddenField"):
+                frame.locator("#import-filter").select_option(check)
+                assert "Private demo login" in frame.locator(".item").inner_text()
+            frame.locator('[data-view="vault"]').click()
             frame.locator("#field-filter").select_option("tree")
             frame.locator(".search input").fill("Nest")
             assert not frame.locator(".item").count()
@@ -821,6 +826,11 @@ def preview(browser, base):
                 assert totals[:3] == ["1", "0", "2"]
                 assert "1 unsupported" in page.locator(".migration [role=status]").first.inner_text()
                 page.locator("#choose-import summary").click()
+                assert totals[-2:] == ["1", "1"]
+                for check in ("multiSite", "multiTag", "textField", "hiddenField"):
+                    page.locator("#import-kind").select_option(check)
+                    assert page.locator("#import-options label:visible").count() == 1
+                assert "Demo text" not in page.locator("dialog").inner_html()
                 page.locator("#import-scope").select_option("tree")
                 page.locator("#import-search").fill("Wor")
                 assert not page.locator("#import-options label:visible").count()
