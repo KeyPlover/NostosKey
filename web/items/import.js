@@ -1085,6 +1085,7 @@ function openImport(run, focusSamples = false) {
       <button data-format="KeePass">KeePass CSV</button><button data-format="KeePassXC">KeePassXC CSV</button>
     </div>
     <label for="csv">Or choose a test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,.data,application/json">
+    <button id="clear-export" type="button" hidden>Clear preview</button>
     <div id="csv-format" hidden>
       <label for="csv-dialect">How was this KeePass file exported?</label>
       <select id="csv-dialect">
@@ -1524,6 +1525,16 @@ function openImport(run, focusSamples = false) {
       (next || visible.at(-1) || stateFilter).focus();
     }
   };
+  const clearExport = $("#clear-export");
+  clearExport.onclick = () => {
+    if (busy || run !== generation) return;
+    // Invalidate in-flight reads and detach the entire review, including
+    // callbacks that reference source rows. Keep the dialog open.
+    revision++;
+    input.value = "";
+    pending = [];
+    openImport(run);
+  };
   input.onchange = () => review(input.files[0]);
   splitTags.onchange = () => review(input.files[0], false, "", "", splitTags.checked);
   historyMode.onchange = () => review(input.files[0], false, "", historyMode.value);
@@ -1540,6 +1551,7 @@ function openImport(run, focusSamples = false) {
     review(new Blob([sampleExport(event.target.dataset.format || event.target.textContent)]), true);
   };
   async function review(file, sample = false, mode = "", history = "", split = null) {
+    clearExport.hidden = !file;
     showUsers.checked = false;
     showUsers.parentElement.hidden = true;
     splitTags.checked = split === true;

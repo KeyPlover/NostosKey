@@ -1245,6 +1245,12 @@ def preview(browser, base):
         assert "both backslashes" in page.locator("#dialect-summary").inner_text()
         page.locator("#review-selection").click()
         assert page.locator("#import-options input:checked").count() == 1
+        page.locator("#clear-export").click()
+        assert page.locator("#csv").evaluate("e => !e.files.length && e === document.activeElement")
+        assert page.locator("#csv-format").is_hidden()
+        assert page.locator("#clear-export").is_hidden()
+        assert page.locator(".migration .primary").is_disabled()
+        assert not page.locator("#import-options input").count()
         for source, label, count in [
             ("Bitwarden JSON", "Bitwarden JSON", 2), ("KeePass", "KeePass CSV", 1),
             ("1Password", "1Password CSV", 1), ("1Password data", "1Password data", 3),
