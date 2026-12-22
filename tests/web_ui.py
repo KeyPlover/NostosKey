@@ -228,12 +228,14 @@ def stock(browser, alice, click_action):
             assert "Synthetic hidden marker" not in frame.locator("#edit").inner_html()
             frame.locator(".password-options summary").click()
             frame.locator("#generator-mode").select_option("phrase")
+            frame.locator("#separator").select_option("custom")
+            frame.locator("#separator-char").fill("+")
             frame.locator("#phrase-capitalize").check()
             frame.locator("#phrase-digit").check()
             click_action(frame, "generate")
             generated = frame.locator("#password").input_value()
-            assert len(generated.split(".")) == 8
-            assert all(word[0].isupper() for word in generated.split("."))
+            assert len(generated.split("+")) == 8
+            assert all(word[0].isupper() for word in generated.split("+"))
             assert sum(c.isdigit() for c in generated) == 1
             frame.locator("#edit .primary").click()
             frame.get_by_role("heading", name="Studio desk").wait_for(timeout=6000)
@@ -836,6 +838,21 @@ def preview(browser, base):
         assert len(phrase.split("_")) == 12
         assert all(word[0].isupper() for word in phrase.split("_"))
         assert sum(c.isdigit() for c in phrase) == 1
+        page.locator("#separator").select_option("-")
+        page.locator('[data-a="generate"]').click()
+        hyphenated = page.locator("#password").input_value()
+        assert hyphenated.count("-") >= 11  # The word list can contain hyphens.
+        page.locator("#separator").select_option("custom")
+        separator = page.locator("#separator-char")
+        for invalid in ("", "a", "##"):
+            separator.fill(invalid)
+            page.locator('[data-a="generate"]').click()
+            assert separator.get_attribute("aria-invalid") == "true"
+            assert separator.evaluate("e => document.activeElement === e")
+            assert page.locator("#password").input_value() == hyphenated
+        separator.fill("#")
+        page.locator('[data-a="generate"]').click()
+        assert len(page.locator("#password").input_value().split("#")) == 12
         mode.select_option("random")
         allowed.fill("+++")
         page.locator("#size").press("Home")

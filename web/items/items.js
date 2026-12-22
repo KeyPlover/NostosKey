@@ -369,9 +369,10 @@ function updateEmailTag() {
   const section = $("#email-tag");
   if (section) section.hidden = !canAddEmailTag($("#username").value);
 }
+const validSeparator = value => value === " " || (value.length === 1 && validSymbols(value));
 function generatePhrase(count, separator, capitalize, addDigit) {
   if (!Number.isInteger(count) || count < 6 || count > 12 ||
-      ![".", "_", " "].includes(separator) || phraseWords.length !== 7776) throw Error();
+      !validSeparator(separator) || phraseWords.length !== 7776) throw Error();
   const words = Array.from({ length: count }, () => {
     const word = phraseWords[randomIndex(phraseWords.length)];
     return capitalize ? word[0].toUpperCase() + word.slice(1) : word;
@@ -386,7 +387,11 @@ function generatorOptions() {
     <label>Generate<select id="generator-mode"><option value="random">Characters</option><option value="phrase">Passphrase</option></select></label>
     <div id="phrase-options" hidden>
       <label>Words<input id="word-count" type="range" min="6" max="12" value="8"></label>
-      <label>Separator<select id="separator"><option value=".">Period</option><option value="_">Underscore</option><option value=" ">Space</option></select></label>
+      <label>Separator<select id="separator"><option value=".">Period</option><option value="-">Hyphen</option><option value="_">Underscore</option><option value=" ">Space</option><option value="custom">Custom</option></select></label>
+      <div id="custom-separator" hidden>
+        <label>Separator character<input id="separator-char" autocomplete="off" spellcheck="false" aria-describedby="separator-error" placeholder="!"></label>
+        <div id="separator-error" role="alert"></div>
+      </div>
       <label><input id="phrase-capitalize" type="checkbox"> Capitalize each word</label>
       <label><input id="phrase-digit" type="checkbox"> Add a digit to one random word</label>
       <small>Choose Generate to replace the password with random words from the EFF Long Wordlist stored in this app.</small>
@@ -1230,8 +1235,15 @@ document.addEventListener("click", async (e) => {
         allowed.focus();
         return;
       }
+      const separator = $("#separator").value;
+      const character = separator === "custom" ? $("#separator-char").value : separator;
+      if (phrase && !validSeparator(character)) {
+        $(".password-options").open = true;
+        $("#separator-char").focus();
+        return;
+      }
       const password = phrase ? generatePhrase(
-        $("#word-count").valueAsNumber, $("#separator").value,
+        $("#word-count").valueAsNumber, character,
         $("#phrase-capitalize").checked, $("#phrase-digit").checked,
       ) : generate(
         $("#size").valueAsNumber, $("#numbers").checked,
@@ -1360,6 +1372,13 @@ document.addEventListener("input", (e) => {
   if (e.target.closest(".password-options")) {
     const phrase = $("#generator-mode").value === "phrase";
     $("#phrase-options").hidden = !phrase;
+    const custom = phrase && $("#separator").value === "custom";
+    $("#custom-separator").hidden = !custom;
+    const character = $("#separator-char");
+    const badSeparator = custom && !validSeparator(character.value);
+    character.setAttribute("aria-invalid", String(badSeparator));
+    $("#separator-error").textContent = badSeparator
+      ? "Use one punctuation mark such as !, + or #, or a space." : "";
     $("#character-options").hidden = phrase;
     $("#size-label").textContent = phrase
       ? $("#word-count").value + " words" : $("#size").value + " characters";
