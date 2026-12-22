@@ -641,6 +641,25 @@ function sampleExport(source) {
         { type: 2, name: "Demo memo", notes: "Sample text", secureNote: { type: 0 } },
       ],
     });
+  if (source === "1Password data") {
+    const login = {
+      categoryUuid: "001", state: "active", favIndex: 1,
+      overview: {
+        title: "Private login demo", tags: ["Demo", "Work/Trial"], url,
+        urls: [{ url }, { url: "https://alternate.demo.test" }],
+      },
+      details: {
+        loginFields: [
+          { designation: "username", fieldType: "T", value: "trial" },
+          { designation: "password", fieldType: "P", value: password },
+        ],
+        notesPlain: "A private vault example",
+      },
+    };
+    const archived = { ...login, state: "archived" };
+    const vault = { attrs: { type: "P" }, items: [login, archived] };
+    return JSON.stringify({ accounts: [{ vaults: [vault] }] });
+  }
   if (source === "1Password")
     return (
       "Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n" +
@@ -750,7 +769,8 @@ function openImport(run) {
     <p>Review happens in this browser. ${vault.preview ? "Preview items disappear on reload." : "The file stays here. Your server receives encrypted contents and metadata such as item type and favorite status when you save."}</p>
     <div class="samples" role="group" aria-label="Try a sample export">
       <span>Try a sample</span>
-      <button>1Password</button><button>Bitwarden</button><button>KeePass</button>
+      <button data-format="1Password">1Password CSV</button><button>1Password data</button>
+      <button>Bitwarden</button><button>KeePass</button>
     </div>
     <label for="csv">Or choose a test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,.data,application/json">
     <div id="csv-format" hidden>
@@ -1039,7 +1059,7 @@ function openImport(run) {
   samples.onclick = (event) => {
     if (busy || !event.target.matches("button")) return;
     input.value = "";
-    review(new Blob([sampleExport(event.target.textContent)]), true);
+    review(new Blob([sampleExport(event.target.dataset.format || event.target.textContent)]), true);
   };
   async function review(file, sample = false, mode = "", history = "") {
     historyMode.value = history || "skip";

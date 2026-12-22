@@ -775,14 +775,23 @@ def preview(browser, base):
         page.locator("#csv-dialect").select_option("classic")
         page.locator(".migration .primary:enabled").wait_for()
         assert page.locator(".migration").evaluate("e => e.scrollWidth <= e.clientWidth")
-        for source, count in [("Bitwarden", 2), ("KeePass", 1), ("1Password", 1)]:
-            page.locator(".samples").get_by_role("button", name=source).click()
+        for source, count in [("Bitwarden", 2), ("KeePass", 1), ("1Password", 1), ("1Password data", 1)]:
+            page.locator(".samples").get_by_role(
+                "button", name="1Password CSV" if source == "1Password" else source, exact=True
+            ).click()
             page.locator(".migration [role=status]").filter(
                 has_text=f"Sample · {source}"
             ).wait_for()
             assert page.locator("#import-options input").count() == count
             page.locator("#import-coverage summary").click()
             totals = page.locator("#import-coverage dd").all_inner_texts()
+            if source == "1Password data":
+                assert totals[:3] == ["1", "0", "2"]
+                assert "1 unsupported" in page.locator(".migration [role=status]").first.inner_text()
+                page.locator("#choose-import summary").click()
+                page.locator("#import-tag").select_option(label="Tag · Work/Trial")
+                assert page.locator("#import-options label:visible").count() == 1
+                continue
             assert totals[:3] == ["1", str(count - 1), "1"]
             if source == "Bitwarden":
                 page.locator("#choose-import summary").click()

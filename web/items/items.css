@@ -873,7 +873,7 @@ aside [data-a="sync:menu"] {
   margin-bottom: 16px;
 }
 .migration .samples span { flex-basis: 100%; font-weight: 600 }
-.migration .samples button { flex: auto; padding: 8px; font-size: 13px }
+.migration .samples button { flex: 1 1 45%; padding: 8px; font-size: 13px }
 
 #choose-import label[hidden] { display: none }
 #import-search { padding: 8px; margin: 10px 0 }
