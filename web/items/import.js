@@ -1487,6 +1487,9 @@ function openImport(run) {
             `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}${omitHistory ? " · Current password only" : ""}`,
           ),
         );
+        const repeats = repeatedSites(websites(entry));
+        if (repeats.length) label.append(repeats.some(pair => pair.differentRules)
+          ? " · Repeated address with different rules" : " · Repeated address");
         const rules = websites(entry).filter(site => site.match != null);
         if (rules.length) {
           const names = new Set(rules.map(site => websiteRule(site.match)));

@@ -563,7 +563,8 @@ def stock(browser, alice, click_action):
                     "username": "trial", "password": secret,
                     "uris": [{"uri": "https://example.test", "match": 0},
                              {"uri": "https://secondary.test", "match": 5},
-                             {"uri": "http://pattern.test/.*", "match": 4}],
+                             {"uri": "http://pattern.test/.*", "match": 4},
+                             {"uri": "https://example.test", "match": 3}],
                 },
             }]}
             frame.locator("#csv").set_input_files({
@@ -580,7 +581,7 @@ def stock(browser, alice, click_action):
             row.check()
             frame.locator("#import-coverage summary").click()
             assert frame.locator("#import-coverage dd").all_inner_texts() == [
-                "1", "0", "3", "1", "1", "1", "1",
+                "1", "0", "4", "1", "1", "1", "1",
             ]
             assert not frame.locator("#hide-import-text").is_checked()
             frame.locator("#hide-import-text").check()
@@ -591,6 +592,8 @@ def stock(browser, alice, click_action):
             frame.locator("#import-search").fill("label")
             assert frame.locator("#import-options label:visible").count() == 1
             frame.locator("#clear-import-filters").click()
+            frame.locator("#import-kind").select_option("repeatedSite")
+            assert "Repeated address with different rules" in frame.locator("#import-options label:visible").inner_text()
             frame.locator("#import-kind").select_option("matchRules")
             rule_summary = frame.locator("#import-options label:visible").inner_text()
             assert "Website rules: Base domain, Never, Regular expression" in rule_summary
@@ -642,6 +645,8 @@ def stock(browser, alice, click_action):
             assert frame.locator(".item").count() == 1
             assert "JSON trial" in frame.locator(".item").inner_text()
             frame.locator('[data-view="imported"]').click()
+            frame.locator("#import-filter").select_option("repeatedSite")
+            assert "JSON trial" in frame.locator(".item").inner_text()
             frame.locator("#import-filter").select_option("matchRules")
             assert "JSON trial" in frame.locator(".item").inner_text()
             frame.locator("#import-filter").select_option("reuse")
@@ -682,6 +687,7 @@ def stock(browser, alice, click_action):
             frame.get_by_text("Website · Match rule · Never", exact=True).wait_for(timeout=6000)
             frame.get_by_text("Website 2 · HTTP pattern · Match rule · Regular expression", exact=True).wait_for()
             frame.get_by_text("Website 3 · Match rule · Base domain", exact=True).wait_for()
+            frame.get_by_text("Website 4 · Match rule · Exact", exact=True).wait_for()
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
             click_action(frame, "editItem")

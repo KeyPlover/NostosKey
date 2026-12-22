@@ -77,6 +77,7 @@ const importContents = {
   noSite: ["Logins without websites", item => (item.kind || "login") === "login" && !websites(item).some(site => site.url.trim())],
   loginNotes: ["Logins with notes", item => (item.kind || "login") === "login" && !!item.notes],
   multiline: ["Multiline notes", item => /[\r\n]/.test(item.notes || "")],
+  repeatedSite: ["Repeated website addresses", item => repeatedSites(websites(item)).length > 0],
   matchRules: ["Website match rules", item => websites(item).some(site => site.match != null)],
   multiSite: ["Multiple websites", item => websites(item).length > 1],
   multiTag: ["Multiple tags", item => itemTags(item).length > 1],
@@ -235,6 +236,7 @@ function list() {
       noSite: "Some logins are for apps. Add a website only after checking the address against the source.",
       loginNotes: "Compare the notes on each login with the source. Secure notes are listed separately.",
       multiline: "Check line breaks in imported login notes and secure notes.",
+      repeatedSite: "The same address appears more than once in each item. Compare matching rules before removing anything.",
       matchRules: "Check each website’s saved match rule. NostosKey does not run imported patterns.",
       multiSite: "Compare website order and matching rules with your source.",
       multiTag: "Check each tag, including nested paths.",
@@ -789,22 +791,28 @@ function removeDraftRow(row, kind) {
   };
   undo.focus();
 }
+// Keep different paths, case, and patterns distinct. Report positions only.
+function repeatedSites(sites) {
+  const seen = new Map(), repeats = [];
+  sites.forEach(({ url, match }, index) => {
+    if (!url.trim()) return;
+    const first = seen.get(url);
+    if (!first) seen.set(url, { index, match });
+    else repeats.push({
+      first: first.index + 1, next: index + 1,
+      differentRules: (first.match ?? null) !== (match ?? null),
+    });
+  });
+  return repeats;
+}
 function checkWebsiteRows() {
   const warning = $("#website-warning");
   if (!warning) return;
-  const seen = new Map(), messages = [];
-  document.querySelectorAll(".website-row input").forEach((input, i) => {
-    const url = input.value;
-    if (!url.trim()) return;
-    const rule = input.dataset.rule;
-    if (!seen.has(url)) {
-      seen.set(url, { number: i + 1, rule });
-      return;
-    }
-    const first = seen.get(url);
-    const suffix = first.rule === rule ? "." : " with different matching rules.";
-    messages.push("Websites " + first.number + " and " + (i + 1) + " repeat an address" + suffix);
-  });
+  const sites = Array.from(document.querySelectorAll(".website-row input"), input =>
+    ({ url: input.value, match: input.dataset.rule }));
+  const messages = repeatedSites(sites).map(({ first, next, differentRules }) =>
+    `Websites ${first} and ${next} repeat an address` +
+    (differentRules ? " with different matching rules." : "."));
   const text = messages.length ? messages.join(" ") + " Saving keeps all entries." : "";
   if (warning.textContent !== text) warning.textContent = text;
 }
