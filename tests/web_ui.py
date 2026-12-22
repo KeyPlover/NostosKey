@@ -1311,7 +1311,10 @@ def run():
         alice.get_by_text("Pending", exact=True).wait_for()
         assert alice.locator('[data-a="nav:history"]').count() == 0
         assert alice.locator('[data-a="revisionAudit"]').count() == 0
+        task = '[data-a="nav:folder"] .count'
+        assert not alice.locator(task).inner_text()
         reviewer = signin("casey")
+        assert reviewer.locator(task).inner_text() == "Review"
         click(reviewer, "nav:folder")
         reviewer.locator(".revision-changes").wait_for()
         assert '"Browser trial"' in reviewer.locator(".revision-changes").inner_text()
@@ -1320,12 +1323,14 @@ def run():
         reviewer.locator(".revision-changes summary").click()
         click(reviewer, "review")
         reviewer.get_by_text("You marked this revision", exact=False).wait_for()
+        assert reviewer.locator(task).inner_text() == "Decide"
         for width, action in [(390, "request-changes"), (1280, "approve")]:
             reviewer.set_viewport_size({"width": width, "height": 780})
             click(reviewer, action)
             reviewer.locator("#vote-title").wait_for()
             assert "revision" in reviewer.locator("#vote-title").inner_text()
             assert "Browser trial" in reviewer.locator("dialog").inner_text()
+            assert reviewer.locator("dialog .output").inner_text() == reviewer.locator(".page .output").inner_text()
             assert reviewer.locator("dialog").evaluate("e => e.scrollWidth <= e.clientWidth")
             assert reviewer.locator('dialog [data-a="close"]').evaluate("e => e === document.activeElement")
             reviewer.keyboard.press("Escape")
@@ -1333,9 +1338,11 @@ def run():
         admin = signin("admin")
         click(admin, "nav:folder")
         admin.get_by_text("Pending", exact=True).wait_for()
+        assert not admin.locator(task).inner_text()
         click(reviewer, "approve")
         reviewer.locator("#cast-vote").click()
         reviewer.get_by_text("Approved", exact=True).wait_for()
+        assert not reviewer.locator(task).inner_text()
         click(reviewer, "withdraw")
         reviewer.locator('dialog [data-a="close"]').click()
         reviewer.get_by_text("Approved", exact=True).wait_for()

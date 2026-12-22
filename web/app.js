@@ -141,6 +141,20 @@ async function openVault(route) {
 function vaultReturn() {
   return `<div class="vault-return">${btn("menu", "menu", "Workspace menu")}<button data-a="closeVault" title="Close vault and return to workspace" aria-label="Close vault">${brand}${icon("back", 16)}</button></div>`;
 }
+// This workspace exposes a single current revision. The badge is advisory.
+// Opening Projects refreshes the snapshot before showing any decision controls.
+function projectTask() {
+  const p = data.project;
+  if (!p) return "";
+  const can = action => data.permissions.includes(action);
+  if (p.status === "draft" && p.author === data.name && can("submit"))
+    return "Submit draft";
+  if (p.status === "changes requested" && can("edit")) return "Revise";
+  if (p.status !== "pending" || p.author === data.name || !can("review") ||
+      p.approvals.includes(data.name)) return "";
+  if (!p.reviewed.includes(data.name)) return "Review";
+  return can("approve") || can("request-changes") ? "Decide" : "";
+}
 function shell(previousFilters = null) {
   if (!data) return;
   if (
@@ -161,7 +175,7 @@ function shell(previousFilters = null) {
   <div class="between">${brand}${btn("menu", "close", "Close menu", "mobile icon")}</div>
   <div class="profile"><span class="avatar">${esc(cap(data.name[0]))}</span><div><strong>${esc(cap(data.name))}</strong><small>${esc(cap(data.team))}</small></div></div>
   <nav aria-label="Workspace navigation">${nav("vault", "Personal vault")}
-  <p class="navlabel">Workspace</p>${nav("folder", "Projects")}${data.members ? nav("users", "Team", data.members.length) : ""}${data.audit ? nav("history", "Audit log") : ""}
+  <p class="navlabel">Workspace</p>${nav("folder", "Projects", projectTask())}${data.members ? nav("users", "Team", data.members.length) : ""}${data.audit ? nav("history", "Audit log") : ""}
   <p class="navlabel">Security</p>${nav("device", "Sessions", data.sessions.length)}</nav>
   <button data-a="logout">${icon("lock")}Sign out</button></aside>
   <section class="workspace"><header>${btn("menu", "menu", "Menu", "mobile icon")}
@@ -273,6 +287,18 @@ function reviewerCapacity(project, required) {
     missing > 0 ? " Approval needs " + missing + " more. Ask an owner to invite reviewers from Team." : ""
   }</p>`;
 }
+function votePreview(project) {
+  if (!project.fields || !data.permissions.includes("checkout")) return "";
+  const diff = revisionChanges(project);
+  const fields = diff || `<details class="card revision-changes" open>
+    <summary>Current preview fields</summary>
+    ${Object.entries(project.fields).map(([name, value]) =>
+      `<div class="data"><strong>${esc(name)}</strong><code>${esc(JSON.stringify(value))}</code></div>`
+    ).join("")}
+  </details>`;
+  return `${fields}<h3 class="eyebrow">Resolved message</h3>
+    <pre class="card output">${esc(project.message)}</pre>`;
+}
 function confirmReviewAction(action) {
   const project = data.project;
   const policy = action === "policy";
@@ -286,7 +312,7 @@ function confirmReviewAction(action) {
     <h2 id="vote-title">${label} for revision ${esc(String(project.revision))}?</h2>
     <p>${esc(project.title || "Demo")} · ${esc(environment)} · By ${esc(cap(project.author))}</p>
     <p>${project.approvals.length} of ${project.required} approvals recorded. ${consequence}</p>
-    ${policy ? reviewerCapacity(project, required) : revisionChanges(project)}
+    ${policy ? reviewerCapacity(project, required) : votePreview(project)}
     <div class="row wrap"><button class="border" data-a="close">Cancel</button>
     <button class="primary" id="cast-vote">${label}</button></div></section>`;
   modal.setAttribute("aria-labelledby", "vote-title");
