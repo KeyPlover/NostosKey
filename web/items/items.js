@@ -18,7 +18,7 @@ function websiteRule(match) {
 }
 function websiteLabel({ url, match }, index) {
   const parts = [index ? "Website " + (index + 1) : "Website"];
-  if (plainHttp(url)) parts.push("Unencrypted HTTP");
+  if (plainHttp(url)) parts.push(match === 4 ? "HTTP pattern" : "Unencrypted HTTP");
   if (match != null) parts.push("Match rule · " + websiteRule(match));
   return parts.join(" · ");
 }
@@ -36,12 +36,16 @@ function websiteHostname(value) {
     return "";
   }
 }
+function literalHostname(site) {
+  return site.match === 4 ? "" : websiteHostname(site.url);
+}
 const searchFields = {
-  title: "Title", username: "Username", site: "Website", hostname: "Hostname", tag: "Tag", custom: "Field name",
+  title: "Title", username: "Username", site: "Website", hostname: "Hostname", pattern: "URL pattern", tag: "Tag", custom: "Field name",
 };
 // Explicitly allow searchable data. Neither hidden nor text field values are searched.
 function searchableText(item, scope) {
   if (item.deleted) return item.title;
+  if (scope === "pattern") return websites(item).filter(site => site.match === 4).map(site => site.url).join(" ");
   if (scope === "custom") return (item.custom || []).map(field => field.name).join(" ");
   const fields = {
     title: item.title,
@@ -90,10 +94,11 @@ function list() {
   const items = itemsInView().filter((i) => {
     if (view === "imported" && importFilter && !importChecks[importFilter][1](i)) return false;
     if (typeFilter && (i.kind || "login") !== typeFilter) return false;
-    if (exactHost) return websites(i).some(({ url }) => {
-      const candidate = websiteHostname(url);
+    if (exactHost) return websites(i).some(site => {
+      const candidate = literalHostname(site);
       return candidate && (host ? candidate === host : !query.trim());
     });
+    if (fieldFilter === "pattern" && !websites(i).some(site => site.match === 4)) return false;
     if (fieldFilter === "custom" && !i.custom?.length) return false;
     const text = searchableText(i, fieldFilter).toLowerCase();
     return terms.every(term => text.includes(term));
@@ -143,7 +148,9 @@ function list() {
       ? '<p class="empty">No repeated passwords found in logins, email accounts or Wi-Fi networks.</p>'
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
   if (exactHost)
-    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across all websites. Ports and paths are ignored. Subdomains are separate.</p>');
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across saved addresses. Patterns, ports and paths are ignored. Subdomains are separate.</p>');
+  if (fieldFilter === "pattern")
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Search saved regular expressions as plain text. Patterns never run here.</p>');
   if (view === "imported") {
     const hint = {
       reuse: "These imported passwords also appear elsewhere in the active vault. Open Reused passwords to see the groups.",
@@ -190,7 +197,7 @@ function detail(i) {
    ${i.password ? `<div class="actions">${btn("reveal", "eye", "Reveal password")}${btn("copy:password", "copy", "Copy password")}</div>` : ""}</div>
  </div>`
  }${websites(i).map((site, index) => field(websiteLabel(site, index), site.url, "url-" + index,
-   websiteHostname(site.url) ? btn("sameHost:" + index, "search", "Find items on the same hostname as website " + (index + 1)) : "")).join("")}
+   literalHostname(site) ? btn("sameHost:" + index, "search", "Find items on the same hostname as website " + (index + 1)) : "")).join("")}
  ${(i.custom || []).map((f,n) => `<div class="data between custom-data">
    <div><small>${esc(f.name)}</small><div class="value">${f.type === 1 ? "••••••••" : esc(f.value || "—")}</div></div>
    <div class="actions">${f.type === 1 && f.value ? btn("customReveal:" + n, "eye", "Reveal hidden field") : ""}
@@ -939,7 +946,7 @@ document.addEventListener("click", async (e) => {
       return shell();
     }
     if (action === "sameHost") {
-      const host = websiteHostname(websites(item)[Number(value)].url);
+      const host = literalHostname(websites(item)[Number(value)]);
       if (!host) return;
       conceal();
       view = "vault";

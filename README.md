@@ -115,7 +115,7 @@ Use **Undo password generation** to restore the value from before the first pres
 
 ### Find accounts on the same hostname
 
-Choose the search icon beside a website to find matching items across the personal vault. The **Hostname** filter compares the full hostname of every primary and secondary address. It ignores ports, paths and query strings. Subdomains are separate. Use a hostname or HTTP(S) URL without embedded credentials. Lookup runs in the browser, makes no website requests and leaves saved matching rules intact. **Website** still offers partial text search.
+Choose the search icon beside a website to find matching items across the personal vault. The **Hostname** filter compares the full hostname of every primary and secondary address. It ignores ports, paths and query strings. Subdomains are separate. Use a hostname or HTTP(S) URL without embedded credentials. Lookup runs in the browser, makes no website requests and leaves saved matching rules intact. Saved regular expressions are excluded from hostname matching. Patterns beginning with HTTP still appear in the HTTP review. Choose **URL pattern** to list these items and search the patterns as plain text. **Website** still offers partial text search across all addresses.
 
 ### Undo a removal while editing
 

@@ -328,7 +328,8 @@ def stock(browser, alice, click_action):
                 "login": {
                     "username": "trial", "password": secret,
                     "uris": [{"uri": "https://example.test", "match": 0},
-                             {"uri": "https://secondary.test", "match": 5}],
+                             {"uri": "https://secondary.test", "match": 5},
+                             {"uri": "http://pattern.test/.*", "match": 4}],
                 },
             }]}
             frame.locator("#csv").set_input_files({
@@ -345,7 +346,7 @@ def stock(browser, alice, click_action):
             row.check()
             frame.locator("#import-coverage summary").click()
             assert frame.locator("#import-coverage dd").all_inner_texts() == [
-                "1", "0", "2", "1", "1", "0", "1",
+                "1", "0", "3", "1", "1", "0", "1",
             ]
             frame.locator("#import-kind").select_option("reuse")
             assert frame.locator("#import-options label:visible").count() == 1
@@ -374,6 +375,16 @@ def stock(browser, alice, click_action):
             assert "Imported hidden marker" not in frame.locator("body").inner_html()
             frame.get_by_text("Website · Match rule · Base domain", exact=True).wait_for()
             frame.get_by_text("Website 2 · Match rule · Never", exact=True).wait_for()
+            frame.get_by_text("Website 3 · HTTP pattern · Match rule · Regular expression", exact=True).wait_for()
+            assert not frame.locator('[data-a="sameHost:2"]').count()
+            frame.locator("#field-filter").select_option("hostname")
+            frame.locator(".search input").fill("pattern.test")
+            assert not frame.locator(".item").count()
+            frame.locator("#field-filter").select_option("pattern")
+            frame.locator(".search input").fill("/.*")
+            assert frame.locator(".item").count() == 1
+            assert "JSON trial" in frame.locator(".item").inner_text()
+            frame.locator(".item").click()
             click_action(frame, "sameHost:1")
             assert frame.locator(".search input").input_value() == "secondary.test"
             assert frame.locator(".item").count() == 1

@@ -748,7 +748,7 @@ function openImport(run) {
     if (!hosts) {
       hosts = new Set();
       for (const site of websites(entry)) {
-        if (site.match !== 4) hosts.add(websiteHostname(site.url));
+        hosts.add(literalHostname(site));
       }
       hostsByRow.set(entry, hosts);
     }
