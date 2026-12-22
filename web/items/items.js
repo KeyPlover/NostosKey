@@ -962,6 +962,7 @@ function editor(i, kind = i?.kind || "login", suggestion = "") {
   ($("#title") || $("#notes")).focus();
 }
 function conceal() {
+  concealImportUsers();
   clearTimeout(mask);
   for (const b of document.querySelectorAll(".custom-data [data-a^=customReveal]")) {
     b.closest(".custom-data").querySelector(".value").textContent = "••••••••";

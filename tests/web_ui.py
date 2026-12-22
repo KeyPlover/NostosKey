@@ -1256,6 +1256,16 @@ def preview(browser, base):
             ]}).encode(),
         })
         page.get_by_text("Review skipped records", exact=True).click()
+        page.locator("#choose-import summary").click()
+        toggle = page.locator("#show-import-users")
+        users = page.locator("#import-options bdi")
+        assert not toggle.is_checked() and not users.text_content()
+        toggle.press("Space")
+        assert "alice@fieldwork.test" in users.inner_text()
+        assert "sample-only" not in page.locator("#import-options").text_content()
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        assert not toggle.is_checked() and not users.text_content()
+        page.locator("#choose-import summary").click()
         for label, numbers in [("Active vault · 2", [2, 4]), ("Earlier in file · 2", [3, 4]),
                                ("Both locations · 1", [4])]:
             page.locator("#skip-filter").select_option(label=label)

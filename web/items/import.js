@@ -975,6 +975,13 @@ function selectionChecks(chosen) {
   ]);
 }
 
+function concealImportUsers() {
+  const toggle = $("#show-import-users");
+  if (!toggle?.checked) return;
+  toggle.checked = false;
+  for (const name of document.querySelectorAll("#import-options bdi")) name.textContent = "";
+}
+
 function openImport(run, focusSamples = false) {
   conceal();
   $("aside").classList.remove("open");
@@ -1059,6 +1066,7 @@ function openImport(run, focusSamples = false) {
         <button id="remove-matches">Deselect matches</button>
         <button id="clear-import-filters">Clear filters</button>
       </div>
+      <label hidden><input type="checkbox" id="show-import-users" autocomplete="off"> Show usernames in this preview</label>
       <label><input id="select-import" type="checkbox"> Select all items</label>
       <div id="import-options"></div></details>
     <div id="import-privacy" hidden>
@@ -1091,6 +1099,7 @@ function openImport(run, focusSamples = false) {
     skipFilter = $("#skip-filter"),
     skippedList = details.querySelector("ul"),
     picker = $("#choose-import"),
+    showUsers = $("#show-import-users"),
     coverage = $("#import-coverage"),
     checks = $("#import-checks"),
     all = $("#select-import"),
@@ -1265,11 +1274,15 @@ function openImport(run, focusSamples = false) {
       const entry = pending[index];
       const group = reuse && reusedRows.get(entry);
       const hint = group ? " · " + group : "";
-      if (label.lastChild.data !== hint) label.lastChild.data = hint;
+      const description = label.lastElementChild;
+      if (description.lastChild.data !== hint) description.lastChild.data = hint;
       label.hidden = !matchesTerm(entry, label.firstElementChild) ||
         (favorites.checked && !entry.favorite) ||
         (filterTag && !(itemTags(entry).length ? itemTags(entry) : [""]).includes(tagFilter.value.slice(1))) ||
         !matchesKind(entry, kind.value, reuseGroup.value);
+      const name = description.firstElementChild;
+      const username = showUsers.checked && !label.hidden && entry.username ? " · " + entry.username : "";
+      if (name.textContent !== username) name.textContent = username;
       if (!label.hidden) shown++;
       else if (label.firstElementChild.checked) hiddenSelected++;
     }
@@ -1330,6 +1343,9 @@ function openImport(run, focusSamples = false) {
     updateSelection();
     if (target.disabled) (target === add ? remove : add).focus();
   };
+  picker.ontoggle = () => {
+    if (!picker.open && picker.isConnected) concealImportUsers();
+  };
   picker.onchange = (event) => {
     if (event.target !== all && !options.contains(event.target)) return filterRows();
     if (event.target === all)
@@ -1353,6 +1369,8 @@ function openImport(run, focusSamples = false) {
     review(new Blob([sampleExport(event.target.dataset.format || event.target.textContent)]), true);
   };
   async function review(file, sample = false, mode = "", history = "", split = null) {
+    showUsers.checked = false;
+    showUsers.parentElement.hidden = true;
     splitTags.checked = split === true;
     $("#tag-choice").hidden = split === null;
     historyMode.value = history || "skip";
@@ -1545,24 +1563,26 @@ function openImport(run, focusSamples = false) {
         box.checked = !history && split === null;
         const omitHistory = result.historyRecords?.has(record);
         if (omitHistory) box.dataset.currentOnly = "true";
-        label.append(
-          box,
+        const description = document.createElement("span");
+        description.append(
           document.createTextNode(
             `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}${omitHistory ? " · Current password only" : ""}`,
           ),
         );
         const repeats = repeatedSites(websites(entry));
-        if (repeats.length) label.append(repeats.some(pair => pair.differentRules)
+        if (repeats.length) description.append(repeats.some(pair => pair.differentRules)
           ? " · Repeated address with different rules" : " · Repeated address");
         const rules = websites(entry).filter(site => site.match != null);
         if (rules.length) {
           const names = new Set(rules.map(site => websiteRule(site.match)));
-          label.append(" · Website rules: " + [...names].join(", "));
+          description.append(" · Website rules: " + [...names].join(", "));
         }
-        if (similar.has(entry)) label.append(" · " + similar.get(entry));
-        label.append(document.createTextNode(""));
+        if (similar.has(entry)) description.append(" · " + similar.get(entry));
+        description.append(document.createElement("bdi"), document.createTextNode(""));
+        label.append(box, description);
         options.append(label);
       }
+      showUsers.parentElement.hidden = !pending.some(item => item.username);
       picker.hidden = !pending.length;
       picker.open = (!!history || split !== null) && !!pending.length;
       coverage.querySelector("p").textContent = importCoverage.get(result.source);
@@ -1595,6 +1615,7 @@ function openImport(run, focusSamples = false) {
   submit.onclick = () => reviewSelection(false);
   function reviewSelection(previewOnly) {
     if (busy || submit.disabled || !pending.length || run !== generation || $("#confirm-import")) return;
+    concealImportUsers();
     const boxes = options.querySelectorAll("input");
     const selectedItems = pending.filter((entry, index) => boxes[index].checked);
     const masked = hideText.checked ? selectionTotals(selectedItems)["Text fields"] : 0;

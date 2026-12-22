@@ -70,6 +70,8 @@ For Bitwarden JSON, select **Website match rules** in **Choose items** to see lo
 
 Select **Tag and subtags** under **Choose items** or in vault search. Enter `Work` to match both `Work` and `Work/Team`, including secondary tags, while excluding `Workshop`. Matching ignores case. Enter `Work/` for descendants of that path. The source paths remain ordinary tags. The exact tag dropdown still selects a single tag.
 
+**Tell similar titles apart.** Under **Choose items**, turn on **Show usernames in this preview** to compare visible rows. Usernames start hidden and disappear when you collapse the list, leave the window, change files or open the selection review. This display choice never changes what gets saved.
+
 **Review skipped records.** When several kinds of differences appear, use **Known differences by field** to find matches with changed notes, tags, favorites, websites or custom fields. Counts overlap when one record has several changes. Combine a field with a record range to narrow the list. Only unambiguous detail comparisons appear in these counts. Check password differences separately.
 
 If matches occur in both the current vault and the export, **Match location** separates items already saved from repeats of an earlier file record. A login can match both locations through different website addresses. **Both locations** isolates those rows, which count toward each location. Filtering leaves your import selection unchanged.
