@@ -65,6 +65,8 @@ For a synthetic file, choose a UTF-8 CSV with a header row or a plain Bitwarden 
 
 Under **Choose items**, search by **Title**, **Username** or **Exact hostname**. Try `demo.test` with a built-in sample. Hostname search includes secondary addresses, skips regular expression rules and never contacts the website. Passwords, notes and custom field values stay out of search. Check the selection count before confirming.
 
+**Import a small batch.** Choose **File record or range** and enter `1-10`. Numbers refer to the original records, excluding a CSV header. Skipped entries keep their numbers. Click **Select only matches** to exclude other entries before saving. Filtering alone preserves all selections.
+
 **Try favorites first.** Choose the Bitwarden sample, open **Choose items**, check **Favorites only** and click **Select only matches**. Click **Clear filters** to verify that just the favorite login is checked. You can combine this filter with title, item type and folder. It appears when the ready list contains both favorites and other items.
 
 In **Choose items**, filter for reused passwords, passwords under 16 characters or HTTP websites. The reuse filter includes every ready login and your active vault. Deselecting one entry leaves the others visible for review. **Also in vault** means the same password appears in the unlocked vault. **File only** means it repeats among ready entries alone. When several groups appear, choose one to review it separately. The numbers apply to this preview only. No passwords appear in the results.

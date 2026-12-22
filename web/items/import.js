@@ -651,6 +651,7 @@ function openImport(run) {
         <option value="title">Title</option>
         <option value="username">Username</option>
         <option value="hostname">Exact hostname</option>
+        <option value="record">File record or range</option>
       </select>
       <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false" maxlength="500">
       <select id="import-kind" aria-label="Filter items to import">
@@ -794,7 +795,6 @@ function openImport(run) {
     all.indeterminate = count > 0 && count < pending.length;
     picker.querySelector("summary").textContent =
       `Choose items · ${count} of ${pending.length} selected`;
-    submit.disabled = !count;
     submit.textContent = count
       ? `Import ${count} item${count === 1 ? "" : "s"}`
       : "Import items";
@@ -806,19 +806,28 @@ function openImport(run) {
     if (!reuse) reuseGroup.value = "";
     reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
     $("#reuse-scope").hidden = !reuse;
-    const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL" };
+    const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL", record: "File record, e.g. 3 or 10-25" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
     const count = options.querySelectorAll("input:checked").length;
     const host = scope.value === "hostname" ? websiteHostname(search.value) : "";
-    function matchesTerm(entry, term) {
+    const term = search.value.trim().toLowerCase();
+    const byRecord = scope.value === "record" && !!term;
+    const range = byRecord && /^([1-9]\d{0,2})(?:\s*[-–]\s*([1-9]\d{0,2}))?$/.exec(term);
+    const start = Number(range?.[1]), end = Number(range?.[2] ?? start);
+    const invalid = byRecord && !(start <= end && end <= 500);
+    search.setAttribute("aria-invalid", String(invalid));
+    function matchesTerm(entry, box) {
       if (!term) return true;
+      if (byRecord) {
+        const number = Number(box.dataset.record);
+        return !invalid && start <= number && number <= end;
+      }
       if (scope.value === "hostname")
         return !!host && hasHostname(entry, host);
       if (scope.value === "username") return (entry.username || "").toLowerCase().includes(term);
       return entry.title.toLowerCase().includes(term);
     }
-    const term = search.value.trim().toLowerCase();
     const filterTag = tagFilter.selectedIndex > 0;
     const filtered = !!(term || kind.value || filterTag || favorites.checked);
     let shown = 0, hiddenSelected = 0;
@@ -827,16 +836,23 @@ function openImport(run) {
       const group = reuse && reusedRows.get(entry);
       const hint = group ? " · " + group : "";
       if (label.lastChild.data !== hint) label.lastChild.data = hint;
-      label.hidden = !matchesTerm(entry, term) ||
+      label.hidden = !matchesTerm(entry, label.firstElementChild) ||
         (favorites.checked && !entry.favorite) ||
         (filterTag && (entry.tag || "") !== tagFilter.value.slice(1)) ||
         !matchesKind(entry);
       if (!label.hidden) shown++;
       else if (label.firstElementChild.checked) hiddenSelected++;
     }
-    matches.textContent = filtered
-      ? `${shown} matching · ${hiddenSelected} selected outside this filter`
-      : "";
+    submit.disabled = !count || (byRecord && !shown);
+    if (invalid) {
+      matches.textContent = "Use a record number from 1 to 500 or an ascending range such as 10-25.";
+    } else if (byRecord && !shown) {
+      matches.textContent = "No ready records match. Check skipped records or clear filters.";
+    } else {
+      matches.textContent = filtered
+        ? `${shown} matching · ${hiddenSelected} selected outside this filter`
+        : "";
+    }
     selection.hidden = !filtered;
     const visibleSelected = count - hiddenSelected;
     only.disabled = shown === 0;
