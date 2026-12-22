@@ -94,6 +94,10 @@ function searchableText(item, scope) {
 }
 // Use identical content tests before saving and after encrypted read-back.
 // Only structure is inspected, never the values of custom fields.
+const ruleFilters = Object.fromEntries([0, 1, 2, 3, 4, 5].map(rule => [
+  "rule" + rule, ["Website rule · " + websiteRule(rule),
+    item => websites(item).some(site => site.match === rule)],
+]));
 const importContents = {
   noUsername: ["Logins without usernames", item => (item.kind || "login") === "login" && !item.username?.trim()],
   noSite: ["Logins without websites", item => (item.kind || "login") === "login" && !websites(item).some(site => site.url.trim())],
@@ -101,6 +105,7 @@ const importContents = {
   multiline: ["Multiline notes", item => /[\r\n]/.test(item.notes || "")],
   repeatedSite: ["Repeated website addresses", item => repeatedSites(websites(item)).length > 0],
   matchRules: ["Website match rules", item => websites(item).some(site => site.match != null)],
+  ...ruleFilters,
   multiSite: ["Multiple websites", item => websites(item).length > 1],
   multiTag: ["Multiple tags", item => itemTags(item).length > 1],
   textField: ["Text fields", item => item.custom?.some(field => field.type === 0)],
@@ -147,9 +152,12 @@ function batchTags(batch) {
 }
 function filters() {
   const batch = view === "imported" ? itemsInView() : null;
-  const checks = batch && Object.fromEntries(Object.entries(importFilters).map(
-    ([key, [label, matches]]) => [key, label + " · " + batch.filter(item => matches(item)).length],
-  ));
+  const checks = batch && Object.fromEntries(Object.entries(importFilters).flatMap(([key, [label, matches]]) => {
+    const count = batch.filter(item => matches(item)).length;
+    // Keep an active rule visible if an edit removed its last match.
+    if (!count && key !== importFilter && Object.hasOwn(ruleFilters, key)) return [];
+    return [[key, label + " · " + count]];
+  }));
   return `<div class="vault-filters">
     <select id="type-filter" aria-label="Filter by item type">
       <option value="">All types</option>
@@ -285,7 +293,7 @@ function list() {
       short: "These passwords have fewer than 16 characters. Length alone cannot establish strength.",
       missing: "An empty password may be intentional. Compare it with the original vault.",
       http: "At least one address uses HTTP. Verify the destination before signing in.",
-    }[importFilter] || "Numbers refer to the original file records, excluding the header. Locking clears this list. Your saved items stay in the vault.";
+    }[Object.hasOwn(ruleFilters, importFilter) ? "matchRules" : importFilter] || "Numbers refer to the original file records, excluding the header. Locking clears this list. Your saved items stay in the vault.";
     $(".listbody").insertAdjacentHTML("afterbegin", `<p class="reuse-info">${esc(hint)}</p>`);
   }
   if (view === "missing" && items.length)

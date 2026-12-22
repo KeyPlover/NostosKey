@@ -1273,7 +1273,7 @@ function openImport(run, focusSamples = false) {
     if (pending.length) indexReuse();
     for (const [option, label] of kindLabels) {
       const count = pending.filter(entry => matchesKind(entry, option.value)).length;
-      if (option.value === "currentOnly") option.hidden = !count;
+      if (option.value === "currentOnly" || Object.hasOwn(ruleFilters, option.value)) option.hidden = !count;
       option.text = pending.length ? label + " · " + count : label;
     }
   }
