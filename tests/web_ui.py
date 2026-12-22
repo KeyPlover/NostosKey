@@ -1182,7 +1182,15 @@ def preview(browser, base):
             page.locator('header [data-a="menu"]').click()
         page.locator('[data-a="import"]').click()
         before_samples = len(requests)
-        page.locator(".samples").get_by_role("button", name="KeePass CSV", exact=True).click()
+        page.locator("#format-guide summary").press("Enter")
+        page.locator("#guide-source").select_option(label="Bitwarden JSON")
+        assert "encrypted JSON" in page.locator("#guide-text").inner_text()
+        page.locator("#guide-source").select_option(label="KeePass CSV")
+        assert "KDB" in page.locator("#guide-text").inner_text()
+        assert len(requests) == before_samples
+        page.locator("#guide-sample").press("Enter")
+        assert page.locator("#format-guide").is_hidden()
+        page.locator(".migration [role=status]").filter(has_text="Sample · KeePass ·").wait_for()
         page.locator(".migration .primary:enabled").wait_for()
         for name, payload, sample, count in [
             ("private.1PUX", b"private", "1Password data", 3),

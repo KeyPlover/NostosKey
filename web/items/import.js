@@ -1121,6 +1121,13 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       <button data-format="Bitwarden">Bitwarden JSON</button><button>Bitwarden CSV</button>
       <button data-format="KeePass">KeePass CSV</button><button data-format="KeePassXC">KeePassXC CSV</button>
     </div>
+    <details id="format-guide">
+      <summary>Which file can I use?</summary>
+      <label for="guide-source">Compare supported formats</label>
+      <select id="guide-source"></select>
+      <p id="guide-text" aria-live="polite"></p>
+      <button id="guide-sample" type="button" class="border">Try this sample</button>
+    </details>
     <label for="csv">Or choose a test export</label><input id="csv" type="file" accept=".csv,text/csv,.json,.data,application/json">
     <button id="clear-export" type="button" hidden>Clear preview</button>
     <div id="csv-format" hidden>
@@ -1149,7 +1156,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       <small id="history-help">Previous passwords never transfer. Changing this choice clears your selection. Choose the items again before saving.</small>
     </div>
     <p role="status"></p>
-    <details hidden><summary>Review skipped records</summary>
+    <details id="skipped-records" hidden><summary>Review skipped records</summary>
       <select id="skip-filter" aria-label="Filter skipped records" hidden></select>
       <input hidden type="search" id="skip-record" aria-label="Find skipped records by number" aria-describedby="skip-count" placeholder="Record numbers, e.g. 3, 5–8" autocomplete="off" spellcheck="false">
       <small id="skip-count" aria-live="polite"></small>
@@ -1244,7 +1251,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     format = $("#csv-format"),
     dialect = $("#csv-dialect"),
     status = $(".migration [role=status]"),
-    details = $(".migration details"),
+    details = $("#skipped-records"),
     skipRecord = $("#skip-record"),
     skipCount = $("#skip-count"),
     skipFilter = $("#skip-filter"),
@@ -1602,6 +1609,29 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     review(input.files[0], false, "", historyMode.value, null, websiteLabels.checked);
   dialect.onchange = () => review(input.files[0], false, dialect.value);
   const samples = $(".samples");
+  const guide = $("#format-guide");
+  const source = $("#guide-source");
+  const formats = [...samples.querySelectorAll("button")];
+  const advice = {
+    "1Password data": "Use a simulated export.data file. Do not select or unpack a real 1PUX archive.",
+    "Bitwarden JSON": "Use a plain personal export with invented items. This importer cannot read encrypted JSON.",
+    KeePass: "Use a comma-separated UTF-8 test file. KDB and KDBX databases cannot be opened here.",
+    KeePassXC: "Choose UTF-8 CSV from a disposable test database. KDBX files are unsupported.",
+  };
+  for (const button of formats)
+    source.append(new Option(button.textContent, button.textContent.replace(/ CSV$/, "")));
+  source.onchange = () => {
+    const key = source.value;
+    $("#guide-text").textContent = [advice[key], importCoverage.get(key), exportLimits.get(key)]
+      .filter(Boolean).join(" ");
+  };
+  source.onchange();
+  $("#guide-sample").onclick = () => {
+    const button = formats[source.selectedIndex];
+    guide.open = false;
+    button.focus();
+    button.click();
+  };
   const recovery = $("#sample-recovery");
   const alternatives = new Map([
     ["1pux", "1Password data"], ["kdbx", "KeePassXC CSV"],
@@ -1614,6 +1644,8 @@ function openImport(run, focusSamples = false, rehearsal = false) {
   };
   async function review(file, sample = false, mode = "", history = "", split = null, keepLabels = false) {
     clearExport.hidden = !file;
+    guide.open = false;
+    guide.hidden = !!file;
     showUsers.checked = false;
     showUsers.parentElement.hidden = true;
     splitTags.checked = split === true;
