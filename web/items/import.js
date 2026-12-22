@@ -1972,6 +1972,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       ${labeled ? "<p>Hidden website labels use the website numbers at import. Reordering websites later leaves these field names unchanged.</p>" : ""}
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
       <details id="selected-records" ${previewOnly ? "open" : ""}><summary>Review selected records</summary>
+        <p>Selected file records · <span id="selection-ranges">${esc(recordRanges(positions))}</span></p>
         <p>Choose a record to return to its checkbox. Hidden records appear first. Opening one clears your filters.</p>
         <ul></ul>
       </details>

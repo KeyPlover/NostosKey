@@ -353,6 +353,7 @@ def stock(browser, alice, click_action):
             frame.locator('[data-view="imported"]').click()
             totals = frame.locator("#import-totals")
             totals.locator("summary").press("Enter")
+            assert "Saved file records · 2" in totals.inner_text()
             assert "1 verified" in totals.inner_text()
             assert "2 records · 0 unchecked · 0 matching · 1 unsupported" in totals.inner_text()
             assert "sample.csv" not in totals.inner_text()
@@ -1970,6 +1971,7 @@ def preview(browser, base):
         assert page.locator("#import-options input:checked").count() == 13
         page.locator("#first-ten").click()
         page.locator(".migration .primary").click()
+        assert page.locator("#selection-ranges").text_content() == "1–10"
         assert "10 of 13" in page.locator("#confirm-summary").inner_text()
         assert "synthetic" not in page.locator("#confirm-import").inner_text()
         page.locator("#review-selection").click()

@@ -306,6 +306,7 @@ function list() {
       $(".listbody").insertAdjacentHTML("afterbegin", `<details class="reuse-info" id="import-totals" ${totalsOpen ? "open" : ""}>
         <summary>Import summary · ${verified} verified</summary>
         <p>At import · ${total} record${total === 1 ? "" : "s"} · ${unchecked} unchecked · ${matching} matching · ${unsupported} unsupported.</p>
+        <p>Saved file records · ${esc(recordRanges([...lastImport.values()]))}</p>
         <p>These totals stay the same after edits or filtering. Locking clears this summary.</p>
       </details>`);
     }
