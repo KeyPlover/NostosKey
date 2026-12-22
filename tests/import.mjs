@@ -386,3 +386,29 @@ test("skipped rows distinguish saved matches from earlier ready records", () => 
   assert.deepEqual(Array.from(two.skipped[0].sources), [1, 2]);
   assert.doesNotMatch(JSON.stringify(two.skipped), /Synthetic|trial|example|https:/);
 });
+
+test("current-only JSON import requires explicit consent and discards previous values", () => {
+  const login = { type: 1, name: "Trial", login: { password: "current-fixture" },
+    passwordHistory: [{ password: "omitted-fixture", lastUsedDate: "2025-01-01T10:00:00Z" }] };
+  const source = JSON.stringify({ encrypted: false, folders: [], items: [
+    login,
+    { ...login, name: "Restricted", reprompt: 1 },
+    { ...login, name: "Extra", attachments: [{ id: "omitted" }] },
+    { ...login, name: "Malformed", passwordHistory: "omitted" },
+    { ...login, name: "Empty", login: {} },
+    { ...login, name: "OTP", login: { ...login.login, totp: "omitted" } },
+    { ...login, name: "Unexpected", passwordHistory: [{ password: "omitted", field: "omitted" }] },
+  ] });
+  for (const allow of [false, "true", 1]) {
+    const result = parse(source, [], "", allow);
+    assert.equal(result.ready.length, 0);
+    assert.equal(result.unsupported, 7);
+    assert.doesNotMatch(JSON.stringify(result), /omitted|current-fixture/);
+  }
+  const result = parse(source, [], "", true);
+  assert.deepEqual([...result.historyRecords], [1]);
+  assert.equal(result.ready.length, 1);
+  assert.equal(result.ready[0].password, "current-fixture");
+  assert.doesNotMatch(JSON.stringify(result), /omitted|lastUsedDate|passwordHistory/);
+  assert.equal(parse(source, result.ready, "", true).duplicates, 1);
+});

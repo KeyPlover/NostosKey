@@ -23,6 +23,7 @@ def issue(service, name):
 def stock(browser, alice, click_action):
     master = secrets.token_urlsafe(27) + "aA1!"
     secret = secrets.token_urlsafe(24)
+    previous = secrets.token_urlsafe(24)
     leaks = []
     for restore in (False, True):
         page = browser.new_page(locale="en-US")
@@ -35,6 +36,7 @@ def stock(browser, alice, click_action):
                 for x in (
                     master,
                     secret,
+                    previous,
                     "Fieldwork",
                     "Studio desk",
                     "alternate.test",
@@ -42,6 +44,7 @@ def stock(browser, alice, click_action):
                     "secondary.test",
                     "JSON trial",
                     "Migration folder",
+                    "Previous fixture marker",
                     "Migration field",
                     "Imported hidden marker",
                     "Imported note marker",
@@ -121,8 +124,12 @@ def stock(browser, alice, click_action):
             click("Add item")
             page.get_by_label("Item name").first.fill(item)
             page.get_by_label("Username").first.fill("alice@keyplover.test")
-            page.locator("input[type=password]:visible").first.fill(secret)
+            page.locator("input[type=password]:visible").first.fill(previous)
             page.locator("textarea:visible").fill(note)
+            click("Save")
+            page.get_by_text("View login", exact=True).first.wait_for()
+            click("Edit")
+            page.locator("input[type=password]:visible").first.fill(secret)
             click("Save")
         page.get_by_text("View login", exact=True).first.wait_for()
         if page.locator("textarea:visible").first.input_value() != note:
@@ -143,6 +150,11 @@ def stock(browser, alice, click_action):
                 content = download.path().read_bytes()
                 download.delete()
                 assert secret.encode() in content
+                if extension == ".json":
+                    history = json.loads(content)["items"][0]["passwordHistory"]
+                    assert history[0]["password"] == previous
+                else:
+                    assert previous.encode() not in content
                 downloads.append({"name": "sample" + extension, "mimeType": mime, "buffer": content})
             page.close()
             click_action(alice, "openVault")
@@ -165,6 +177,11 @@ def stock(browser, alice, click_action):
             alice.on("request", track_preview)
             for payload, source in zip(downloads, ("Bitwarden JSON", "Bitwarden"), strict=True):
                 frame.locator("#csv").set_input_files(payload)
+                if source == "Bitwarden JSON":
+                    frame.locator("#history-mode").wait_for()
+                    assert frame.locator("#history-mode").input_value() == "skip"
+                    assert previous not in frame.locator(".migration").inner_html()
+                    frame.locator("#history-mode").select_option("current")
                 frame.locator(".migration [role=status]").filter(
                     has_text=f"{source} · 0 ready · 1 matching · 0 unsupported"
                 ).wait_for()
@@ -304,6 +321,7 @@ def stock(browser, alice, click_action):
             ], "items": [{
                 "type": 1, "name": "JSON trial", "folderId": "test",
                 "notes": "Imported note marker", "favorite": True,
+                "passwordHistory": [{"password": "Previous fixture marker"}],
                 "fields": [
                     {"type": 1, "name": "Migration field", "value": "Imported hidden marker"},
                 ],
@@ -317,7 +335,14 @@ def stock(browser, alice, click_action):
                 "name": "trial.json", "mimeType": "application/json",
                 "buffer": json.dumps(export).encode(),
             })
-            frame.locator("#choose-import summary").click()
+            frame.locator("#history-mode").wait_for()
+            assert frame.locator(".migration .primary").is_disabled()
+            frame.locator("#history-mode").select_option("current")
+            row = frame.locator("#import-options input")
+            row.wait_for()
+            assert not row.is_checked()
+            assert "Previous fixture marker" not in frame.locator("dialog").inner_html()
+            row.check()
             frame.locator("#import-coverage summary").click()
             assert frame.locator("#import-coverage dd").all_inner_texts() == [
                 "1", "0", "2", "1", "1", "0", "1",
@@ -333,6 +358,8 @@ def stock(browser, alice, click_action):
             for marker in ("Imported hidden marker", "Migration field", "Imported note marker"):
                 assert marker not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
+            frame.get_by_text("Current passwords only for 1 selected login", exact=False).wait_for()
+            frame.locator("#save-selection").click()
             frame.get_by_role("heading", name="JSON trial").wait_for(timeout=6000)
             frame.locator("dialog").wait_for(state="hidden")
             frame.get_by_text("https://secondary.test", exact=True).wait_for()

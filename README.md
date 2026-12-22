@@ -59,11 +59,13 @@ For a synthetic file, choose a UTF-8 CSV with a header row or a plain Bitwarden 
 
 - 1Password CSV supports Title, Url, Username, Password, Notes, Tags and Favorite.
 - Bitwarden CSV supports secure notes and login rows with one website and a folder mapped to a tag.
-- Bitwarden personal JSON supports secure notes and logins with up to 32 website addresses and their matching rules. The importer skips shared, restricted or deleted records and populated password histories, unsupported custom fields, passkeys and one-time codes. Each item can include up to 32 single-line text and hidden fields. It maps folders to tags and creates new item IDs.
+- Bitwarden personal JSON supports secure notes and logins with up to 32 website addresses and their matching rules. The importer skips shared, restricted or deleted records, unsupported custom fields, passkeys and one-time codes. Logins with password history are skipped by default. Each item can include up to 32 single-line text and hidden fields. It maps folders to tags and creates new item IDs.
 - KeePass CSV supports Account, Login Name, Password, Web Site and Comments. When a fully quoted classic export contains backslashes, select **KeePass classic** for the original KeePass escape rules or **Standard CSV** for literal backslashes. Check the source format before continuing. Title, User Name, Password, URL and Notes are also recognized.
 - KeePassXC CSV maps Group to a tag and reads Title, Username, Password, URL and Notes. Source icons and timestamps are omitted. Rows containing TOTP secrets are skipped.
 
 Under **Choose items**, search by **Title**, **Username** or **Exact hostname**. Try `demo.test` with a built-in sample. Hostname search includes secondary addresses, skips regular expression rules and never contacts the website. Passwords, notes and custom field values stay out of search. Check the selection count before confirming.
+
+**Bitwarden JSON with password history.** For a synthetic login with a current password and previous passwords, choose **Review current passwords only**. Changing this option clears the selection. Check the desired items again and confirm that previous passwords will be omitted. Other unsupported entries stay excluded. The next file starts with the default skip setting.
 
 **Import a small batch.** Choose **File record or range** and enter `1-10`. Numbers refer to the original records, excluding a CSV header. Skipped entries keep their numbers. Click **Select only matches** to exclude other entries before saving. Filtering alone preserves all selections.
 

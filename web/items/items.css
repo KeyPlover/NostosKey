@@ -751,6 +751,8 @@ aside [data-a="sync:menu"] {
 .migration input { display: block; width: 100%; margin-top: 6px }
 .migration .actions { justify-content: flex-end; flex-wrap: wrap }
 .migration .error { color: #ffb59e }
+.migration .primary { color: #102841; background: #83e4d4 }
+.migration .primary:hover { background: #a3f6e8 }
 .migration .primary:disabled { opacity: .55; cursor: default }
 .password-options { font-size: 13px; color: #b6cadd; padding: 2px 6px }
 .password-options summary { cursor: pointer; color: #93edda }
@@ -830,7 +832,7 @@ aside [data-a="sync:menu"] {
   padding: 10px 0;
   border-top: 1px solid #456077;
 }
-.migration :is(input,summary) { scroll-margin-bottom: 76px }
+.migration :is(input,select,summary) { scroll-margin-bottom: 76px }
 #custom-rows:empty { display: none }
 .custom-row { display: flex; align-items: center; gap: 8px; padding: 10px; background: #101b29; border-radius: 9px }
 .custom-row + .custom-row { margin-top: 6px }
@@ -868,8 +870,8 @@ aside [data-a="sync:menu"] {
 #import-selection:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px }
 #import-selection button { color: #93edda; padding: 6px 0; font-size: 13px }
 #import-selection button:disabled { color: #9da9b7; cursor: default }
-#csv-format { margin-top: 16px }
-#reuse-group:not([hidden]), #skip-filter:not([hidden]), #csv-dialect, #import-scope, #import-kind, #import-tag:not([hidden]) { display: block; width: 100%; margin: 6px 0; padding: 8px; background: #101b29; color: inherit; border: 1px solid #456077; border-radius: 6px }
+#history-choice, #csv-format { margin-top: 16px }
+#history-mode, #reuse-group:not([hidden]), #skip-filter:not([hidden]), #csv-dialect, #import-scope, #import-kind, #import-tag:not([hidden]) { display: block; width: 100%; margin: 6px 0; padding: 8px; background: #101b29; color: inherit; border: 1px solid #456077; border-radius: 6px }
 
 #edit :is(.undo-generation, .undo-row) { color: #93edda; justify-self: start; padding: 6px; font-size: 13px }
 #edit :is(.undo-generation, .undo-row)[hidden] { display: none }

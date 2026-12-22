@@ -129,7 +129,7 @@ function importLimit({ title, username, password, site, notes, tag }) {
 
 // Accept plain personal exports only. Discard source IDs and report unsupported
 // records without disclosing any source values or user-defined field names.
-function bitwardenItems(text, existing) {
+function bitwardenItems(text, existing, currentOnly) {
   let data;
   try {
     data = JSON.parse(text);
@@ -175,6 +175,7 @@ function bitwardenItems(text, existing) {
   const match = importMatches(existing);
   const result = {
     source: "Bitwarden JSON",
+    historyRecords: new Set(),
     ready: [],
     skipped: [],
     duplicates: 0,
@@ -213,8 +214,19 @@ function bitwardenItems(text, existing) {
       skip("Contains a one-time code or passkey");
       continue;
     }
+    const history = record.passwordHistory;
+    if (history != null && (!Array.isArray(history) || (history.length && (
+      note || !login.password || history.some(change =>
+        typeof change?.password !== "string" ||
+        (change.lastUsedDate != null && typeof change.lastUsedDate !== "string") ||
+        hasExtras(change, ["password", "lastUsedDate"]))
+    )))) {
+      skip("Unsupported password history");
+      continue;
+    }
     if (
       hasExtras(record, [
+        "passwordHistory",
         "id",
         "type",
         "name",
@@ -293,6 +305,13 @@ function bitwardenItems(text, existing) {
       skip("Unsupported website or matching rule");
       continue;
     }
+    if (history?.length) {
+      result.historyRecords.add(i + 1);
+      if (currentOnly !== true) {
+        skip("Contains previous passwords. Choose current passwords only to review this login.");
+        continue;
+      }
+    }
     const sites = uris.map((u) => ({ url: u.uri, match: u.match ?? null }));
     const item = {
       kind: note ? "note" : "login",
@@ -328,12 +347,12 @@ function classicEscapes(text) {
     text.includes("\\");
 }
 
-function importRows(text, existing, dialect = "") {
+function importRows(text, existing, dialect = "", currentOnly = false) {
   text = text.replace(/^\uFEFF/, "");
   const classic = dialect === "classic";
   if (classicEscapes(text) ? !["classic", "standard"].includes(dialect) : dialect)
     throw Error();
-  if (text.trimStart().startsWith("{")) return bitwardenItems(text, existing);
+  if (text.trimStart().startsWith("{")) return bitwardenItems(text, existing, currentOnly);
   const rows = [];
   let row = [],
     value = "",
@@ -641,6 +660,14 @@ function openImport(run) {
       </select>
       <small>Choose the original exporter’s format to keep passwords intact.</small>
     </div>
+    <div id="history-choice" hidden>
+      <label for="history-mode">Logins with password history</label>
+      <select id="history-mode" aria-describedby="history-help">
+        <option value="skip">Skip these logins</option>
+        <option value="current">Review current passwords only</option>
+      </select>
+      <small id="history-help">Previous passwords never transfer. Changing this choice clears your selection. Choose the items again before saving.</small>
+    </div>
     <p role="status"></p>
     <details hidden><summary>Review skipped records</summary>
       <select id="skip-filter" aria-label="Filter skipped records" hidden></select>
@@ -687,6 +714,8 @@ function openImport(run) {
     <p class="error" role="alert"></p>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
   const input = $("#csv"),
+    historyChoice = $("#history-choice"),
+    historyMode = $("#history-mode"),
     format = $("#csv-format"),
     dialect = $("#csv-dialect"),
     status = $(".migration [role=status]"),
@@ -902,6 +931,7 @@ function openImport(run) {
     updateSelection();
   };
   input.onchange = () => review(input.files[0]);
+  historyMode.onchange = () => review(input.files[0], false, "", historyMode.value);
   dialect.onchange = () => review(input.files[0], false, dialect.value);
   const samples = $(".samples");
   samples.onclick = (event) => {
@@ -909,7 +939,9 @@ function openImport(run) {
     input.value = "";
     review(new Blob([sampleExport(event.target.textContent)]), true);
   };
-  async function review(file, sample = false, mode = "") {
+  async function review(file, sample = false, mode = "", history = "") {
+    historyMode.value = history || "skip";
+    historyChoice.hidden = !history;
     format.hidden = !mode;
     dialect.value = mode;
     const current = ++revision;
@@ -955,7 +987,8 @@ function openImport(run) {
           return;
         }
       }
-      const result = importRows(text, items, mode);
+      const result = importRows(text, items, mode, history === "current");
+      historyChoice.hidden = !result.historyRecords?.size;
       pending = result.ready;
       favorites.parentElement.hidden = !pending.some(entry => entry.favorite) ||
         pending.every(entry => entry.favorite);
@@ -1014,17 +1047,20 @@ function openImport(run) {
         const box = document.createElement("input");
         box.type = "checkbox";
         box.dataset.record = record;
-        box.checked = true;
+        box.checked = !history;
+        const omitHistory = result.historyRecords?.has(record);
+        if (omitHistory) box.dataset.currentOnly = "true";
         label.append(
           box,
           document.createTextNode(
-            `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}`,
+            `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}${omitHistory ? " · Current password only" : ""}`,
           ),
         );
         label.append(document.createTextNode(""));
         options.append(label);
       }
       picker.hidden = !pending.length;
+      picker.open = !!history && !!pending.length;
       coverage.querySelector("p").textContent = importCoverage.get(result.source);
       coverage.hidden = false;
       updateSelection();
@@ -1034,6 +1070,7 @@ function openImport(run) {
       picker.hidden = true;
       options.replaceChildren();
       updateSelection();
+      historyChoice.hidden = true;
       if (format.hidden) input.value = "";
       error.textContent = importMessage(problem);
     }
@@ -1044,7 +1081,8 @@ function openImport(run) {
     const chosen = pending.filter((entry, index) => boxes[index].checked);
     if (!chosen.length) return;
     const hidden = options.querySelectorAll("label[hidden] input:checked").length;
-    if (chosen.length < 10 && !hidden) return saveSelection(chosen);
+    const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
+    if (chosen.length < 10 && !hidden && !withoutHistory) return saveSelection(chosen);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1053,6 +1091,7 @@ function openImport(run) {
       <h2 id="confirm-title">Confirm import</h2>
       <p id="confirm-summary">You selected ${chosen.length} of ${pending.length} ready items for ${destination}.
         ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
+      ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
       <p>Saving creates individual items. Stopping later keeps completed saves.</p>
       <div class="actions"><button id="review-selection" class="border">Back to selection</button>
       <button id="save-selection" class="primary">Import ${chosen.length} item${chosen.length === 1 ? "" : "s"}</button></div>
