@@ -142,8 +142,19 @@ const hasImportExtras = (object, allowed) =>
       !(Array.isArray(value) && !value.length),
   );
 
+// Only record numbers survive the parser, never the history entries.
+function acceptCurrentOnly(result, record, currentOnly) {
+  result.historyRecords.add(record);
+  if (currentOnly === true) return true;
+  result.skipped.push({
+    record, reason: "Contains previous passwords. Choose current passwords only to review this login.",
+  });
+  result.unsupported++;
+  return false;
+}
+
 // Standalone export.data only. Never unpack archives or combine vaults.
-function onePasswordItems(data, existing) {
+function onePasswordItems(data, existing, currentOnly) {
   const account = data.accounts?.[0];
   const vault = account?.vaults?.[0];
   if (!Array.isArray(data.accounts) || data.accounts.length !== 1 ||
@@ -157,7 +168,8 @@ function onePasswordItems(data, existing) {
   if (vault.items.length > 500) throw new ImportProblem("count");
   const match = importMatches(existing);
   const result = {
-    source: "1Password data", ready: [], skipped: [], duplicates: 0, unsupported: 0,
+    source: "1Password data", historyRecords: new Set(),
+    ready: [], skipped: [], duplicates: 0, unsupported: 0,
   };
   for (const [i, record] of vault.items.entries()) {
     const skip = reason => {
@@ -174,8 +186,8 @@ function onePasswordItems(data, existing) {
     if (hasImportExtras(record, ["uuid", "favIndex", "createdAt", "updatedAt",
           "state", "categoryUuid", "overview", "details"]) ||
         hasImportExtras(info, ["title", "subtitle", "url", "urls", "tags", "ps", "pbe", "pgrng"]) ||
-        hasImportExtras(details, ["loginFields", "notesPlain"])) {
-      skip("Contains sections, history, attachments or other unsupported data");
+        hasImportExtras(details, ["loginFields", "notesPlain", "passwordHistory"])) {
+      skip("Contains sections, attachments or other unsupported data");
       continue;
     }
     const fields = new Map();
@@ -226,6 +238,17 @@ function onePasswordItems(data, existing) {
       }
       sites.unshift({ url: primary, match: null });
     }
+    const history = details.passwordHistory;
+    if (history != null && (!Array.isArray(history) || (history.length && (
+      !password || history.some(change =>
+        typeof change?.value !== "string" ||
+        !Number.isSafeInteger(change.time) || change.time < 0 ||
+        Object.keys(change).some(key => key !== "value" && key !== "time"))
+    )))) {
+      skip("Unsupported password history");
+      continue;
+    }
+    if (history?.length && !acceptCurrentOnly(result, i + 1, currentOnly)) continue;
     const item = {
       kind: "login", title, username, password, notes, tags, tag: tags[0] || "",
       sites, site: sites[0]?.url || "", favorite: record.favIndex > 0,
@@ -251,7 +274,7 @@ function jsonItems(text, existing, currentOnly) {
   }
   if (data?.encrypted === true) throw new ImportProblem("encrypted");
   if (data?.organizationId || data?.collections?.length) throw new ImportProblem("shared");
-  if (data && Object.hasOwn(data, "accounts")) return onePasswordItems(data, existing);
+  if (data && Object.hasOwn(data, "accounts")) return onePasswordItems(data, existing, currentOnly);
   if (data?.items?.length > 500 || data?.folders?.length > 500)
     throw new ImportProblem("count");
   if (Array.isArray(data?.items) && !data.items.length)
@@ -406,13 +429,7 @@ function jsonItems(text, existing, currentOnly) {
       skip("Unsupported website or matching rule");
       continue;
     }
-    if (history?.length) {
-      result.historyRecords.add(i + 1);
-      if (currentOnly !== true) {
-        skip("Contains previous passwords. Choose current passwords only to review this login.");
-        continue;
-      }
-    }
+    if (history?.length && !acceptCurrentOnly(result, i + 1, currentOnly)) continue;
     const sites = uris.map((u) => ({ url: u.uri, match: u.match ?? null }));
     const item = {
       kind: note ? "note" : "login",
@@ -723,7 +740,7 @@ function reviewInterruption(run) {
 }
 
 const importCoverage = new Map([
-  ["1Password data", "Single Private vault only. Active logins with basic username and password fields, unlabeled websites, tags and notes. Sections and password history are unsupported."],
+  ["1Password data", "Single Private vault only. Active logins with basic username and password fields, unlabeled websites, tags and notes. Sections are unsupported. Previous passwords never transfer."],
   ["1Password", "1Password CSV covers Login and Password items only. Passkeys and linked items are absent. Rows with one-time codes are skipped."],
   ["Bitwarden", "CSV supports one website per login here. For multiple websites or supported custom fields, try a synthetic personal JSON export."],
   ["Bitwarden JSON", "Only personal logins and secure notes are supported. Attachments, passkeys and password histories are outside this import."],

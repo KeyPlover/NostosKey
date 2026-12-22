@@ -480,3 +480,27 @@ test("1Password data never merges vaults or imports ambiguous or partial logins"
   assert.equal(result.ready.length, 0);
   assert.doesNotMatch(JSON.stringify(result.skipped), /Synthetic|previous|demonstration|private/);
 });
+
+test("1Password history stays out of current-only previews and saved fields", () => {
+  const item = demoLogin();
+  const prior = { value: "previous fixture", time: 1500000000 };
+  item.details.passwordHistory = [prior];
+  const text = privateExport([item]);
+  for (const setting of [false, "current", 1]) {
+    const result = parse(text, [], "", setting);
+    assert.deepEqual([...result.historyRecords], [1]);
+    assert.equal(result.ready.length, 0);
+    assert.equal(result.unsupported, 1);
+    assert.doesNotMatch(JSON.stringify(result), /previous fixture/);
+  }
+  const enabled = parse(text, [], "", true);
+  assert.deepEqual([...enabled.historyRecords], [1]);
+  assert.equal(enabled.ready[0].password, " demonstration ");
+  assert.doesNotMatch(JSON.stringify(enabled), /previous fixture|1500000000/);
+  for (const invalid of [{ ...prior, time: -1 }, { ...prior, extra: true }, null]) {
+    item.details.passwordHistory = [invalid];
+    const rejected = parse(privateExport([item]), [], "", true);
+    assert.equal(rejected.ready.length, 0);
+    assert.equal(rejected.historyRecords.size, 0);
+  }
+});

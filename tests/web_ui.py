@@ -335,6 +335,7 @@ def stock(browser, alice, click_action):
                         {"designation": "username", "fieldType": "T", "value": "trial"},
                         {"designation": "password", "fieldType": "P", "value": secret},
                     ],
+                    "passwordHistory": [{"value": "Previous fixture marker", "time": 1500000000}],
                     "notesPlain": "Imported note marker\nMigration line two",
                 },
             }]}
@@ -342,10 +343,18 @@ def stock(browser, alice, click_action):
                 "name": "export.data", "mimeType": "application/octet-stream",
                 "buffer": json.dumps({"accounts": [{"vaults": [private]}]}).encode(),
             })
-            frame.locator("#choose-import summary").click()
+            frame.locator("#history-mode").wait_for()
+            assert frame.locator(".migration .primary").is_disabled()
+            frame.locator("#history-mode").select_option("current")
+            row = frame.locator("#import-options input")
+            row.wait_for()
+            assert not row.is_checked()
+            assert "Previous fixture marker" not in frame.locator("dialog").inner_html()
+            row.check()
             frame.locator("#import-tag").select_option(label="Tag · Nested/Demo")
             assert frame.locator("#import-options input:visible").count() == 1
             frame.locator(".migration .primary").click()
+            frame.locator("#save-selection").click()
             frame.get_by_role("heading", name="Private demo login").wait_for(timeout=6000)
             click_action(frame, "reveal")
             assert frame.locator(".password").inner_text() == secret
