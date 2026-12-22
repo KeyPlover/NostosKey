@@ -263,10 +263,12 @@ function revisionChanges(p) {
   if (!p.previousFields || !p.fields) return "";
   const keys = new Set([...Object.keys(p.previousFields), ...Object.keys(p.fields)]);
   const changed = [...keys].filter(k => p.previousFields[k] !== p.fields[k]);
+  const change = key => !Object.hasOwn(p.previousFields, key) ? "Added"
+    : !Object.hasOwn(p.fields, key) ? "Removed" : "Changed";
   const show = value => value === undefined ? "Not set" : esc(JSON.stringify(value));
   return `<details class="card revision-changes" open>
     <summary>Changes since revision ${p.revision - 1} (${changed.length})</summary>
-    ${changed.map(k => `<div class="data"><strong>${esc(k)}</strong>
+    ${changed.map(k => `<div class="data"><div><strong>${esc(k)}</strong><small>${change(k)}</small></div>
       <div><small>Before</small><code>${show(p.previousFields[k])}</code>
       <small>Now</small><code>${show(p.fields[k])}</code></div></div>`).join("")}
   </details>`;
@@ -290,13 +292,15 @@ function reviewerCapacity(project, required) {
 function votePreview(project) {
   if (!project.fields || !data.permissions.includes("checkout")) return "";
   const diff = revisionChanges(project);
-  const fields = diff || `<details class="card revision-changes" open>
-    <summary>Current preview fields</summary>
-    ${Object.entries(project.fields).map(([name, value]) =>
+  const context = Object.entries(project.fields).filter(([key, value]) =>
+    !diff || project.previousFields[key] === value);
+  const fields = context.length ? `<details class="card revision-changes preview-context" ${diff ? "" : "open"}>
+    <summary>${diff ? "Unchanged" : "Current"} preview fields (${context.length})</summary>
+    ${context.map(([name, value]) =>
       `<div class="data"><strong>${esc(name)}</strong><code>${esc(JSON.stringify(value))}</code></div>`
     ).join("")}
-  </details>`;
-  return `${fields}<h3 class="eyebrow">Resolved message</h3>
+  </details>` : "";
+  return `${diff}${fields}<h3 class="eyebrow">Resolved message</h3>
     <pre class="card output">${esc(project.message)}</pre>`;
 }
 function confirmReviewAction(action) {

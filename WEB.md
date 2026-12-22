@@ -52,7 +52,7 @@ The automated test substitutes virtual USB devices. A future hardware trial need
 ## Try collaborative review
 
 - As **alice**, edit the development preview under Projects and submit the revision.
-- Open a new profile as **casey**. Inspect the resolved message, mark the revision reviewed and approve it.
+- Open a new profile as **casey**. Inspect the resolved message and mark the revision reviewed. Choose Approve to review the changes. When an earlier preview is available, expand Unchanged preview fields to see the rest of the configuration. Press Escape to cancel or confirm to record your vote.
 - As **admin**, open **Projects** and choose **Require 2 approvals**. Check the revision, existing vote count and number of independent reviewers. Press Escape to cancel or confirm to clear the current reviews and votes. If someone voted in another browser, refresh and check the new totals before retrying.
 - Revoke Casey in **Team** and return to **Projects**. Revocation ends Casey's sessions and invalidates their vote. With two approvals required, the page warns when only one reviewer remains. The count reflects membership at the last refresh. In a fresh installation, an owner can invite another reviewer from **Team**.
 - As **audit**, inspect the log without gaining access to anyone else's personal items.
