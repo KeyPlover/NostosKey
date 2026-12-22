@@ -1960,10 +1960,17 @@ def preview(browser, base):
         page.locator("#csv").set_input_files({
             "name": "batch.csv", "mimeType": "text/csv",
             "buffer": ("Account,Login Name,Password,Web Site,Comments\n" +
-                       "".join(f"Item {i},demo,synthetic,,\n" for i in range(10))).encode(),
+                       "".join(f"Item {i},demo,synthetic,,\n" for i in range(13))).encode(),
         })
+        page.locator("#choose-import summary").click()
+        page.locator("#first-ten").press("Enter")
+        assert page.locator("#import-options input:checked").count() == 10
+        assert page.locator("#undo-selection").evaluate("e => e === document.activeElement")
+        page.locator("#undo-selection").press("Enter")
+        assert page.locator("#import-options input:checked").count() == 13
+        page.locator("#first-ten").click()
         page.locator(".migration .primary").click()
-        assert "10 of 10" in page.locator("#confirm-summary").inner_text()
+        assert "10 of 13" in page.locator("#confirm-summary").inner_text()
         assert "synthetic" not in page.locator("#confirm-import").inner_text()
         page.locator("#review-selection").click()
         assert page.locator("#import-options input:checked").count() == 10
