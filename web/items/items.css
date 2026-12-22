@@ -913,3 +913,6 @@ aside [data-a="sync:menu"] {
   padding: 10px;
 }
 .matches button:hover { background: #373e49 }
+
+#saving-status { padding: 24px; text-align: center }
+#saving-status h2 { font-size: 18px; margin: 0 0 18px }

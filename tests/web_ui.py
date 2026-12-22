@@ -1486,6 +1486,12 @@ def preview(browser, base):
                 return save(entry);
             };
             vault.read = () => {
+                if (failures === 2) {
+                    failures--;
+                    return new Promise((_, reject) => {
+                        window.failRefresh = () => reject(Error("synthetic read failure"));
+                    });
+                }
                 if (failures-- > 0) throw Error("synthetic read failure");
                 return read();
             };
@@ -1494,6 +1500,11 @@ def preview(browser, base):
         page.locator("#edit .error").filter(has_text="Save not confirmed").wait_for()
         assert page.locator("#title").input_value() == "Confirmed edit"
         page.locator("#edit .primary").click()
+        page.locator("#saving-status").wait_for()
+        assert not page.locator("#edit").count()
+        page.keyboard.press("Escape")
+        assert page.locator("#saving-status").is_visible()
+        page.evaluate("window.failRefresh()")
         page.locator("#saved-refresh").wait_for()
         assert not page.locator(".item, #edit").count()
         page.keyboard.press("Escape")

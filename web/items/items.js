@@ -1011,8 +1011,13 @@ async function save(item, run) {
   selected = id;
   view = "vault";
   resetSearch();
-  modal.close();
+  // A confirmed draft must no longer accept edits while its replacement loads.
+  modal.innerHTML = `<section id="saving-status">
+    <h2 id="item-heading" aria-live="polite" tabindex="-1">Item saved. Refreshing vault…</h2>
+    <button class="border" data-a="lock">Lock vault</button></section>`;
+  $("#item-heading").focus();
   if (await refreshAfterWrite(run)) {
+    closeEditor();
     $(".split").classList.add("viewing");
     toast("Item saved");
   }
@@ -1102,6 +1107,9 @@ document.addEventListener("submit", async (e) => {
           return;
         }
       }
+      conceal();
+      form.querySelector(".edit-body").inert = true;
+      form.querySelector(".primary").textContent = "Saving…";
       await save(
         {
           ...original,
@@ -1132,6 +1140,10 @@ document.addEventListener("submit", async (e) => {
     }
   } finally {
     if (run === generation) busy = false;
+    if (form.id === "edit" && form.isConnected) {
+      form.querySelector(".edit-body").inert = false;
+      form.querySelector(".primary").textContent = "Save";
+    }
     form.querySelector(".primary").disabled = false;
   }
 });
