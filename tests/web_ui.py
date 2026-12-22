@@ -509,7 +509,9 @@ def stock(browser, alice, click_action):
             frame.get_by_text("Check tags.", exact=False).wait_for()
             assert frame.locator(".migration .primary").is_disabled()
             assert "Imported note marker" not in frame.locator("dialog").inner_html()
-            click_action(frame, "cancel")
+            assert "Private text note" not in frame.locator("dialog").inner_html()
+            frame.locator(".open-match").press("Enter")
+            assert frame.locator(".detail h1:focus").inner_text() == "Private text note"
             assert not frame.locator('[data-a="reveal"]').count()
             click_action(frame, "editItem")
             assert not frame.locator("#password").count()

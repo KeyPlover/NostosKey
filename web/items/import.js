@@ -69,6 +69,8 @@ function importDetails(item) {
   ]);
 }
 
+// A symbol keeps navigation targets out of serialized skip reports.
+const savedTarget = Symbol("saved match");
 // Only compare secrets in memory. Report record numbers, never values.
 function importMatches(existing) {
   const seen = new Map();
@@ -76,7 +78,8 @@ function importMatches(existing) {
     const password = item.password ?? "";
     const details = importDetails(item);
     for (const key of importKeys(item)) {
-      if (!seen.has(key)) seen.set(key, { source, passwords: new Map() });
+      if (!seen.has(key)) seen.set(key, { source, passwords: new Map(), id: item.id });
+      else seen.get(key).id = null; // More than one saved item has this key.
       const { passwords } = seen.get(key);
       if (!passwords.has(password)) passwords.set(password, new Set());
       passwords.get(password).add(details);
@@ -95,6 +98,9 @@ function importMatches(existing) {
     const sources = [...new Set(matches.map(match => match.source))];
     const reason = matchReason(item, variants);
     const result = { matching: true, sources, reason };
+    const saved = new Set(matches.filter(m => m.source === null).map(m => m.id));
+    const [target] = saved;
+    if (saved.size === 1 && target) result[savedTarget] = target;
     // Two lookup keys can point to the same details. Only explain differences
     // when the comparison is unambiguous. Never display field names from a file.
     if (reason === detailConflict && variants.length && variants.every(set => set.size === 1)) {
@@ -1323,7 +1329,7 @@ function openImport(run) {
         tagFilter.hidden = false;
       }
       const groups = new Map();
-      for (const { record, reason, matching, sources, differences } of result.skipped) {
+      for (const { record, reason, matching, sources, differences, [savedTarget]: target } of result.skipped) {
         const group = reason === passwordConflict ? "Password differences"
           : reason === detailConflict ? "Other differences"
           : matching ? "Unchanged matches" : "Unsupported";
@@ -1332,8 +1338,22 @@ function openImport(run) {
         li.textContent = `Record ${record} · ${reason}`;
         if (differences?.length) li.append(" Check " + differences.join(", ") + ".");
         for (const source of sources || []) {
-          if (source === null) li.append(" · Active vault match");
-          else {
+          if (source === null) {
+            li.append(" · Active vault match");
+            if (target) {
+              const link = document.createElement("button");
+              link.type = "button";
+              link.className = "open-match";
+              link.textContent = "Close preview and open saved item";
+              link.onclick = () => {
+                if (busy || run !== generation || current !== revision || !link.isConnected) return;
+                if (!items.some(item => item.id === target)) return;
+                closeEditor();
+                openRelatedItem(target, "vault");
+              };
+              li.append(" · ", link);
+            }
+          } else {
             const link = document.createElement("button");
             link.type = "button";
             link.dataset.source = source;

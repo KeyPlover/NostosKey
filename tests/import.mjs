@@ -631,3 +631,15 @@ test("reordered secure note tags match without combining different sources", () 
   assert.equal(parse(privateExport([note(["Two", "Three"])]), result.ready).ready.length, 1);
   assert.equal(parse(privateExport([note(["Two", "One"], "Changed")]), result.ready).ready.length, 1);
 });
+
+test("only unambiguous active vault matches can be opened from the skip report", () => {
+  const csv = header + "Example,trial,sample,,";
+  const entry = { ...parse(csv, []).ready[0], id: "local-test-id" };
+  const lookup = runInNewContext(
+    readFileSync(new URL("../web/items/import.js", import.meta.url), "utf8") +
+      "\n(text, saved) => importRows(text, saved).skipped[0][savedTarget]",
+  );
+  assert.equal(lookup(csv, [entry]), entry.id);
+  assert.equal(lookup(csv, [entry, { ...entry, id: "second" }]), undefined);
+  assert.doesNotMatch(JSON.stringify(parse(csv, [entry]).skipped), /local-test-id/);
+});

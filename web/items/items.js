@@ -1165,24 +1165,8 @@ document.addEventListener("click", async (e) => {
       $(".search input").focus();
       return;
     }
-    if (action === "item" || action === "match") {
-      conceal();
-      selected = value;
-      if (action === "match") {
-        view = "similar";
-        resetSearch();
-        shell();
-        $('.item[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
-      } else list();
-      $(".split").classList.add("viewing");
-      $(".detail").scrollTop = 0;
-      if (action === "match" || e.detail === 0) {
-        const heading = $(".detail h1");
-        heading.tabIndex = -1;
-        heading.focus({ preventScroll: true });
-      }
-      return;
-    }
+    if (action === "match") return openRelatedItem(value, "similar");
+    if (action === "item") return openRelatedItem(value, null, e.detail === 0);
     if (action === "back") {
       returnToList();
       return;
@@ -1444,6 +1428,23 @@ document.addEventListener("input", (e) => {
     $(".listbody").scrollTop = 0;
   }
 });
+function openRelatedItem(id, destination, focus = true) {
+  conceal();
+  selected = id;
+  if (destination) {
+    view = destination;
+    resetSearch();
+    shell();
+    $('.item[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+  } else list();
+  $(".split").classList.add("viewing");
+  $(".detail").scrollTop = 0;
+  if (focus) {
+    const heading = $(".detail h1");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+}
 function returnToList() {
   conceal();
   $(".split").classList.remove("viewing");
