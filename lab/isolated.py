@@ -53,7 +53,7 @@ def console(args):
 
 
 @contextmanager
-def stack(vw, python, browser):
+def stack(vw, python, browser, *, test=False):
     local()
     label = "kp-" + secrets.token_hex(8)
     with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="kp-links-") as tmp:
@@ -104,6 +104,8 @@ def stack(vw, python, browser):
                     "DISABLE_ICON_DOWNLOAD=true",
                     "-e",
                     "SIGNUPS_ALLOWED=true",
+                    # The synthetic V1/V2 suite performs 12 rapid sign-ins from one IP.
+                    *(("-e", "LOGIN_RATELIMIT_MAX_BURST=15") if test else ()),
                     "-v",
                     f"{ROOT}/lab/start-vault.sh:/init.sh:ro",
                     "-v",
@@ -274,7 +276,7 @@ def run(vw, python, browser, test=False):
         # Keep user proxy settings out of all lab containers.
         os.environ.pop("DOCKER_CONTEXT", None)
         os.environ.update(DOCKER_HOST=endpoint, DOCKER_CONFIG=config)
-        with stack(vw, python, browser) as (label, base):
+        with stack(vw, python, browser, test=test) as (label, base):
             execute(label, base, browser, test)
 
 
