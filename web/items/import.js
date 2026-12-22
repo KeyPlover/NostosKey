@@ -1091,6 +1091,7 @@ function openImport(run, focusSamples = false) {
         <option value="username">Username</option>
         <option value="exactUser">Exact username</option>
         <option value="hostname">Exact hostname</option>
+        <option value="hostTree">Host and subdomains</option>
         <option value="custom">Field name</option>
         <option value="tree">Tag and subtags</option>
         <option value="record">File record or range</option>
@@ -1189,7 +1190,7 @@ function openImport(run, focusSamples = false) {
   // Preview rows are immutable. Index only on demand and let discarded rows
   // take their index with them when the user replaces the file or closes.
   const hostsByRow = new WeakMap();
-  function hasHostname(entry, host) {
+  function hasHostname(entry, host, includeChildren) {
     let hosts = hostsByRow.get(entry);
     if (!hosts) {
       hosts = new Set();
@@ -1197,6 +1198,10 @@ function openImport(run, focusSamples = false) {
         hosts.add(literalHostname(site));
       }
       hostsByRow.set(entry, hosts);
+    }
+    if (includeChildren) {
+      for (const candidate of hosts) if (inHostTree(candidate, host)) return true;
+      return false;
     }
     return hosts.has(host);
   }
@@ -1319,11 +1324,12 @@ function openImport(run, focusSamples = false) {
     if (!reuse) reuseGroup.value = "";
     reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
     $("#reuse-scope").hidden = !reuse;
-    const hint = { title: "Filter by item title", username: "Filter by username", exactUser: "Full username, case-sensitive", hostname: "Hostname or website URL", custom: "Custom field names only", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
+    const hint = { title: "Filter by item title", username: "Filter by username", exactUser: "Full username, case-sensitive", hostname: "Hostname or website URL", hostTree: "Parent host, e.g. example.test", custom: "Custom field names only", tree: "Parent path, e.g. Work or Work/Team", record: "File records, e.g. 3, 10-25, 42" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
     const count = options.querySelectorAll("input:checked").length;
-    const host = scope.value === "hostname" ? websiteHostname(search.value) : "";
+    const byHost = scope.value === "hostname" || scope.value === "hostTree";
+    const host = byHost ? websiteHostname(search.value) : "";
     const term = scope.value === "exactUser" ? search.value : search.value.trim().toLowerCase();
     const fieldTerms = scope.value === "custom" ? term.split(/\s+/) : null;
     const byRecord = scope.value === "record" && !!term;
@@ -1342,8 +1348,7 @@ function openImport(run, focusSamples = false) {
         const number = Number(box.dataset.record);
         return !invalid && numbers.has(number);
       }
-      if (scope.value === "hostname")
-        return !!host && hasHostname(entry, host);
+      if (byHost) return !!host && hasHostname(entry, host, scope.value === "hostTree");
       if (scope.value === "tree") return inTagTree(entry, term);
       if (scope.value === "username") return (entry.username || "").toLowerCase().includes(term);
       return entry.title.toLowerCase().includes(term);

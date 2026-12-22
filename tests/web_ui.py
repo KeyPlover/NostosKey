@@ -666,6 +666,10 @@ def stock(browser, alice, click_action):
             frame.locator("#field-filter").select_option("hostname")
             frame.locator(".search input").fill("pattern.test")
             assert not frame.locator(".item").count()
+            frame.locator("#field-filter").select_option("hostTree")
+            assert not frame.locator(".item").count()
+            frame.locator(".search input").fill("test")
+            assert frame.locator(".item").filter(has_text="JSON trial").count() == 1
             frame.locator("#field-filter").select_option("pattern")
             frame.locator(".search input").fill("/.*")
             assert frame.locator(".item").count() == 1
@@ -1298,6 +1302,14 @@ def preview(browser, base):
                        b"Four,trial,,https://sub.demo.test,"),
         })
         page.locator("#choose-import summary").click()
+        page.locator("#import-scope").select_option("hostname")
+        page.locator("#import-search").fill("demo.test")
+        assert page.locator("#import-options label:visible").count() == 3
+        page.locator("#import-scope").select_option("hostTree")
+        assert page.locator("#import-options label:visible").count() == 4
+        page.locator("#import-search").fill("emo.test")
+        assert not page.locator("#import-options label:visible").count()
+        page.locator("#import-search").fill("")
         page.locator("#import-kind").select_option("similar")
         assert page.locator("#import-options label:visible").count() == 2
         page.locator("#only-matches").click()

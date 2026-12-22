@@ -50,12 +50,17 @@ function websiteHostname(value) {
 function literalHostname(site) {
   return site.match === 4 ? "" : websiteHostname(site.url);
 }
+// Only expand the literal name the user entered. No public suffix guesses,
+// pattern evaluation, DNS lookups or changes to stored match rules.
+function inHostTree(candidate, host) {
+  return !!host && (candidate === host || candidate.endsWith("." + host));
+}
 function exactUsername(item, value) {
   return ["login", "email"].includes(item.kind || "login") &&
     Boolean(item.username) && (!value || item.username === value);
 }
 const searchFields = {
-  title: "Title", username: "Username", exactUser: "Exact username", site: "Website", hostname: "Hostname", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
+  title: "Title", username: "Username", exactUser: "Exact username", site: "Website", hostname: "Hostname", hostTree: "Host and subdomains", pattern: "URL pattern", tag: "Tag", tree: "Tag and subtags", custom: "Field name",
 };
 // Explicitly allow searchable data. Neither hidden nor text field values are searched.
 function searchableText(item, scope) {
@@ -149,7 +154,8 @@ function list() {
   const byRecord = view === "imported" && fieldFilter === "record";
   const records = byRecord && query.trim() ? recordNumbers(query) : undefined;
   const exactHost = fieldFilter === "hostname";
-  const host = exactHost ? websiteHostname(query) : "";
+  const hostTree = fieldFilter === "hostTree";
+  const host = exactHost || hostTree ? websiteHostname(query) : "";
   const items = itemsInView().filter((i) => {
     if (view === "imported" && importFilter && !importFilters[importFilter][1](i)) return false;
     if (view === "imported" && batchTag) {
@@ -160,9 +166,10 @@ function list() {
     if (byRecord) return records === undefined || records?.has(lastImport.get(i.id));
     if (fieldFilter === "exactUser") return exactUsername(i, query);
     if (fieldFilter === "tree") return inTagTree(i, query);
-    if (exactHost) return websites(i).some(site => {
+    if (exactHost || hostTree) return websites(i).some(site => {
       const candidate = literalHostname(site);
-      return candidate && (host ? candidate === host : !query.trim());
+      if (!query.trim()) return !!candidate;
+      return hostTree ? inHostTree(candidate, host) : !!host && candidate === host;
     });
     if (fieldFilter === "pattern" && !websites(i).some(site => site.match === 4)) return false;
     if (fieldFilter === "custom" && !i.custom?.length) return false;
@@ -228,6 +235,8 @@ function list() {
       : view === "reuse" && !reused.size
       ? '<p class="empty">No repeated passwords found in logins, email accounts or Wi-Fi networks.</p>'
       : '<p class="empty">No matching items. Try another search or add a new item.</p>');
+  if (hostTree)
+    $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">example.test includes mail.example.test. Ports, paths and saved patterns are ignored.</p>');
   if (exactHost)
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Exact hostname across saved addresses. Patterns, ports and paths are ignored. Subdomains are separate.</p>');
   if (fieldFilter === "exactUser")
