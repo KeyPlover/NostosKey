@@ -325,6 +325,8 @@ def stock(browser, alice, click_action):
             frame.locator("#import-kind").select_option("reuse")
             assert frame.locator("#import-options label:visible").count() == 1
             assert frame.locator("#reuse-scope").is_visible()
+            assert "Group 1 · Also in vault" in frame.locator("#import-options label").inner_text()
+            assert frame.locator("#reuse-group").is_hidden()
             frame.locator("#clear-import-filters").click()
             frame.locator("#import-checks summary").click()
             assert frame.locator("#import-checks dd").first.inner_text() == "1"
@@ -692,6 +694,23 @@ def preview(browser, base):
                 page.locator("#import-search").fill("demo.test")
                 assert page.locator("#import-options label:visible").count() == 1
         assert len(requests) == before_samples
+        page.locator("#csv").set_input_files({
+            "name": "groups.csv",
+            "mimeType": "text/csv",
+            "buffer": (b"Account,Login Name,Password,Web Site,Comments\n"
+                       b"A,,fixture-one,,\nB,,fixture-two,,\nC,,fixture-one,,\nD,,fixture-two,,"),
+        })
+        page.locator("#choose-import summary").click()
+        page.locator("#import-kind").select_option("reuse")
+        page.locator("#reuse-group").select_option(label="Group 2 · File only")
+        assert page.locator("#import-options label:visible").count() == 2
+        assert "fixture-two" not in page.locator(".migration").inner_html()
+        page.locator("#remove-matches").click()
+        assert page.locator("#import-options input:checked").count() == 2
+        assert "2 selected outside" in page.locator("#import-matches").inner_text()
+        page.locator("#clear-import-filters").click()
+        assert "Group 2" not in page.locator("#import-options").inner_text()
+        assert page.locator("#reuse-group").is_hidden()
         page.locator("#csv").set_input_files({
             "name": "sample.csv",
             "mimeType": "text/csv",

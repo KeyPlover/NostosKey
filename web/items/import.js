@@ -664,6 +664,7 @@ function openImport(run) {
           <option value="http">HTTP websites</option>
         </optgroup>
       </select>
+      <select id="reuse-group" aria-label="Filter by password reuse group" hidden></select>
       <small id="reuse-scope" hidden>Reuse compares all ready logins, including unchecked ones, with each other and your active vault.</small>
       <select id="import-tag" aria-label="Filter by source tag or folder" hidden></select>
       <label hidden><input type="checkbox" id="import-favorites"> Favorites only</label>
@@ -698,6 +699,7 @@ function openImport(run) {
     search = $("#import-search"),
     scope = $("#import-scope"),
     kind = $("#import-kind"),
+    reuseGroup = $("#reuse-group"),
     tagFilter = $("#import-tag"),
     favorites = $("#import-favorites"),
     matches = $("#import-matches"),
@@ -725,16 +727,31 @@ function openImport(run) {
   // Keep the reuse filter stable as users deselect a pair. Unlike the
   // selected counts, this snapshot covers every ready login in this file.
   let reusedRows;
+  function indexReuse() {
+    const preview = pending.map(row => ({ ...row, id: Symbol() }));
+    const groups = passwordGroups(items.concat(preview));
+    const active = new Set(items.map(item => groups.get(item.id)));
+    // Number only groups appearing in this file. Never retain passwords or
+    // display the titles of existing vault items in the migration report.
+    const labels = new Map();
+    reusedRows = new WeakMap();
+    reuseGroup.append(new Option("All reuse groups", ""));
+    preview.forEach(({ id }, index) => {
+      const group = groups.get(id);
+      if (!group) return;
+      if (!labels.has(group)) {
+        const scope = active.has(group) ? "Also in vault" : "File only";
+        const label = "Group " + (labels.size + 1) + " · " + scope;
+        labels.set(group, label);
+        reuseGroup.append(new Option(label, label));
+      }
+      reusedRows.set(pending[index], labels.get(group));
+    });
+  }
   function matchesKind(entry) {
     if (!kind.value) return true;
-    if (kind.value === "reuse") {
-      if (!reusedRows) {
-        const preview = pending.map(row => ({ ...row, id: Symbol() }));
-        const groups = passwordGroups(items.concat(preview));
-        reusedRows = new WeakSet(pending.filter((_, i) => groups.has(preview[i].id)));
-      }
-      return reusedRows.has(entry);
-    }
+    if (kind.value === "reuse")
+      return reusedRows.has(entry) && (!reuseGroup.value || reusedRows.get(entry) === reuseGroup.value);
     if (kind.value === "short") return shortPassword(entry);
     if (kind.value === "http") return hasHttp(entry);
     return category(entry) === kind.value;
@@ -784,7 +801,11 @@ function openImport(run) {
     filterRows();
   }
   function filterRows() {
-    $("#reuse-scope").hidden = kind.value !== "reuse";
+    const reuse = kind.value === "reuse";
+    if (reuse && !reusedRows) indexReuse();
+    if (!reuse) reuseGroup.value = "";
+    reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
+    $("#reuse-scope").hidden = !reuse;
     const hint = { title: "Filter by item title", username: "Filter by username", hostname: "Hostname or website URL" };
     search.placeholder = hint[scope.value];
     search.setAttribute("aria-label", search.placeholder);
@@ -803,6 +824,9 @@ function openImport(run) {
     let shown = 0, hiddenSelected = 0;
     for (const [index, label] of Array.from(options.children).entries()) {
       const entry = pending[index];
+      const group = reuse && reusedRows.get(entry);
+      const hint = group ? " · " + group : "";
+      if (label.lastChild.data !== hint) label.lastChild.data = hint;
       label.hidden = !matchesTerm(entry, term) ||
         (favorites.checked && !entry.favorite) ||
         (filterTag && (entry.tag || "") !== tagFilter.value.slice(1)) ||
@@ -874,6 +898,7 @@ function openImport(run) {
     dialect.value = mode;
     const current = ++revision;
     reusedRows = undefined;
+    reuseGroup.replaceChildren();
     pending = [];
     picker.hidden = true;
     picker.open = false;
@@ -980,6 +1005,7 @@ function openImport(run) {
             `${record}. ${entry.title} · ${entry.kind === "note" ? "Secure note" : entry.password ? "Login" : "Login · No password"}${entry.favorite ? " · Favorite" : ""}`,
           ),
         );
+        label.append(document.createTextNode(""));
         options.append(label);
       }
       picker.hidden = !pending.length;
