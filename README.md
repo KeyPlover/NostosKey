@@ -70,6 +70,8 @@ For Bitwarden JSON, select **Website match rules** in **Choose items** to see lo
 
 Select **Tag and subtags** under **Choose items** or in vault search. Enter `Work` to match both `Work` and `Work/Team`, including secondary tags, while excluding `Workshop`. Matching ignores case. Enter `Work/` for descendants of that path. The source paths remain ordinary tags. The exact tag dropdown still selects a single tag.
 
+**Review password history omissions.** If you choose to import current passwords only, use **Choose items → Current password only** to isolate affected ready logins in Bitwarden JSON or 1Password `export.data`. This filter leaves the selection alone. Verify the count before saving. Previous passwords never transfer.
+
 **Group imported logins.** Enter an optional tag such as `Trial/December` to find the batch again after locking. The confirmation shows how many selected logins will get the tag. Existing tags and folders stay first. Exact matches are never added twice. Secure notes keep their original tags because those help identify matching notes. The extra tag resets when you change files or parsing options. Up to 32 tags fit per login, each up to 40 characters. Reimporting the original file can show a tag difference. Matching logins still skip.
 
 **Tell similar titles apart.** Under **Choose items**, turn on **Show usernames in this preview** to compare visible rows. Usernames start hidden and disappear when you collapse the list, leave the window, change files or open the selection review. This display choice never changes what gets saved.

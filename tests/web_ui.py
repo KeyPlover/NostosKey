@@ -443,6 +443,9 @@ def stock(browser, alice, click_action):
             row.wait_for()
             assert not row.is_checked()
             assert "Previous fixture marker" not in frame.locator("dialog").inner_html()
+            frame.locator("#import-kind").select_option(label="Current password only · 1")
+            assert row.is_visible() and not row.is_checked()
+            frame.locator("#import-kind").select_option("")
             row.check()
             frame.locator("#import-scope").select_option("custom")
             for query in ("Imported hidden marker", "Synthetic label", "Imported note marker"):
@@ -596,6 +599,9 @@ def stock(browser, alice, click_action):
             row.wait_for()
             assert not row.is_checked()
             assert "Previous fixture marker" not in frame.locator("dialog").inner_html()
+            frame.locator("#import-kind").select_option(label="Current password only · 1")
+            assert row.is_visible() and not row.is_checked()
+            frame.locator("#import-kind").select_option("")
             row.check()
             frame.locator("#import-coverage summary").click()
             assert frame.locator("#import-coverage dd").all_inner_texts() == [

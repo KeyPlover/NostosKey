@@ -1064,6 +1064,7 @@ function openImport(run, focusSamples = false) {
         <option value="login">Logins with passwords</option>
         <option value="empty">Logins without passwords</option>
         <option value="note">Secure notes</option>
+        <option value="currentOnly" hidden>Current password only</option>
         <optgroup label="Inspect item contents">
           ${Object.entries(importContents).map(([key, [label]]) =>
             `<option value="${key}">${label}</option>`).join("")}
@@ -1187,7 +1188,9 @@ function openImport(run, focusSamples = false) {
       reusedRows.set(pending[index], labels.get(group));
     });
   }
+  const currentOnlyRows = new WeakSet();
   function matchesKind(entry, key, group = "") {
+    if (key === "currentOnly") return currentOnlyRows.has(entry);
     if (!key) return true;
     if (key === "similar") return similar.has(entry);
     if (Object.hasOwn(importContents, key)) return importContents[key][1](entry);
@@ -1203,6 +1206,7 @@ function openImport(run, focusSamples = false) {
     if (pending.length) indexReuse();
     for (const [option, label] of kindLabels) {
       const count = pending.filter(entry => matchesKind(entry, option.value)).length;
+      if (option.value === "currentOnly") option.hidden = !count;
       option.text = pending.length ? label + " · " + count : label;
     }
   }
@@ -1480,7 +1484,6 @@ function openImport(run, focusSamples = false) {
       $("#login-tag-choice").hidden = !pending.some(entry => entry.kind === "login");
       privacy.hidden = !pending.some(item => importContents.textField[1](item));
       similar = accountOverlaps(pending, items);
-      countReadyItems();
       favorites.parentElement.hidden = !pending.some(entry => entry.favorite) ||
         pending.every(entry => entry.favorite);
       const tags = [...new Set(pending.flatMap(entry => itemTags(entry).length ? itemTags(entry) : [""]))].sort();
@@ -1605,7 +1608,10 @@ function openImport(run, focusSamples = false) {
         box.dataset.record = record;
         box.checked = !history && split === null;
         const omitHistory = result.historyRecords?.has(record);
-        if (omitHistory) box.dataset.currentOnly = "true";
+        if (omitHistory) {
+          currentOnlyRows.add(entry);
+          box.dataset.currentOnly = "true";
+        }
         const description = document.createElement("span");
         description.append(
           document.createTextNode(
@@ -1625,6 +1631,7 @@ function openImport(run, focusSamples = false) {
         label.append(box, description);
         options.append(label);
       }
+      countReadyItems();
       showUsers.parentElement.hidden = !pending.some(item => item.username);
       picker.hidden = !pending.length;
       picker.open = (!!history || split !== null) && !!pending.length;
