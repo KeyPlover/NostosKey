@@ -254,6 +254,20 @@ function shell(previousFilters = null) {
       text: [...row.querySelectorAll("strong, small, span, button")]
         .map(node => node.textContent).join(" ").toLowerCase(),
     }));
+    // Change reading order without re-pairing the rows and their events.
+    // Order is a view preference, independent of Clear filters.
+    const order = $("#audit-order");
+    if (order) {
+      const events = $("#audit-events");
+      const newest = rows.map(({ row }) => row);
+      order.onchange = () => {
+        events.replaceChildren(...(order.value === "oldest" ? [...newest].reverse() : newest));
+      };
+      if (previousFilters?.querySelector("#audit-order")?.value === "oldest") {
+        order.value = "oldest";
+        order.onchange();
+      }
+    }
     const update = () => {
       const terms = filter.value.trim().toLowerCase().split(/\s+/);
       let matches = 0;
@@ -522,7 +536,7 @@ function page() {
     return (
       heading(
         "Audit log",
-        "Newest first. Actor shows who acted. Subject can identify an account, role, policy or key.",
+        "Actor shows who acted. Subject can identify an account, role, policy or key.",
       ) +
       filter("Search events, people or revisions") +
       '<div class="row wrap directory-filters"><label class="inline">Revision <select id="audit-revision"><option value="">All events</option><option value="none">No revision</option></select></label>' +
@@ -532,8 +546,9 @@ function page() {
       '<label class="inline">Subject <select id="audit-subject"><option value="">All subjects</option><option value="none">No subject</option></select></label>' +
       '<label class="inline">Action <select id="audit-action"><option value="">All actions</option></select></label>' +
       '<label class="inline">Outcome <select id="audit-outcome"><option value="">All outcomes</option><option value="allowed">Allowed</option><option value="denied">Denied</option></select></label>' +
+      '<label class="inline">Event order <select id="audit-order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>' +
       '<button class="border" id="reset-filters">Clear filters</button></div>' +
-      '<div class="card">' +
+      '<div class="card" id="audit-events">' +
       [...data.audit]
         .reverse()
         .map((e) =>

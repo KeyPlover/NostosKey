@@ -2262,6 +2262,12 @@ def run():
         admin.get_by_text("Admin · revoke", exact=False).first.wait_for()
         for width in [1350, 360]:
             admin.set_viewport_size({"width": width, "height": 850})
+            order = admin.locator("#audit-order")
+            rows = admin.locator("#audit-events strong")
+            newest = rows.all_inner_texts()
+            assert order.input_value() == "newest" and len(newest) > 1
+            order.select_option("oldest")
+            assert rows.all_inner_texts() == newest[::-1]
             admin.locator("#audit-revision").select_option("1")
             assert admin.locator(".page .data:visible").count()
             assert not admin.locator('.page .data:not([data-revision="1"]):visible').count()
@@ -2283,6 +2289,8 @@ def run():
             admin.locator("#reset-filters").click()
             assert admin.locator("#reset-filters").is_disabled()
             assert day.input_value() == ""
+            assert order.input_value() == "oldest"
+            order.select_option("newest")
             admin.locator("#audit-action").select_option("revoke")
             admin.locator("#audit-actor").select_option("casey")
             admin.locator("#audit-subject").select_option(label="casey")
