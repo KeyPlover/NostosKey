@@ -12,6 +12,10 @@ const importGuidance = new Map([
   ["private", "Choose one 1Password account with a single Private vault."],
   ["shared", "Shared exports are unsupported. Choose a personal test vault."],
   ["header", "Unrecognized CSV columns. Keep the original header row from a supported exporter."],
+  ["blank", "CSV header has a blank column name. Choose an original test export with named columns."],
+  ["duplicate", "CSV header has a repeated column name. Choose a fresh export with unique columns."],
+  ["repeated", "CSV contains another header row. Choose one original test export at a time."],
+  ["ambiguous", "CSV header matches multiple export formats. Choose one original test export at a time."],
   ["columns", "The number of CSV fields differs from the header. Check quoting and separators."],
   ["json", "Cannot read this JSON. Choose Bitwarden personal JSON or 1Password export.data."],
 ]);
@@ -587,7 +591,14 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
   }
   if (rows.length < 2) throw new ImportProblem("empty");
   const header = rows.shift().map((x) => x.trim().toLowerCase());
-  if (!rows.length || new Set(header).size !== header.length) throw Error();
+  if (header.includes("collections")) throw new ImportProblem("shared");
+  if (header.includes("")) throw new ImportProblem("blank");
+  if (new Set(header).size !== header.length) throw new ImportProblem("duplicate");
+  // These two layouts share title, username, password and URL. Classify
+  // their distinguishing columns before considering any row values.
+  const onePassword = header.includes("tags") || header.includes("otpauth");
+  const keepassXC = ["group", "totp", "icon", "last modified", "created"]
+    .some(key => header.includes(key));
   const formats = [
     [
       "Bitwarden",
@@ -613,16 +624,15 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
     ["KeePass", ["title", "user name", "password", "url", "notes", "group"]],
     ["KeePassXC", ["title", "username", "password", "url", "notes", "group"]],
   ];
-  const format = formats.find(
+  const candidates = formats.filter(
     ([source, keys]) =>
       keys.slice(0, 4).every((k) => header.includes(k)) &&
-      (source !== "1Password" ||
-        header.includes("tags") ||
-        header.includes("otpauth")),
+      (source !== "1Password" || onePassword) &&
+      (source !== "KeePassXC" || !onePassword || keepassXC),
   );
-  if (header.includes("collections")) throw new ImportProblem("shared");
-  if (!format) throw new ImportProblem("header");
-  const [source, keys] = format;
+  if (!candidates.length) throw new ImportProblem("header");
+  if (candidates.length > 1) throw new ImportProblem("ambiguous");
+  const [source, keys] = candidates[0];
   // KeePassXC exports these metadata columns by default. They do not map
   // to editable vault fields. Never exempt arbitrary extra columns.
   const metadata = source === "KeePassXC"
@@ -638,6 +648,12 @@ function importRows(text, existing, dialect = "", currentOnly = false, splitTags
   };
   for (const [index, fields] of rows.entries()) {
     if (fields.length !== header.length) throw new ImportProblem("columns");
+    // A second export pasted below the first could otherwise create a login
+    // called Account and misassign later values if its columns were reordered.
+    if (header.includes(fields[0].trim().toLowerCase())) {
+      const names = new Set(fields.map(field => field.trim().toLowerCase()));
+      if (header.every(name => names.has(name))) throw new ImportProblem("repeated");
+    }
     const [title, username, password, site, notes, tag, favorite, type] =
       keys.map((k) => fields[header.indexOf(k)] || "");
     const get = (name) => fields[header.indexOf(name)];

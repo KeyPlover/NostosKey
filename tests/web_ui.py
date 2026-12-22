@@ -1105,6 +1105,11 @@ def preview(browser, base):
         for filename, payload, expected in [
             ("private.1pux", b"private", "Archives"),
             ("private.csv", b"\xff", "UTF-8"),
+            ("private.csv", b"Account,Login Name,Password,Web Site,Comments\nprivate,a,b,,\n"
+             b"Account,Login Name,Password,Web Site,Comments", "another header row"),
+            ("private.csv", b"Title,Username,Password,URL,Tags,Group\nprivate,a,b,,,", "multiple export formats"),
+            ("private.csv", b"Title,Username,Password,URL, Password \nprivate,a,b,,", "repeated column"),
+            ("private.csv", b"Account,Login Name,Password,Web Site,\nprivate,a,b,,", "blank column"),
             ("private.json", b'{"encrypted":true}', "Encrypted JSON"),
             ("private.csv", b"Account,Login Name,Password,Web Site,Comments\n" +
                 b"private,user,value,,\n" * 501, "500 records"),
