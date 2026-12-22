@@ -1120,6 +1120,14 @@ def preview(browser, base):
         assert page.locator("#reuse-scope").is_hidden()
         scope = page.locator("#import-scope")
         scope.select_option("record")
+        # A long pasted filter must not silently drop its last record.
+        long_filter = ", ".join(map(str, range(6, 501))) + ", 5"
+        page.locator("#import-search").fill(long_filter)
+        assert page.locator("#import-search").input_value() == long_filter
+        assert "Pick <trial>" in page.locator("#import-options label:visible").inner_text()
+        page.locator("#import-search").fill("1," * 2048 + "5")
+        assert page.locator(".migration .primary").is_disabled()
+        page.get_by_text("The record filter exceeds", exact=False).wait_for()
         page.locator("#import-search").fill("1, 3-5, 5")
         assert page.locator("#import-options label:visible").count() == 2
         page.locator("#import-search").fill("1, 5-2")

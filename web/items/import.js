@@ -819,6 +819,9 @@ const importCoverage = new Map([
 // Reject the whole filter if any part is invalid. File numbers remain stable
 // across skipped entries and overlapping ranges never select an item twice.
 function recordNumbers(term) {
+  // A complete list of 500 positions fits. Reject longer input as a whole
+  // instead of letting an input maxlength silently cut a pasted record.
+  if (term.length > 4096) return null;
   const numbers = new Set();
   for (const part of term.split(",")) {
     const range = /^([1-9]\d{0,2})(?:\s*[-–]\s*([1-9]\d{0,2}))?$/.exec(part.trim());
@@ -943,7 +946,7 @@ function openImport(run) {
         <option value="tree">Tag and subtags</option>
         <option value="record">File record or range</option>
       </select>
-      <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false" maxlength="500">
+      <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false">
       <select id="import-kind" aria-label="Filter items to import">
         <option value="">All ready items</option>
         <option value="login">Logins with passwords</option>
@@ -1146,7 +1149,9 @@ function openImport(run) {
     }
     submit.disabled = !count || (byRecord && !shown);
     if (invalid) {
-      matches.textContent = "Use numbers from 1 to 500 or ascending ranges separated by commas, such as 3, 10-25.";
+      matches.textContent = term.length > 4096
+        ? "The record filter exceeds 4,096 characters. Shorten it with ranges."
+        : "Use numbers from 1 to 500 or ascending ranges separated by commas, such as 3, 10-25.";
     } else if (byRecord && !shown) {
       matches.textContent = "No ready records match. Check skipped records or clear filters.";
     } else {

@@ -542,6 +542,8 @@ test("record filters merge overlaps and reject partially valid requests", () => 
   );
   assert.deepEqual([...numbers("1, 3-5, 4 – 6, 500")], [1, 3, 4, 5, 6, 500]);
   assert.equal(numbers("1-500,1-500").size, 500);
+  assert.equal(numbers(Array.from({ length: 500 }, (_, i) => i + 1).join(", ")).size, 500);
+  assert.equal(numbers("1,".repeat(2048) + "5"), null);
   for (const bad of ["0", "1,", "1,,2", "1, 3-2", "5, 501", "1, 2a", "1, 2-"])
     assert.equal(numbers(bad), null);
 });

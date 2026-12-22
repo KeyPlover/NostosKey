@@ -192,7 +192,9 @@ function list() {
   if (fieldFilter === "pattern")
     $(".listbody").insertAdjacentHTML("afterbegin", '<p class="reuse-info">Search saved regular expressions as plain text. Patterns never run here.</p>');
   if (view === "imported") {
-    const hint = records === null ? "Use record numbers from 1 to 500, separated by commas or ascending ranges." : {
+    const hint = records === null ? (query.length > 4096
+      ? "The record filter exceeds 4,096 characters. Shorten it with ranges."
+      : "Use record numbers from 1 to 500, separated by commas or ascending ranges.") : {
       similar: "Open Similar logins to compare these entries with the rest of the vault.",
       multiSite: "Compare website order and matching rules with your source.",
       multiTag: "Check each tag, including nested paths.",
