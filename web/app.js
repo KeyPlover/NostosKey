@@ -592,6 +592,17 @@ function page() {
         (p.required === 1 ? "s" : ""),
     );
   if (data.audit) controls += actionButton("revisionAudit", "Revision activity");
+  // Mirror the capacity snapshot only for members who can see both lists.
+  // Never infer eligibility from a vote or count an inactive reviewer.
+  const roster = can("policy") && can("members") && Array.isArray(data.members)
+    ? data.members.filter(m => m.team === "reviewers" && m.member !== p.author && memberAccess(m) === "current")
+    : [];
+  const reviewerList = roster.length && roster.length === p.eligibleReviewers
+    ? `<details class="card review-roster"><summary>Independent reviewers at last refresh</summary>
+      ${roster.map(({ member }) => row(cap(member),
+        p.approvals.includes(member) ? "Vote recorded" : p.reviewed.includes(member) ? "Reviewed" : "Not reviewed", "")).join("")}
+      </details>`
+    : "";
   const environment =
     p.environment === "dev" ? "Development" : cap(p.environment);
   const approvals = p.approvals.length;
@@ -600,6 +611,7 @@ function page() {
    <div class="row wrap">${controls}</div></div>
    <p class="review-hint" role="status">${reviewHint(p)}</p>
    ${reviewerCapacity(p, p.required)}
+   ${reviewerList}
    <h2 class="eyebrow">Revision overview</h2>
    <div class="card">
    ${row("Revision " + p.revision, "Created by " + cap(p.author), `<span class="pill" data-status="${esc(p.status)}">${esc(cap(p.status))}</span>`)}

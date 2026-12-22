@@ -2190,6 +2190,10 @@ def run():
         admin.get_by_text("Project or reviews changed.", exact=False).wait_for()
         click(admin, "refresh")
         admin.get_by_text("Approved", exact=True).wait_for()
+        roster = admin.locator(".review-roster")
+        roster.locator("summary").press("Enter")
+        assert roster.locator("strong").all_inner_texts() == ["Casey", "Drew"]
+        assert roster.locator("small").all_inner_texts() == ["Vote recorded", "Reviewed"]
         admin.set_viewport_size({"width": 360, "height": 850})
         click(admin, "policy")
         dialog = admin.locator("dialog")
@@ -2219,6 +2223,7 @@ def run():
         admin.get_by_text("Revoked", exact=True).wait_for()
         click(admin, "nav:folder")
         admin.get_by_text("Approval needs 1 more.", exact=False).wait_for()
+        assert roster.locator("strong").all_text_contents() == ["Drew"]
         click(admin, "nav:users")
         reviewer.locator("#login").wait_for(timeout=20000)
         assert not reviewer.locator("#personal").count()
