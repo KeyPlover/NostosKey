@@ -1310,6 +1310,12 @@ def preview(browser, base):
             page.locator(".migration [role=status]").filter(
                 has_text=f"Sample · {source} ·"
             ).wait_for()
+            if source == "Bitwarden JSON":
+                page.emulate_media(media="print")
+                for selector in ("#app", "#dialog", "#toast"):
+                    assert page.locator(selector).evaluate("e => getComputedStyle(e).display === 'none'")
+                page.emulate_media(media="screen")
+                assert page.locator("#dialog").is_visible()
             notice = page.locator(".migration [role=status]").first.inner_text()
             omissions = {
                 "1Password": "security questions",

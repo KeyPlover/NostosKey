@@ -63,6 +63,27 @@ async function exercise(browser, width, scenario) {
     assert(await choice.evaluate(e => e === document.activeElement), "Retry lost keyboard focus");
     await page.keyboard.press("Enter");
     if (!start) {
+      await page.locator("dialog").waitFor({ state: "hidden" });
+      const kit = page.getByRole("button", { name: "Print / Save PDF" });
+      await kit.waitFor();
+      await page.evaluate(() => {
+        window.print = () => {
+          const article = document.querySelector(".paper-kit");
+          window.printCheck = {
+            label: article.textContent.includes("Authenticator app"),
+            isolated: document.body.classList.contains("printing-kit"),
+            fields: article.querySelectorAll(".write-in").length,
+            inputs: article.querySelectorAll("input, textarea").length,
+          };
+        };
+      });
+      await kit.press("Enter");
+      assert.deepEqual(await page.evaluate(() => window.printCheck),
+        { label: true, isolated: true, fields: 5, inputs: 0 });
+      assert.equal(await page.locator(".printing-kit, .paper-kit").count(), 0);
+      await page.emulateMedia({ media: "print" });
+      assert(await page.locator("#app").isHidden());
+      await page.emulateMedia({ media: "screen" });
       const replay = page.getByRole("button", { name: "View guide" });
       await replay.click();
       assert.equal(await page.locator("#hide-guide").count(), 0);

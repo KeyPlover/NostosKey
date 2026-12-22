@@ -1361,11 +1361,13 @@ textarea {
     background: white;
     color-scheme: light;
   }
-  body.desk:has(#printBackup, #recovery):not(.printing-kit) #app {
-    display: none;
+  /* Only the separately rendered kit belongs in print. Dialogs and
+     toasts are siblings of the app, including in the personal vault. */
+  body:not(.printing-kit) > * {
+    display: none !important;
   }
-  body.desk:has(#printBackup, #recovery):not(.printing-kit)::before {
-    content: "Use the emergency kit button to print without revealing private details.";
+  body:not(.printing-kit)::before {
+    content: "NostosKey hides private details when printing. To print a backup sheet, use the Emergency Kit button.";
     display: block;
     padding: 16px;
     color: #192a3c;
