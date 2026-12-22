@@ -1177,7 +1177,7 @@ function openImport(run, focusSamples = false) {
     let visible = 0;
     for (const row of skippedList.children) {
       row.hidden = (!!filter && filter !== row.dataset.group && filter !== row.dataset.issue &&
-        !row.dataset.differences?.split("|").includes(filter))
+        !row.dataset.criteria?.split("|").includes(filter))
         || (!!term && !numbers?.has(Number(row.dataset.record)));
       if (!row.hidden) visible++;
     }
@@ -1430,6 +1430,7 @@ function openImport(run, focusSamples = false) {
         tagFilter.hidden = false;
       }
       const groups = new Map(), issues = new Map(), changes = new Map();
+      const locations = new Map();
       for (const { record, reason, matching, sources, differences, [savedTarget]: target } of result.skipped) {
         const group = reason === passwordConflict ? "Password differences"
           : reason === detailConflict ? "Other differences"
@@ -1437,9 +1438,20 @@ function openImport(run, focusSamples = false) {
         groups.set(group, (groups.get(group) || 0) + 1);
         const li = document.createElement("li");
         li.textContent = `Record ${record} · ${reason}`;
+        // Count each record once per location even if it matches two file rows.
+        const criteria = [...(differences || [])];
+        if (sources?.length) {
+          const origins = [];
+          if (sources.includes(null)) origins.push("Active vault");
+          if (sources.some(source => source !== null)) origins.push("Earlier in file");
+          if (origins.length === 2) origins.push("Both locations");
+          for (const origin of origins)
+            locations.set(origin, (locations.get(origin) || 0) + 1);
+          criteria.push(...origins);
+        }
+        li.dataset.criteria = criteria.join("|");
         if (differences?.length) {
           li.append(" Check " + differences.join(", ") + ".");
-          li.dataset.differences = differences.join("|");
           for (const field of differences)
             changes.set(field, (changes.get(field) || 0) + 1);
         }
@@ -1474,11 +1486,18 @@ function openImport(run, focusSamples = false) {
         li.dataset.record = record;
         skippedList.append(li);
       }
-      if (groups.size > 1 || issues.size > 1 || changes.size > 1) {
+      if (groups.size > 1 || issues.size > 1 || changes.size > 1 || locations.size > 1) {
         skipFilter.append(new Option("All skipped · " + result.skipped.length, ""));
         if (groups.size > 1) {
           for (const [group, count] of groups)
             skipFilter.append(new Option(group + " · " + count, group));
+        }
+        if (locations.size > 1) {
+          const origins = document.createElement("optgroup");
+          origins.label = "Match location";
+          for (const [location, count] of locations)
+            origins.append(new Option(location + " · " + count, location));
+          skipFilter.append(origins);
         }
         if (changes.size) {
           const fields = document.createElement("optgroup");

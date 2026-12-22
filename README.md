@@ -72,6 +72,8 @@ Select **Tag and subtags** under **Choose items** or in vault search. Enter `Wor
 
 **Review skipped records.** When several kinds of differences appear, use **Known differences by field** to find matches with changed notes, tags, favorites, websites or custom fields. Counts overlap when one record has several changes. Combine a field with a record range to narrow the list. Only unambiguous detail comparisons appear in these counts. Check password differences separately.
 
+If matches occur in both the current vault and the export, **Match location** separates items already saved from repeats of an earlier file record. A login can match both locations through different website addresses. **Both locations** isolates those rows, which count toward each location. Filtering leaves your import selection unchanged.
+
 **Review repeated addresses.** Choose **Repeated website addresses** before or after import to find identical addresses within one item. The preview flags different match settings. The importer keeps every address, including repeated ones. Check the rules before removing an address.
 
 **Review notes.** Choose **Logins with notes** to find logins with attached text. **Multiline notes** includes both logins and secure notes with line breaks. These filters work in **Choose items** and **Last import**. The preview keeps note text out of the results. Try the KeePassXC sample to compare the two filters.

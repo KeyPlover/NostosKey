@@ -1247,6 +1247,22 @@ def preview(browser, base):
         assert "Group 2" not in page.locator("#import-options").inner_text()
         assert page.locator("#reuse-group").is_hidden()
         page.locator("#csv").set_input_files({
+            "name": "locations.json", "mimeType": "application/json",
+            "buffer": json.dumps({"encrypted": False, "folders": [], "items": [
+                {"type": 1, "name": "Fieldwork", "login": {
+                    "username": "alice@fieldwork.test", "password": "sample-only",
+                    "uris": [{"uri": "https://" + host + ".test"} for host in hosts],
+                }} for hosts in [["other", "fieldwork"], ["fieldwork"], ["other"], ["fieldwork", "other"]]
+            ]}).encode(),
+        })
+        page.get_by_text("Review skipped records", exact=True).click()
+        for label, numbers in [("Active vault · 2", [2, 4]), ("Earlier in file · 2", [3, 4]),
+                               ("Both locations · 1", [4])]:
+            page.locator("#skip-filter").select_option(label=label)
+            assert page.locator(".migration li:visible").evaluate_all(
+                "rows => rows.map(row => Number(row.dataset.record))") == numbers
+        assert page.locator("#import-options input:checked").count() == 1
+        page.locator("#csv").set_input_files({
             "name": "issues.csv", "mimeType": "text/csv",
             "buffer": (
                 b"Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n"
