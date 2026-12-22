@@ -852,7 +852,8 @@ aside [data-a="sync:menu"] {
   padding: 10px 0;
   border-top: 1px solid #456077;
 }
-.migration :is(input,select,summary) { scroll-margin-bottom: 76px }
+#preview-selection:not([hidden]) { display: flex; justify-content: center; width: 100%; margin-top: 12px }
+.migration :is(input,select,summary,#preview-selection) { scroll-margin-bottom: 76px }
 #custom-rows:empty { display: none }
 .custom-row { display: flex; align-items: center; gap: 8px; padding: 10px; background: #101b29; border-radius: 9px }
 .custom-row + .custom-row { margin-top: 6px }

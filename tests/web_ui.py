@@ -1116,6 +1116,14 @@ def preview(browser, base):
             page.locator("#import-coverage summary").click()
             totals = page.locator("#import-coverage dd").all_inner_texts()
             if source == "KeePassXC":
+                review = page.locator("#preview-selection")
+                review.click()
+                assert page.locator("#selected-records").evaluate("e => e.open")
+                assert page.locator("#selected-records li").count() == 2
+                assert "Line one" not in page.locator("#confirm-import").inner_html()
+                page.keyboard.press("Escape")
+                assert review.evaluate("e => e === document.activeElement")
+                assert page.locator("#import-options input:checked").count() == 2
                 assert totals[:4] == ["2", "0", "2", "2"]
                 page.locator("#choose-import summary").click()
                 filters = page.locator("#import-kind")

@@ -1071,6 +1071,7 @@ function openImport(run, focusSamples = false) {
     <details id="import-checks" hidden><summary>Check selected items</summary>
       <dl></dl><small>Counts can overlap. Reuse compares selected logins with each other and your active vault. These checks run in this browser.</small>
     </details>
+    <button type="button" class="border" id="preview-selection" hidden disabled>Review selection before saving</button>
     <p class="error" role="alert"></p>
     <button id="sample-recovery" class="border" hidden></button>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
@@ -1105,6 +1106,7 @@ function openImport(run, focusSamples = false) {
     add = $("#add-matches"),
     remove = $("#remove-matches"),
     options = $("#import-options"),
+    previewSelection = $("#preview-selection"),
     submit = $(".migration .primary"),
     error = $(".migration .error");
   // Preview rows are immutable. Index only on demand and let discarded rows
@@ -1271,6 +1273,8 @@ function openImport(run, focusSamples = false) {
       else if (label.firstElementChild.checked) hiddenSelected++;
     }
     submit.disabled = !count || (byRecord && !shown);
+    previewSelection.hidden = !pending.length;
+    previewSelection.disabled = submit.disabled;
     if (invalid) {
       matches.textContent = term.length > 4096
         ? "The record filter exceeds 4,096 characters. Shorten it with ranges."
@@ -1555,8 +1559,10 @@ function openImport(run, focusSamples = false) {
       }
     }
   }
-  submit.onclick = () => {
-    if (busy || !pending.length || run !== generation || $("#confirm-import")) return;
+  previewSelection.onclick = () => reviewSelection(true);
+  submit.onclick = () => reviewSelection(false);
+  function reviewSelection(previewOnly) {
+    if (busy || submit.disabled || !pending.length || run !== generation || $("#confirm-import")) return;
     const boxes = options.querySelectorAll("input");
     const selectedItems = pending.filter((entry, index) => boxes[index].checked);
     const masked = hideText.checked ? selectionTotals(selectedItems)["Text fields"] : 0;
@@ -1568,7 +1574,7 @@ function openImport(run, focusSamples = false) {
     const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
     const overlaps = similar.size ? accountOverlaps(chosen, items).size : 0;
     const separated = splitTags.checked && chosen.some(item => item.tags?.length > 1);
-    if (!separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
+    if (!previewOnly && !separated && chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1581,7 +1587,7 @@ function openImport(run, focusSamples = false) {
       ${separated ? "<p>Commas in the Tags column will separate tags. Go back if a comma belongs inside a tag.</p>" : ""}
       ${masked ? `<p id="mask-summary">Saving ${masked} custom text field${masked === 1 ? "" : "s"} as hidden. Values will be masked until revealed.</p>` : ""}
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
-      <details id="selected-records"><summary>Review selected records</summary>
+      <details id="selected-records" ${previewOnly ? "open" : ""}><summary>Review selected records</summary>
         <p>Choose a record to return to its checkbox. Hidden records appear first. Opening one clears your filters.</p>
         <ul></ul>
       </details>
@@ -1597,7 +1603,7 @@ function openImport(run, focusSamples = false) {
       modal.setAttribute("aria-labelledby", "import-title");
       modal.removeAttribute("aria-describedby");
       reviewPage.hidden = false;
-      submit.focus();
+      (previewOnly ? previewSelection : submit).focus();
     };
     const records = $("#selected-records ul");
     const selected = Array.from(boxes).filter(box => box.checked);
@@ -1621,7 +1627,7 @@ function openImport(run, focusSamples = false) {
       modal.removeAttribute("aria-describedby");
       return saveSelection(chosen, positions);
     };
-  };
+  }
   async function saveSelection(chosen, positions) {
     similar.clear();
     pending = chosen;

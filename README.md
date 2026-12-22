@@ -92,6 +92,8 @@ If several kinds of records were skipped, open **Review skipped records** and fi
 
 **Active vault match** means an item in your unlocked vault matches the identifying fields. For a single unambiguous match, **Close preview and open saved item** discards the current selection and opens the masked item without writing anything. Reopen the original export when ready to continue. **File record** points to an earlier entry in this export and shows whether you selected it. Click its record number to find the original without changing your selection. This clears filters if the entry was hidden. If that entry is unchecked, neither copy will be imported. A matching title and login can still have different passwords or notes. Compare both records before saving.
 
+**Review selection before saving** opens a list of the records you selected, even for one item. Nothing is written until you choose **Import**. Choose a record to return to its checkbox, or press Escape to return without changing the selection.
+
 **Confirm import** appears before saving 10 or more items or when a filter hides a selected entry. Review the total and the number hidden. Press Escape or choose **Back to selection** to keep your checkboxes and filters without saving. Confirmations also appear for similar logins, current-only passwords, tag splitting or masking text fields. Other small selections start saving when you choose **Import**.
 
 **Lock vault** closes the vault during import and prevents further items from being sent. A save already in flight can still finish. Unlock again and use **Refresh items** in the toolbar or the phone navigation menu. Check the saved records before resuming.
