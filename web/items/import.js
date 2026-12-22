@@ -1068,6 +1068,21 @@ function concealImportUsers() {
   for (const name of document.querySelectorAll("#import-options bdi")) name.textContent = "";
 }
 
+// Only count ready records. A title alone never determines item identity.
+function titleOverlaps(ready, active) {
+  const saved = new Set(active.map(item => item.title));
+  const counts = new Map();
+  for (const { title } of ready) counts.set(title, (counts.get(title) || 0) + 1);
+  const labels = new Map();
+  for (const [title, count] of counts) {
+    const parts = [];
+    if (count > 1) parts.push("Same title in file");
+    if (saved.has(title)) parts.push("Same title in vault");
+    if (parts.length) labels.set(title, parts.join(" · "));
+  }
+  return labels;
+}
+
 function openImport(run, focusSamples = false, rehearsal = false) {
   conceal();
   $("aside").classList.remove("open");
@@ -1147,6 +1162,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
             `<option value="${key}">${label}</option>`).join("")}
         </optgroup>
         <optgroup label="Check all ready items">
+          <option value="sameTitle" hidden>Repeated titles</option>
           <option value="similar">Similar logins</option>
           <option value="reuse">Reused passwords</option>
           <option value="short">Passwords under 16 characters</option>
@@ -1261,6 +1277,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
   }
   // Keep the reuse filter stable as users deselect a pair. Unlike the
   // selected counts, this snapshot covers every ready login in this file.
+  let repeatedTitles = new Map();
   let similar = new Map();
   let reusedRows;
   function indexReuse() {
@@ -1288,6 +1305,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
   function matchesKind(entry, key, group = "") {
     if (key === "currentOnly") return currentOnlyRows.has(entry);
     if (!key) return true;
+    if (key === "sameTitle") return repeatedTitles.has(entry.title);
     if (key === "similar") return similar.has(entry);
     if (Object.hasOwn(importContents, key)) return importContents[key][1](entry);
     if (key === "reuse")
@@ -1302,7 +1320,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     if (pending.length) indexReuse();
     for (const [option, label] of kindLabels) {
       const count = pending.filter(entry => matchesKind(entry, option.value)).length;
-      if (option.value === "currentOnly" || Object.hasOwn(ruleFilters, option.value)) option.hidden = !count;
+      if (option.value === "sameTitle" || option.value === "currentOnly" || Object.hasOwn(ruleFilters, option.value)) option.hidden = !count;
       option.text = pending.length ? label + " · " + count : label;
     }
   }
@@ -1585,6 +1603,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
     recovery.onclick = null;
     const current = ++revision;
     similar.clear();
+    repeatedTitles.clear();
     reusedRows = undefined;
     reuseGroup.replaceChildren();
     rememberSelection(false);
@@ -1644,6 +1663,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
       };
       $("#login-tag-choice").hidden = !pending.some(entry => entry.kind === "login");
       privacy.hidden = !pending.some(item => importContents.textField[1](item));
+      repeatedTitles = titleOverlaps(pending, items);
       similar = accountOverlaps(pending, items);
       favorites.parentElement.hidden = !pending.some(entry => entry.favorite) ||
         pending.every(entry => entry.favorite);
@@ -1797,6 +1817,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
           const names = new Set(rules.map(site => websiteRule(site.match)));
           description.append(" · Website rules: " + [...names].join(", "));
         }
+        if (repeatedTitles.has(entry.title)) description.append(" · " + repeatedTitles.get(entry.title));
         if (similar.has(entry)) description.append(" · " + similar.get(entry));
         description.append(document.createElement("bdi"), document.createTextNode(""));
         label.append(box, description);
@@ -1914,6 +1935,7 @@ function openImport(run, focusSamples = false, rehearsal = false) {
   async function saveSelection(chosen, positions) {
     if (rehearsal) return;
     similar.clear();
+    repeatedTitles.clear();
     const unchecked = pending.length - chosen.length;
     pending = chosen;
     busy = true;

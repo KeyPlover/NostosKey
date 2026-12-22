@@ -1387,6 +1387,18 @@ def preview(browser, base):
                 assert page.locator("#import-options label:visible").count() == 1
         assert len(requests) == before_samples
         page.locator("#csv").set_input_files({
+            "name": "titles.csv", "mimeType": "text/csv",
+            "buffer": (b"Account,Login Name,Password,Web Site,Comments\n"
+                       b"Trial,one,,,\nTrial,two,,,\ntrial,three,,,\nTrial,one,,,"),
+        })
+        page.locator("#choose-import summary").click()
+        page.locator("#import-kind").select_option(label="Repeated titles · 2")
+        twins = page.locator("#import-options label:visible")
+        assert twins.count() == 2
+        assert all("Same title in file" in row for row in twins.all_inner_texts())
+        assert page.locator("#import-options input:checked").count() == 3
+        assert len(requests) == before_samples
+        page.locator("#csv").set_input_files({
             "name": "overlap.csv", "mimeType": "text/csv",
             "buffer": (b"Account,Login Name,Password,Web Site,Comments\n"
                        b"One,trial,,https://demo.test/path,\n"

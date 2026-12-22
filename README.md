@@ -182,6 +182,8 @@ The bundled [EFF Long Wordlist](https://www.eff.org/files/2016/07/18/eff_large_w
 
 Use **Undo password generation** to restore the value from before the first press of **Generate** in a series. The browser keeps this one value in the open editor. Typing a password, saving, discarding the draft or locking the vault ends the undo opportunity. This does not change the password at the original website.
 
+**Repeated titles.** In **Choose items**, this filter appears when a ready item shares its exact title with another ready record or an active vault item. Labels show where the title occurs. Capitalization and spaces matter. A shared title alone never skips, merges or deselects an item. Counts include unchecked ready records and exclude skipped records.
+
 ### Compare a full item title
 
 Select **Exact title** during import or in the vault. Enter the complete title with its original capitalization and spaces to distinguish similar names. Several records can have the same title. Compare the usernames and websites before selecting any for import.
