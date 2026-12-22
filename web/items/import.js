@@ -1014,7 +1014,7 @@ function openImport(run) {
         <option value="record">File record or range</option>
       </select>
       <input type="search" id="import-search" aria-label="Filter by item title" placeholder="Filter by item title" autocomplete="off" spellcheck="false">
-      <select id="import-kind" aria-label="Filter items to import">
+      <select id="import-kind" aria-label="Filter items to import" aria-describedby="kind-count-help">
         <option value="">All ready items</option>
         <option value="login">Logins with passwords</option>
         <option value="empty">Logins without passwords</option>
@@ -1030,6 +1030,7 @@ function openImport(run) {
           <option value="http">HTTP websites</option>
         </optgroup>
       </select>
+      <small id="kind-count-help">Counts cover all ready items, including unchecked ones.</small>
       <select id="reuse-group" aria-label="Filter by password reuse group" hidden></select>
       <small id="reuse-scope" hidden>Reuse compares all ready logins, including unchecked ones, with each other and your active vault.</small>
       <select id="import-tag" aria-label="Filter by source tag or folder" hidden></select>
@@ -1128,15 +1129,24 @@ function openImport(run) {
       reusedRows.set(pending[index], labels.get(group));
     });
   }
-  function matchesKind(entry) {
-    if (!kind.value) return true;
-    if (kind.value === "similar") return similar.has(entry);
-    if (Object.hasOwn(importContents, kind.value)) return importContents[kind.value][1](entry);
-    if (kind.value === "reuse")
-      return reusedRows.has(entry) && (!reuseGroup.value || reusedRows.get(entry) === reuseGroup.value);
-    if (kind.value === "short") return shortPassword(entry);
-    if (kind.value === "http") return hasHttp(entry);
-    return category(entry) === kind.value;
+  function matchesKind(entry, key, group = "") {
+    if (!key) return true;
+    if (key === "similar") return similar.has(entry);
+    if (Object.hasOwn(importContents, key)) return importContents[key][1](entry);
+    if (key === "reuse")
+      return reusedRows.has(entry) && (!group || reusedRows.get(entry) === group);
+    if (key === "short") return shortPassword(entry);
+    if (key === "http") return hasHttp(entry);
+    return category(entry) === key;
+  }
+  // Snapshot once per file. Selection and search have their own live totals.
+  const kindLabels = new Map(Array.from(kind.options, option => [option, option.text]));
+  function countReadyItems() {
+    if (pending.length) indexReuse();
+    for (const [option, label] of kindLabels) {
+      const count = pending.filter(entry => matchesKind(entry, option.value)).length;
+      option.text = pending.length ? label + " · " + count : label;
+    }
   }
   let pending = [],
     revision = 0;
@@ -1196,7 +1206,6 @@ function openImport(run) {
   }
   function filterRows() {
     const reuse = kind.value === "reuse";
-    if (reuse && !reusedRows) indexReuse();
     if (!reuse) reuseGroup.value = "";
     reuseGroup.hidden = !reuse || reuseGroup.options.length < 3;
     $("#reuse-scope").hidden = !reuse;
@@ -1240,7 +1249,7 @@ function openImport(run) {
       label.hidden = !matchesTerm(entry, label.firstElementChild) ||
         (favorites.checked && !entry.favorite) ||
         (filterTag && !(itemTags(entry).length ? itemTags(entry) : [""]).includes(tagFilter.value.slice(1))) ||
-        !matchesKind(entry);
+        !matchesKind(entry, kind.value, reuseGroup.value);
       if (!label.hidden) shown++;
       else if (label.firstElementChild.checked) hiddenSelected++;
     }
@@ -1337,6 +1346,7 @@ function openImport(run) {
     reusedRows = undefined;
     reuseGroup.replaceChildren();
     pending = [];
+    countReadyItems();
     picker.hidden = true;
     picker.open = false;
     coverage.hidden = true;
@@ -1387,6 +1397,7 @@ function openImport(run) {
       pending = result.ready;
       privacy.hidden = !pending.some(item => importContents.textField[1](item));
       similar = accountOverlaps(pending, items);
+      countReadyItems();
       favorites.parentElement.hidden = !pending.some(entry => entry.favorite) ||
         pending.every(entry => entry.favorite);
       const tags = [...new Set(pending.flatMap(entry => itemTags(entry).length ? itemTags(entry) : [""]))].sort();

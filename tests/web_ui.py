@@ -1106,11 +1106,17 @@ def preview(browser, base):
             if source == "KeePassXC":
                 assert totals[:4] == ["2", "0", "2", "2"]
                 page.locator("#choose-import summary").click()
-                page.locator("#import-kind").select_option("loginNotes")
+                filters = page.locator("#import-kind")
+                assert filters.locator('option[value="loginNotes"]').text_content() == "Logins with notes · 2"
+                assert filters.locator('option[value="multiline"]').text_content() == "Multiline notes · 1"
+                filters.select_option("loginNotes")
                 assert page.locator("#import-options label:visible").count() == 2
                 page.locator("#import-kind").select_option("multiline")
                 assert "Work demo" in page.locator("#import-options label:visible").inner_text()
                 assert page.locator("#import-options input:checked").count() == 2
+                page.locator("#remove-matches").click()
+                assert filters.locator('option[value="multiline"]').text_content() == "Multiline notes · 1"
+                assert page.locator("#import-options input:checked").count() == 1
                 page.locator("#import-tag").select_option(label="Tag · Root/Work")
                 assert "Work demo" in page.locator("#import-options label:visible").inner_text()
                 assert "Line one" not in page.locator("dialog").inner_html()
