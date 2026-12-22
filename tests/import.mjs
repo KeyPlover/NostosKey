@@ -643,3 +643,20 @@ test("only unambiguous active vault matches can be opened from the skip report",
   assert.equal(lookup(csv, [entry, { ...entry, id: "second" }]), undefined);
   assert.doesNotMatch(JSON.stringify(parse(csv, [entry]).skipped), /local-test-id/);
 });
+
+test("optional masking preserves source fields, values and order", () => {
+  const hide = runInNewContext(
+    readFileSync(new URL("../web/items/import.js", import.meta.url), "utf8") +
+      "\nhideImportedText",
+  );
+  const item = { notes: "Example", custom: [
+    { type: 0, name: "First", value: " alpha " },
+    { type: 1, name: "Second", value: "beta" },
+  ] };
+  const hidden = hide(item);
+  assert.equal(item.custom[0].type, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(hidden)), {
+    ...item, custom: item.custom.map(f => ({ ...f, type: 1 })),
+  });
+  assert.equal(hide(hidden), hidden);
+});

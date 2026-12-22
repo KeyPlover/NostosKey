@@ -527,6 +527,7 @@ def stock(browser, alice, click_action):
                 "passwordHistory": [{"password": "Previous fixture marker"}],
                 "fields": [
                     {"type": 1, "name": "Migration field", "value": "Imported hidden marker"},
+                    {"type": 0, "name": "Extra label", "value": "Masked after transfer"},
                 ],
                 "login": {
                     "username": "trial", "password": secret,
@@ -549,8 +550,11 @@ def stock(browser, alice, click_action):
             row.check()
             frame.locator("#import-coverage summary").click()
             assert frame.locator("#import-coverage dd").all_inner_texts() == [
-                "1", "0", "3", "1", "1", "0", "1",
+                "1", "0", "3", "1", "1", "1", "1",
             ]
+            assert not frame.locator("#hide-import-text").is_checked()
+            frame.locator("#hide-import-text").check()
+            assert frame.locator("#import-coverage dd").all_inner_texts()[-2:] == ["0", "2"]
             frame.locator("#import-kind").select_option("reuse")
             assert frame.locator("#import-options label:visible").count() == 1
             assert frame.locator("#reuse-scope").is_visible()
@@ -562,6 +566,7 @@ def stock(browser, alice, click_action):
             for marker in ("Imported hidden marker", "Migration field", "Imported note marker"):
                 assert marker not in frame.locator("dialog").inner_html()
             frame.locator(".migration .primary").click()
+            assert "Saving 1 custom text field as hidden" in frame.locator("#mask-summary").inner_text()
             frame.get_by_text("Current passwords only for 1 selected login", exact=False).wait_for()
             frame.locator("#save-selection").click()
             frame.get_by_role("heading", name="JSON trial").wait_for(timeout=6000)
@@ -570,10 +575,14 @@ def stock(browser, alice, click_action):
             frame.locator('[aria-label="Remove favorite"]').wait_for()
             assert frame.locator(".item-tags .pill").inner_text() == "Migration folder"
             assert frame.locator(".note").inner_text() == "Imported note marker"
-            assert frame.locator(".custom-data small").inner_text() == "Migration field"
+            assert frame.locator(".custom-data small").all_inner_texts() == ["Migration field", "Extra label"]
+            assert "Masked after transfer" not in frame.locator("body").inner_html()
+            click_action(frame, "customReveal:1")
+            assert frame.locator(".custom-data .value").last.inner_text() == "Masked after transfer"
+            click_action(frame, "customReveal:1")
             assert "Imported hidden marker" not in frame.locator("body").inner_html()
             click_action(frame, "customReveal:0")
-            assert frame.locator(".custom-data .value").inner_text() == "Imported hidden marker"
+            assert frame.locator(".custom-data .value").first.inner_text() == "Imported hidden marker"
             click_action(frame, "customReveal:0")
             assert "Imported hidden marker" not in frame.locator("body").inner_html()
             frame.get_by_text("Website · Match rule · Base domain", exact=True).wait_for()

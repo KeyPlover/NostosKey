@@ -911,6 +911,13 @@ function accountOverlaps(ready, active) {
   return labels;
 }
 
+// Never mutate the source preview. Back to selection must be reversible.
+function hideImportedText(item) {
+  if (!item.custom?.some(field => field.type === 0)) return item;
+  return { ...item, custom: item.custom.map(field =>
+    field.type === 0 ? { ...field, type: 1 } : field) };
+}
+
 function selectionTotals(entries) {
   const totals = {
     "Logins": 0, "Secure notes": 0, "Websites": 0, "Tagged items": 0,
@@ -1015,6 +1022,10 @@ function openImport(run) {
       </div>
       <label><input id="select-import" type="checkbox"> Select all items</label>
       <div id="import-options"></div></details>
+    <div id="import-privacy" hidden>
+      <label><input id="hide-import-text" type="checkbox" aria-describedby="hide-import-help"> Save text fields as hidden</label>
+      <small id="hide-import-help">Mask custom text values in new items. Field names, usernames and notes stay visible. Source filters still use the original types.</small>
+    </div>
     <details id="import-coverage" hidden><summary>What will transfer?</summary>
       <p></p><dl></dl><small>These counts cover selected items only. Compare them with your source vault before saving.</small>
     </details>
@@ -1024,6 +1035,9 @@ function openImport(run) {
     <p class="error" role="alert"></p>
     <button id="sample-recovery" class="border" hidden></button>
     <div class="actions"><button data-a="cancel">Cancel</button><button class="primary" disabled>Import items</button></div></section>`;
+  const privacy = $("#import-privacy");
+  const hideText = $("#hide-import-text");
+  hideText.onchange = updateSelection;
   const input = $("#csv"),
     historyChoice = $("#history-choice"),
     historyMode = $("#history-mode"),
@@ -1131,7 +1145,7 @@ function openImport(run) {
       link.textContent = `File record ${row} (${state})`;
     }
     const count = chosen.length;
-    renderCounts(coverage, pending.length ? Object.entries(selectionTotals(chosen)) : []);
+    renderCounts(coverage, pending.length ? Object.entries(selectionTotals(hideText.checked ? chosen.map(hideImportedText) : chosen)) : []);
     checks.hidden = !count;
     renderCounts(checks, count ? selectionChecks(chosen) : []);
     all.checked = count > 0 && count === pending.length;
@@ -1268,6 +1282,8 @@ function openImport(run) {
     historyChoice.hidden = !history;
     format.hidden = !mode;
     dialect.value = mode;
+    privacy.hidden = true;
+    hideText.checked = false;
     recovery.hidden = true;
     recovery.onclick = null;
     const current = ++revision;
@@ -1318,6 +1334,7 @@ function openImport(run) {
       const result = importRows(text, items, mode, history === "current");
       historyChoice.hidden = !result.historyRecords?.size;
       pending = result.ready;
+      privacy.hidden = !pending.some(item => importContents.textField[1](item));
       similar = accountOverlaps(pending, items);
       favorites.parentElement.hidden = !pending.some(entry => entry.favorite) ||
         pending.every(entry => entry.favorite);
@@ -1435,14 +1452,16 @@ function openImport(run) {
   submit.onclick = () => {
     if (busy || !pending.length || run !== generation || $("#confirm-import")) return;
     const boxes = options.querySelectorAll("input");
-    const chosen = pending.filter((entry, index) => boxes[index].checked);
+    const selectedItems = pending.filter((entry, index) => boxes[index].checked);
+    const masked = hideText.checked ? selectionTotals(selectedItems)["Text fields"] : 0;
+    const chosen = masked ? selectedItems.map(hideImportedText) : selectedItems;
     if (!chosen.length) return;
     // Retain original positions through selection, including gaps for skipped rows.
     const positions = Array.from(boxes).filter(box => box.checked).map(box => Number(box.dataset.record));
     const hidden = options.querySelectorAll("label[hidden] input:checked").length;
     const withoutHistory = options.querySelectorAll("input[data-current-only]:checked").length;
     const overlaps = similar.size ? accountOverlaps(chosen, items).size : 0;
-    if (chosen.length < 10 && !hidden && !withoutHistory && !overlaps) return saveSelection(chosen, positions);
+    if (chosen.length < 10 && !hidden && !withoutHistory && !overlaps && !masked) return saveSelection(chosen, positions);
 
     const reviewPage = submit.closest(".migration");
     reviewPage.hidden = true;
@@ -1452,6 +1471,7 @@ function openImport(run) {
       <p id="confirm-summary">You selected ${chosen.length} of ${pending.length} ready items for ${destination}.
         ${hidden ? `Your filters hide ${hidden} selected item${hidden === 1 ? "" : "s"}. The import includes hidden selections.` : "No selected items are hidden by filters."}</p>
       ${overlaps ? `<p id="similar-warning">Similar logins in this selection: ${overlaps}. A matching username and hostname can represent different accounts. Saving creates separate entries.</p>` : ""}
+      ${masked ? `<p id="mask-summary">Saving ${masked} custom text field${masked === 1 ? "" : "s"} as hidden. Values will be masked until revealed.</p>` : ""}
       ${withoutHistory ? `<p>Current passwords only for ${withoutHistory} selected login${withoutHistory === 1 ? "" : "s"}. Previous passwords will stay in the source vault.</p>` : ""}
       <details id="selected-records"><summary>Review selected records</summary>
         <p>Choose a record to return to its checkbox. Hidden records appear first. Opening one clears your filters.</p>
