@@ -812,3 +812,13 @@ test("1Password website labels require consent and stay hidden at their imported
     assert.equal(read().unsupported, 1);
   }
 });
+
+test("stock JSON accepts disabled HTTP authentication only", () => {
+  for (const flag of [false, true, "false", 0]) {
+    const login = { username: "test", password: "example", httpAuthenticationEnabled: flag };
+    const items = [{ type: 1, name: "Example", login }];
+    const result = parse(JSON.stringify({ encrypted: false, folders: [], items }), []);
+    assert.equal(result.ready.length, flag === false ? 1 : 0);
+    assert.equal(result.unsupported, flag === false ? 0 : 1);
+  }
+});

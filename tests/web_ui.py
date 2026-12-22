@@ -136,8 +136,39 @@ def stock(browser, alice, click_action):
             assert not frame.locator(".item").count()
             click_action(alice, "closeVault")
             alice.locator('[data-a="openVault"]').wait_for()
-            # The stock client remains an independent interoperability check.
+            # Stock registration creates a V2 account. Never treat it as V1.
             page.goto("https://127.0.0.1:8443/#/register")
+            page.locator("input[type=email]:visible").fill("v2@example.com")
+            page.get_by_text("Continue", exact=True).first.click()
+            page.locator("input[type=password]:visible").first.wait_for()
+            for field in page.locator("input[type=password]:visible").all():
+                field.fill(master)
+            page.locator("input[type=checkbox]").uncheck()
+            page.get_by_role("button", name="Create account").click()
+            page.get_by_text("Add it later", exact=True).or_(
+                page.get_by_text("V2", exact=True).filter(visible=True)
+            ).first.wait_for()
+            click_action(alice, "openVault")
+            frame.locator("#email").fill("v2@example.com")
+            frame.locator("#master").fill(master)
+            frame.locator("#unlock .primary").click()
+            frame.locator("#unlock .error").filter(has_text="Unlock failed").wait_for()
+            assert not frame.locator('[data-a="new"]').count()
+            click_action(alice, "closeVault")
+            page.close()
+            page = browser.new_page(locale="en-US")
+            page.set_default_timeout(15000)
+            page.on("request", inspect)
+            # Exercise the stock web client against a native V1 account.
+            click_action(alice, "registerVault")
+            frame.locator("#email").fill("trial@example.com")
+            frame.locator("#useSecret").uncheck()
+            frame.locator("#master").fill(master)
+            frame.locator("#repeat").fill(master)
+            frame.locator("#createVault .primary").click()
+            frame.locator('[data-a="new"]').wait_for()
+            click_action(alice, "closeVault")
+            page.goto("https://127.0.0.1:8443/#/login")
 
         def click(text, page=page):
             page.get_by_text(text, exact=True).first.click()
@@ -145,15 +176,8 @@ def stock(browser, alice, click_action):
         page.locator("input[type=email]:visible").fill("trial@example.com")
         click("Continue")
         password = master
-        if restore:
-            page.locator("input[type=password]:visible").first.fill(password)
-            page.get_by_role("button", name="Log in", exact=True).click()
-        else:
-            page.locator("input[type=password]:visible").first.wait_for()
-            for field in page.locator("input[type=password]:visible").all():
-                field.fill(password)
-            page.locator("input[type=checkbox]").uncheck()
-            page.get_by_role("button", name="Create account").click()
+        page.locator("input[type=password]:visible").first.fill(password)
+        page.get_by_role("button", name="Log in", exact=True).click()
         extension = page.get_by_text("Add it later", exact=True)
         account = page.get_by_text("TR", exact=True).filter(visible=True).first
         extension.or_(account).first.wait_for()

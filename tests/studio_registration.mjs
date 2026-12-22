@@ -8,8 +8,8 @@ for (const json of [true, false]) {
     const password = crypto.randomUUID();
     const email = "test@example.com";
     const ticket = crypto.randomUUID();
-    let registration;
-    async function request(path, { body, credentials, redirect }) {
+    let registration, accountKeys = null;
+    async function request(path, { body, credentials, redirect, headers }) {
       assert.equal(credentials, "same-origin");
       assert.equal(redirect, "error");
       assert.ok(!String(body).includes(password));
@@ -32,12 +32,14 @@ for (const json of [true, false]) {
         case "/identity/accounts/prelogin":
           return Response.json({ kdf: 0, kdfIterations: 600000 });
         case "/identity/connect/token":
+          assert.equal(headers["Bitwarden-Client-Version"], "0.5.0");
           assert.equal(
             body.get("password"),
             registration.masterPasswordAuthentication
               .masterPasswordAuthenticationHash,
           );
           return Response.json({
+            AccountKeys: accountKeys,
             Kdf: 0,
             KdfIterations: 600000,
             access_token: crypto.randomUUID(),
@@ -56,5 +58,8 @@ for (const json of [true, false]) {
     await client.register(email.toUpperCase(), password);
     await client.unlock(email, password);
     client.lock();
+    // Reject even a partial V2 response carrying an otherwise valid V1 key.
+    accountKeys = json ? { signatureKeyPair: {} } : { securityState: {} };
+    await assert.rejects(client.unlock(email, password));
   });
 }

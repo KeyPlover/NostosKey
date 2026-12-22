@@ -91,6 +91,9 @@ const vault = (() => {
     serial = 0;
   async function api(path, method = "GET", body, token) {
     const headers = {};
+    // 1.38 requires a version on login. Advertise only V1 capability.
+    if (path === "/identity/connect/token")
+      headers["Bitwarden-Client-Version"] = "0.5.0";
     if (token) headers.Authorization = "Bearer " + token;
     if (body && !(body instanceof URLSearchParams)) {
       headers["Content-Type"] = "application/json";
@@ -215,7 +218,9 @@ const vault = (() => {
         }),
       );
       require(
-        result.Kdf === 0 &&
+        !result.AccountKeys?.signatureKeyPair &&
+          !result.AccountKeys?.securityState &&
+          result.Kdf === 0 &&
           result.KdfIterations === pre.kdfIterations &&
           result.access_token,
       );

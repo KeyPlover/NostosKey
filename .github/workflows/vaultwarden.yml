@@ -1,0 +1,33 @@
+name: Vaultwarden release check
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  upstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the latest stable image against both pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api repos/dani-garcia/vaultwarden/releases/latest --jq .tag_name)
+          [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "Review https://github.com/dani-garcia/vaultwarden/releases/tag/$latest"
+          digest=$(docker buildx imagetools inspect "vaultwarden/server:$latest" | awk '/^Digest:/ {print $2}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          for file in kplo studio/compose.yaml; do
+            grep -Fq "vaultwarden/server@$digest" "$file" || {
+              echo "::error file=$file::Vaultwarden $latest differs from the tested pin. Review before publishing."
+              exit 1
+            }
+          done

@@ -489,7 +489,10 @@ function jsonItems(text, existing, currentOnly, keepLabels) {
         "revisionDate",
         "reprompt",
       ]) ||
-      hasImportExtras(login, ["username", "password", "uris", "passwordRevisionDate"])
+      hasImportExtras(login, [
+        "username", "password", "uris", "passwordRevisionDate",
+        ...(login.httpAuthenticationEnabled === false ? ["httpAuthenticationEnabled"] : []),
+      ])
     ) {
       skip("Additional populated fields or history");
       continue;

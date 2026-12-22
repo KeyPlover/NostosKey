@@ -1283,7 +1283,7 @@ document.addEventListener("submit", async (e) => {
       } else if (form.id === "unlock") {
         lock();
         $(".error").textContent =
-          "Unlock failed. Check your lab account and supported encryption settings.";
+          "Unlock failed. Check your vault credentials. This client supports V1 PBKDF2 accounts only. V2 accounts need a compatible client.";
       } else
         form.querySelector(".error").textContent =
           "Save not confirmed. Your draft is still open. Check the vault before trying again.";

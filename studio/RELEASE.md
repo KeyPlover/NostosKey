@@ -1,23 +1,19 @@
-# NostosKey Studio 0.5.0-alpha.5
+# NostosKey Studio 0.5.0-alpha.6
 
-For isolated testing with invented credentials only. Independent review is outstanding.
+For isolated testing with invented credentials only.
 
-## Offline breach monitoring
+## Vaultwarden security update
 
-In your unlocked personal vault, open **Vault Health → Offline breach check → Choose list**. Select a trusted text file on a local disk. The browser checks active login, email and Wi-Fi passwords against that file and rechecks when the vault refreshes, including after a save or import. **Show items** opens the matching records. A match excludes the password from the passing score even if it is long and unique.
+The lab and Studio now pin [Vaultwarden 1.38.0](https://github.com/dani-garcia/vaultwarden/releases/tag/1.38.0) by digest. This includes upstream fixes for admin role changes and account recovery enrollment. The native client sends the required version header on login.
 
-- The comparison runs in the vault browser frame. No external lookup, hash prefix, password, file upload or telemetry is part of this check. Results and the selected file reference are held in memory until you clear them or lock the vault.
-- The check uses full SHA-1 identifiers for compatibility with the [Pwned Passwords offline dataset](https://haveibeenpwned.com/Passwords). Each line must contain 40 hexadecimal characters optionally followed by a colon and positive occurrence count. Use plain text with LF or CRLF line endings. Plaintext passwords, archives, partial hashes and NTLM lists are unsupported.
-- Lists up to 32 MiB are scanned in full. Larger files require explicit confirmation that the list is sorted by full hash in ascending order. The browser reads selected byte ranges. It cannot verify the order of every row. Do not select files sorted by prevalence or files on network shares. An incorrectly sorted file can miss matches.
-- No breach data is bundled or automatically downloaded. Replace the file for newer data and choose it again after unlock. The modification date describes the file and cannot verify its coverage. A match means the value appears in the supplied list. It does not identify a compromised account. No matches cannot establish that a password is safe.
-- Trash, custom fields, workspace credentials and vault unlock credentials are outside the check. The score without a list reflects only length, patterns and reuse.
+## Account compatibility
 
-## Copy a code while editing
+NostosKey still creates and opens V1 PBKDF2 vaults. It rejects V2 key metadata. Stock Vaultwarden registration can create V2 accounts that this editor cannot open. No automatic account conversion is performed. Keep using the NostosKey registration flow for this lab.
 
-In a new or existing item, choose **Copy current code** below the One-Time Password field. NostosKey uses the current draft key to copy six digits without saving. The button never copies the setup key. If the code rolls over before copying, try again. Review clipboard sync settings before testing.
+The importer now recognizes the stock web client’s disabled HTTP authentication flag. Entries requiring HTTP authentication remain unsupported. A daily GitHub Actions check compares the latest stable Vaultwarden image with both application pins.
 
-## Upgrade from alpha.4
+## Upgrade from alpha.5
 
-Verify a complete backup before upgrading. Keep both hostnames, the state directory and existing vaults. Update and verify all web assets together, including web/items/breach.js. No new network permissions or database migration are required.
+Verify an encrypted backup and isolated restore before switching images. Update the server and client together. Keep the existing origins and state directories. Check account and item integrity after startup. For rollback use the matching pre-upgrade database and images. Do not run an older server on an upgraded database.
 
-See the [Studio guide](https://github.com/KeyPlover/NostosKey/blob/v0.5.0-alpha.5/studio/README.md) for setup and recovery.
+Alpha.5 offline breach checks and draft OTP copying remain available. See the [Studio guide](https://github.com/KeyPlover/NostosKey/blob/v0.5.0-alpha.6/studio/README.md).
