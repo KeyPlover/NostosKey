@@ -1907,10 +1907,14 @@ function copyWizard(run) {
     <p>Destination · <strong>${esc(account)}</strong></p>
     <p>Use a separate, empty V2 account. Keep a verified backup. Your V1 vault stays intact.</p>
     <div id="copy-proof">
+      <label for="copy-server">Source server</label>
+      <select id="copy-server"><option value="">This server</option></select>
       <label for="copy-email">V1 vault email</label>
       <input id="copy-email" name="email" type="email" required maxlength="160">
       <label for="copy-master">V1 master password</label>
       <input id="copy-master" type="password" required maxlength="256" autocomplete="off">
+      <label for="copy-otp">Source authenticator code (if enabled)</label>
+      <input id="copy-otp" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
       <div class="error" role="alert"></div>
     </div>
     <p role="status"></p>
@@ -1921,6 +1925,13 @@ function copyWizard(run) {
     cancel = form.querySelector(".border"), status = form.querySelector("[role=status]");
   addKeyInput(form);
   const active = () => generation === run && modal.open && form.isConnected;
+  const servers = $("#copy-server");
+  fetch("/nk-source/info", {redirect:"error", cache:"no-store", credentials:"same-origin"})
+    .then(res => res.ok ? res.text() : "")
+    .then(origin => {
+      if (active() && /^https:\/\/[a-z0-9.-]+$/.test(origin))
+        servers.add(new Option(origin, origin));
+    }).catch(() => {});
   let plan, finished = false;
   cancel.onclick = () => { if (!busy) modal.close(); };
   form.onsubmit = async event => {
@@ -1934,15 +1945,18 @@ function copyWizard(run) {
         const key = $("#vaultKey").closest("details").open ? parseKey($("#vaultKey").value) : "";
         if (key === null) { status.textContent = "Check your V1 Secret Key."; return; }
         const password = (key ? key + ":" : "") + $("#copy-master").value;
+        const server = servers.value, otp = $("#copy-otp").value;
         form.reset();
         $("#copy-proof").hidden = true;
         $("#copy-proof").querySelectorAll("input").forEach(i=>i.disabled=true);
         status.textContent = "Checking both vaults and testing encryption…";
-        plan = await vault.planCopy(email, password, active);
+        plan = await vault.planCopy(email, password, active, Boolean(server), otp);
         if (!active()) return;
-        status.textContent = `From ${email} · ${plan.count} ready · ${plan.skipped} skipped. Only personal logins and secure notes outside folders are eligible. Shared, archived, deleted, protected and unsupported items stay in V1. New items receive new dates. Keep this window open while copying.`;
+        status.textContent = `From ${email} on ${server || location.origin} · ${plan.count} ready · ${plan.folderCount} folders · ${plan.skipped} unsupported. ` +
+          (plan.skipped ? "Copy blocked to prevent omissions. Nothing was copied." :
+          "New items receive new dates. Keep both vaults idle and this window open.");
         next.textContent = "Copy and verify";
-        if (!plan.count) finished = true;
+        if (!plan.count || plan.skipped) finished = true;
       } else {
         let written = 0;
         try {
@@ -1951,9 +1965,9 @@ function copyWizard(run) {
             written = count;
             if (active()) status.textContent = `Saved ${count} of ${plan.count}. Verifying against V1…`;
           });
-          if (active()) status.textContent = `Verified ${written} copies. ${plan.skipped} skipped. Keep the original and your backup.`;
+          if (active()) status.textContent = `Verified ${written} copies and ${plan.folderCount} folders. Keep the original and your backup.`;
         } catch {
-          if (active()) status.textContent = `Verification incomplete. ${written} saves acknowledged. Refresh and inspect both vaults before retrying. Your V1 records were not modified.`;
+          if (active()) status.textContent = `Verification incomplete. ${written} item saves acknowledged. Folders may have been created. Refresh and inspect both vaults before retrying. Your V1 records were not modified.`;
         }
         finished = true;
         if (active()) await refresh(run);

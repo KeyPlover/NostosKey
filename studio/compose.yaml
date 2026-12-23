@@ -7,7 +7,7 @@ x-base: &base
   tmpfs: ["/tmp:mode=1777,nosuid,nodev"]
 x-app: &app
   <<: *base
-  image: local/nostoskey-studio:0.5.0-alpha.8
+  image: local/nostoskey-studio:0.5.0-alpha.9
   cap_drop: [ALL]
   read_only: true
 services:
@@ -45,7 +45,7 @@ services:
     user: "10001:10001"
     cap_drop: [ALL]
     tmpfs: ["/config:mode=0700,uid=10001", "/data:mode=0700,uid=10001"]
-    volumes: ["./studio/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    volumes: ["./studio/Caddyfile:/etc/caddy/Caddyfile:ro","./studio/source.caddy:/etc/caddy/source.caddy:ro"]
     depends_on: [workspace,vault]
     networks:
       private: {}

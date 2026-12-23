@@ -37,11 +37,12 @@ export async function connect(result, profile, email, password, modern) {
     bridge["get_" + name] = async () => state.get(name) ?? null;
     bridge["clear_" + name] = async () => { state.delete(name); };
   }
-  let cc, closed = false;
+  let cc, folders, closed = false;
   function dispose() {
     if (closed) return;
     closed = true;
     state.clear();
+    folders?.free();
     cc?.free();
     client.free();
   }
@@ -57,9 +58,22 @@ export async function connect(result, profile, email, password, modern) {
       method: { masterPasswordUnlock: { password, master_password_unlock: { ...m, kdf } } },
     });
     cc = client.vault().ciphers();
+    folders = client.vault().folders();
   } catch (e) { dispose(); throw e; }
   return {
     dispose,
+    openFolder(folder) {
+      check(!closed && folder.id);
+      const view = folders.decrypt(folder);
+      check(view.id === folder.id && view.name?.trim());
+      return view.name;
+    },
+    sealFolder(name) {
+      check(!closed && modern && name.trim());
+      const folder = folders.encrypt({name, revisionDate:new Date().toISOString()});
+      check(folder.name && folder.name !== name && folders.decrypt(folder).name === name);
+      return {name:folder.name};
+    },
     async decrypt(record) {
       check(!closed && !record.organizationId && !record.reprompt && record.viewPassword !== false);
       const view = await cc.decrypt(record);

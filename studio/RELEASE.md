@@ -1,15 +1,15 @@
-# NostosKey Studio 0.5.0-alpha.8
+# NostosKey 0.5.0-alpha.9
 
-## Native V2 editing and Vault Health
+## Cross-server V1 copy for isolated rehearsals
 
-In Chromium, choose **Personal vault → Open V2 vault** to edit supported PBKDF2 personal logins and secure notes. Vault Health checks those items locally in the vault frame. Use **Create V2 vault** for registration and **Vaultwarden web** for advanced items, including attached files and passkeys. Existing V1 accounts still use **Open vault**.
+**Copy from V1** can now read from one operator-configured Vaultwarden server and create supported personal logins, secure notes and folders in a separate empty V2 account. The browser decrypts and re-encrypts the records, preserves supported text and hidden fields and password history, then verifies each saved item and folder membership after sync. Folder names and paths are preserved, with new server IDs.
 
-## Optional V1 copy
+The cross-server route is **disabled by default**. Read the [setup and safety limits](https://github.com/KeyPlover/NostosKey/blob/v0.5.0-alpha.9/studio/README.md#cross-server-rehearsal) before testing. Include the new source.caddy mount even when disabled. Prepare and verify the pinned SDK before building.
 
-Verify a backup first. Open a separate empty V2 account, choose **Copy from V1**, supply the V1 credentials and optional Secret Key, then review counts before confirming. The source remains in V1. Only eligible personal logins and secure notes outside folders are copied. The destination receives new item IDs, keys and dates. The V1 Secret Key stays with the source.
+## Synthetic test
 
-Keep both accounts idle on other devices. The copy verifies saved content after sync. Interruption can leave partial copies. Inspect both vaults and retain the original. No automatic conversion, retries or deletions occur.
+Two networkless Vaultwarden 1.38.0 instances, 569 logins, 319 notes and 11 folders. The rehearsal checks 1,776 text and hidden fields and 1,138 previous passwords with timestamps. It compares source item and folder snapshots and checks the destination again after a fresh unlock.
 
-## Upgrade
+## Limits
 
-Synthetic data only. Independent review is pending. Before building, run `python3 lab/prepare_sdk.py` and include the generated SDK assets in the read-only vault mount. Verify with `python3 lab/prepare_sdk.py --verify`. See the [Studio guide](https://github.com/KeyPlover/NostosKey/blob/v0.5.0-alpha.8/studio/README.md#v2-vaults).
+Synthetic data only. This is a create-only copy for PBKDF2 accounts. Unsupported records block confirmation. The source account, MFA, devices, item IDs and original creation dates are not transferred. The operation is not atomic. Keep an independently verified backup and the original. Inspect partial destinations manually after interruptions. Independent security review is pending.

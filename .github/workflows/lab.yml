@@ -5,7 +5,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -17,5 +17,8 @@ jobs:
       - run: ./kplo pull --web
       - run: ./tests/web.sh
       - run: ./tests/native_v2.sh
+      - run: >-
+          docker pull "$(awk '/image: caddy@/{print $2}' studio/compose.yaml)"
+      - run: ./tests/cross_server.sh
       - run: python3 tests/review_demo.py
       - run: python3 tests/review_demo.py --staging-web

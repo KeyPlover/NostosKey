@@ -1105,3 +1105,4 @@ aside [data-a="sync:menu"] {
 #copy-v1 input { width: 100%; margin-top: 5px }
 #copy-v1 .row { justify-content: flex-end; gap: 8px; flex-wrap: wrap }
 #copy-v1 p { margin: 12px 0 18px }
+#copy-server { display: block; width: 100%; margin: 6px 0 14px }

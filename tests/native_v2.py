@@ -3,6 +3,29 @@ import secrets
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 
 
+def stock_client(fresh, target, new, create):
+    page = fresh("/#/" + ("register" if create else "login"))
+    page.locator("input[type=email]:visible").fill(target)
+    page.get_by_text("Continue", exact=True).first.click()
+    page.locator("input[type=password]:visible").first.wait_for()
+    for field in page.locator("input[type=password]:visible").all():
+        field.fill(new)
+    if create:
+        page.locator("input[type=checkbox]").uncheck()
+    page.get_by_role("button", name="Create account" if create else "Log in", exact=True).click()
+    later = page.get_by_text("Add it later", exact=True)
+    badge = page.get_by_text("All vaults", exact=True).filter(visible=True).first
+    later.or_(badge).first.wait_for()
+    if later.is_visible():
+        later.click()
+        page.get_by_text("Skip to web app", exact=True).click()
+    badge.wait_for()
+    try:
+        page.get_by_text("Skip", exact=True).click(timeout=1500)
+    except PlaywrightTimeout:
+        pass
+    return page
+
 def trial(browser):
     origin = "https://127.0.0.1:8443"
     source, target = "old@example.com", "v2@example.com"
@@ -35,29 +58,6 @@ def trial(browser):
         page.goto(origin + route)
         return page
 
-    def stock(create):
-        page = fresh("/#/" + ("register" if create else "login"))
-        page.locator("input[type=email]:visible").fill(target)
-        page.get_by_text("Continue", exact=True).first.click()
-        page.locator("input[type=password]:visible").first.wait_for()
-        for field in page.locator("input[type=password]:visible").all():
-            field.fill(new)
-        if create:
-            page.locator("input[type=checkbox]").uncheck()
-        page.get_by_role("button", name="Create account" if create else "Log in", exact=True).click()
-        later = page.get_by_text("Add it later", exact=True)
-        badge = page.get_by_text("V2", exact=True).filter(visible=True).first
-        later.or_(badge).first.wait_for()
-        if later.is_visible():
-            later.click()
-            page.get_by_text("Skip to web app", exact=True).click()
-        badge.wait_for()
-        try:
-            page.get_by_text("Skip", exact=True).click(timeout=1500)
-        except PlaywrightTimeout:
-            pass
-        return page
-
     p = fresh("/kp/index.html")
     p.evaluate("""async ([email,pw,title,secret])=>{
       await vault.register(email,pw);
@@ -69,7 +69,7 @@ def trial(browser):
       vault.lock();
     }""", [source, key + ":" + old, title, secret])
     p.close()
-    stock(True).close()
+    stock_client(fresh, target, new, True).close()
     p = fresh("/kp/index.html#v2")
     p.fill("#email", target)
     p.fill("#master", new)
@@ -109,7 +109,7 @@ def trial(browser):
     p.click('[data-a="lock"]')
     assert p.evaluate("!items.length && !document.body.innerText.includes('Synthetic private entry')")
     p.close()
-    p = stock(False)
+    p = stock_client(fresh, target, new, False)
     p.get_by_text(title,exact=True).first.click()
     p.get_by_text("Edit",exact=True).first.click()
     assert p.locator("input[type=password]:visible").first.input_value() == "12345"

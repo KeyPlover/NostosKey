@@ -10,7 +10,7 @@ The isolated authenticator stores seeds and consumed time steps separately. Only
 
 ## Installation contract
 
-For alpha.8, run `python3 lab/prepare_sdk.py` from the repository root before building. For offline staging, supply the path to the pinned npm tarball as the argument. Run `python3 lab/prepare_sdk.py --verify` again on the staged tree. Include the generated `web/items/sdk/` directory in the read-only mount. Git archives omit it. Use a disposable project and separate state for development.
+For alpha.9, run `python3 lab/prepare_sdk.py` from the repository root before building. For offline staging, supply the path to the pinned npm tarball as the argument. Run `python3 lab/prepare_sdk.py --verify` again on the staged tree. Include the generated `web/items/sdk/` directory in the read-only mount. Git archives omit it. Use a disposable project and separate state for development.
 
 Build from the repository root with the Studio Dockerfile and VAULT_HOST build argument. Tag the image as specified in compose.yaml. Supply WORKSPACE_HOST and VAULT_HOST as bare DNS names at runtime. Use the Compose project name `nostoskey` and select the repository root as its project directory. The enrollment verifier targets `nostoskey-workspace-1`. Set `PROXY_NETWORK` to the external Docker network shared with your reverse proxy. Set `PRIVATE_SUBNET` to a non-overlapping private subnet in CIDR notation. Verify the ARM64 image digests before deployment. Create private state directories named workspace, factor, channel and vault under state. Set mode 0700 and give the first three to UID and GID 10001. Keep the parent private. Keep runtime data out of Git and the build context.
 
@@ -24,12 +24,31 @@ After verification choose your vault format. Existing members can find both opti
 
 ### V2 vaults
 
-Use Chromium with credentialless frames and invented credentials. In alpha.7 both V2 actions open Vaultwarden. The following instructions cover alpha.8.
+Use Chromium with credentialless frames and invented credentials. In alpha.7 both V2 actions open Vaultwarden. The following instructions cover alpha.9.
 
 1. Choose **Create V2 vault** to register in the bundled client. Save the vault email and separate master password. During onboarding **Continue to kit** advances the workspace only. The kit cannot recover vault credentials.
 2. Choose **Open V2 vault** to edit personal logins and secure notes with PBKDF2 and review them in **Vault Health**. Check other formats, shared, protected or archived records, attached files, passkeys, HTTP authentication and linked fields in **Vaultwarden web**. The report only counts supported visible items. Close the frame when finished.
-3. For an optional copy rehearsal, verify an encrypted backup first. Open a separate empty V2 account, choose **Copy from V1**, then enter the source email, password and optional V1 Secret Key. Review counts and cancel if unexpected. Items in folders, trash and unsupported records remain in V1. Only proceed with both accounts idle on other devices.
+3. For an optional copy rehearsal, verify an encrypted backup first. Open a separate empty V2 account, choose **Copy from V1**, then enter the source email, password and optional V1 Secret Key. Review counts and cancel if unexpected. Folders are copied. Any unsupported record blocks confirmation. Only proceed with both accounts idle on other devices.
 4. Choose **Copy and verify** once. New items have new identifiers, keys and timestamps. The V1 Secret Key stays with V1. Verify the destination independently in **Vaultwarden web** and retain the original. This is a copy between accounts, with no change to workspace MFA, source keys or sign-in. If interrupted, inspect both vaults. Some items may have been saved. There is no automatic retry, deletion or in-place conversion.
+
+### Cross-server rehearsal
+
+Use only disposable synthetic servers. Never point the rehearsal at a live vault. The standard deployment ships a disabled `studio/source.caddy`. The workspace grant also protects the optional gateway. No source URL can be supplied by the browser.
+
+For the reproducible test run `./kplo pull --web`, pull the exact Caddy image listed in `studio/compose.yaml`, then run `./tests/cross_server.sh`. Two independent Vaultwarden databases and a gateway share a single networkless loopback namespace. The test substitutes local HTTP for the upstream hop only in that namespace. The browser uses disposable TLS and the test checks a fresh unlock on each side.
+
+For manual testing in an isolated staging copy with a dedicated trusted HTTPS source, use an operator-controlled DNS name reachable from the gateway. From the repository root, generate the include outside the public checkout in the disposable deployment tree. For example, run these commands in that tree, substituting your synthetic source hostname.
+
+```sh
+python3 studio/migration.py source.example.test > studio/source.caddy.new &&
+  mv studio/source.caddy.new studio/source.caddy
+```
+
+Recreate the edge container with the updated Compose file and validate Caddy before entering any test credentials. Confirm guest requests to `/nk-source/info` fail. In Chromium, open a separate V2 vault with no folders or items. Choose **Copy from V1**, explicitly select the expected source hostname and verify the destination. Enter source credentials and the current source authenticator code if required. If the expected host is absent, stop. The default option is the destination server itself.
+
+Review item and folder counts before confirming. The wizard refuses partial selections, including shared, archived, deleted, protected or unsupported records. Supported custom fields are text and hidden. Passkeys, file attachments, linked fields and HTTP authentication are excluded. Both accounts must remain idle. Copying is sequential and subject to session expiry. A concurrent change or interrupted request may leave partial writes. There is no automatic deletion or retry. Verify folder paths in Vaultwarden web. Retain the source and verify the destination after closing and reopening it.
+
+After testing, restore the shipped disabled include, recreate the edge container and verify the route is disabled. Never commit site-specific configuration. The gateway handles sensitive authentication traffic. Disable request and response capture. The three allowed upstream endpoints are prelogin, password sign-in and sync. The source token is a normal user token, so the browser and gateway must both be trusted. Sign-in may create device or session records. No source vault write endpoint is provided.
 
 ### V1 vaults
 

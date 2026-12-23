@@ -1,0 +1,5 @@
+# Optional. Replace this file only in an isolated rehearsal directory.
+# See migration.py. Disabled by default.
+handle /nk-source/* {
+ respond 404
+}

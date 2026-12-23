@@ -21,6 +21,7 @@ http://{$VAULT_HOST}:8080 {
    header_up Host {$VAULT_HOST}
    header_up Cookie {http.request.header.Cookie}
   }
+  import /etc/caddy/source.caddy
   # Serve the pinned V2 client only behind the same workspace grant.
   @modern {
    path / /index.html
