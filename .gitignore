@@ -16,3 +16,4 @@ private/
 
 # Local first-run container data
 /state/
+/web/items/sdk/

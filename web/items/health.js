@@ -79,6 +79,7 @@ function healthPanel() {
   const rows = Object.entries(healthChecks);
   return `<section class="vh-scroll"><div class="vh">
     <div class="vh-intro"><div><h1 tabindex="-1">${icon("shield",28)}Vault Health</h1>
+    ${typeof nativeV2 !== "undefined" && nativeV2 ? "<p>V2 review covers supported personal items visible here. Check other items in Vaultwarden web.</p>" : ""}
     <p>${total ? `${passed} of ${total} saved passwords passed the ${breach.complete() ? "local checks including the selected breach list" : "length, pattern and reuse checks"}. Review the items below to decide what to change.` : "Save a login with a password to see your score. Other checks still run on saved items."}</p>
     ${total ? `<button class="border" data-a="copyScore">${icon("copy",15)} Copy score</button>` : ""}</div>
     <div class="vh-meter" aria-label="Password score ${score ?? 'unrated'}${total ? ' out of 1000' : ''}">

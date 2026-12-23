@@ -5,6 +5,7 @@ COPY lab/ lab/
 COPY web/ web/
 COPY examples/project.json examples/
 COPY studio/ studio/
+RUN python lab/prepare_sdk.py --verify
 ARG VAULT_HOST
 RUN sed -i '/src="\/app.js"/i\    <script defer src="/kit.js"></script><script defer src="/setup.js"></script>' web/index.html && sed -i "s|https://127.0.0.1:8443|https://$VAULT_HOST|g" web/app.js
 ENV PYTHONDONTWRITEBYTECODE=1 KP_CHANNELS=/channels

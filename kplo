@@ -537,6 +537,8 @@ def main():
             os.environ.update(DOCKER_HOST=endpoint, DOCKER_CONFIG=config)
             demo(args.web, args.environment, spec)
     elif args.web:
+        from lab.prepare_sdk import install
+        install()
         print("Building the optional browser test image", flush=True)
         docker("build", "-t", BROWSER, str(WEB), timeout=900)
 

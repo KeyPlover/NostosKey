@@ -1099,3 +1099,9 @@ aside [data-a="sync:menu"] {
 .breach-actions .primary { background:#83e4d4; color:#102841; font-size:13px; padding:7px 12px; min-height:34px }
 #edit .draft-code { flex-basis:100%; grid-column:1/-1; color:#bfcedc; font-size:12px }
 #edit .draft-code button { min-height:34px; font-size:13px; color:#96efdf; padding:7px 10px; background:#203943; border-color:#345661 }
+
+#copy-v1 { overflow-wrap: anywhere; max-height: 88dvh; overflow-y: auto }
+#copy-v1 label { display: block; margin-top: 12px; font-size: 13px }
+#copy-v1 input { width: 100%; margin-top: 5px }
+#copy-v1 .row { justify-content: flex-end; gap: 8px; flex-wrap: wrap }
+#copy-v1 p { margin: 12px 0 18px }

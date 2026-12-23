@@ -1,4 +1,5 @@
 "use strict";
+const nativeV2 = !vault.preview && (location.hash === "#v2" || location.hash.startsWith("#v2="));
 if (window.self !== window.top)
   document.documentElement.classList.add("embedded");
 const mark = (i, big = false) =>
@@ -730,6 +731,7 @@ function shell() {
   ${tags.map((t) => nav("tag:" + t, "tag", t, counts.get(t))).join("")}
   ${untagged || view === "untagged" ? nav("untagged", "tag", "Untagged", untagged) : ""}</div>
   ${vault.preview ? '<div class="previewLabel"><b>Local preview</b>Synthetic items only. Reload to reset your changes.</div>' : ""}
+  ${nativeV2 ? '<button data-a="copyV1">' + icon("history") + 'Copy from V1</button>' : ""}
   <button data-a="import">${icon("plus")}Import items</button>
   <button data-a="lock">${icon("lock")}Lock vault</button></aside>
   <section class="workspace"><div class="split"><section class="list"><div class="listtop between"><h1></h1><select id="sort-order" aria-label="Sort items">${sortOptions()}</select></div>${filters()}<div id="results" role="status"></div><div class="listbody"></div><div class="item-status">${icon("shield", 15)}${vault.preview ? "Preview in this tab" : "Encrypted in this browser"}</div></section><section class="detail"></section></div></section></div>`;
@@ -801,7 +803,10 @@ function lock() {
   modal.innerHTML = "";
   $("#toast").textContent = "";
   root.innerHTML = `<div class="login"><form class="loginbox" id="unlock" autocomplete="off">${brand}<h1>Unlock your personal vault</h1><p class="muted">${vault.preview ? "Preview closed. Reopen with fresh synthetic items." : "Use your vault email and separate master password."}</p>${vault.preview ? "" : '<label class="fieldlabel" for="email">Vault email</label><input id="email" name="email" type="email" required maxlength="160"><label class="fieldlabel" for="master">Vault master password</label><input id="master" name="master" type="password" required maxlength="256" autocomplete="off">'}<p class="error" role="alert"></p><button class="primary">${icon("lock")} ${vault.preview ? "Restart preview" : "Unlock vault"}</button><small>Isolated lab · Use invented data only</small></form></div>`;
-  if (!vault.preview) addKeyInput($("#unlock"));
+  if (nativeV2) {
+    $("#unlock h1").textContent = "Unlock your V2 vault";
+    $("#unlock .muted").textContent = "Use your V2 email and master password. Logins and secure notes open here.";
+  } else if (!vault.preview) addKeyInput($("#unlock"));
   if (setupOrigin || standaloneCreation) {
     const back = document.createElement("button");
     back.className = "border";
@@ -1201,12 +1206,17 @@ document.addEventListener("submit", async (e) => {
         for (const control of form.elements) control.disabled = true;
       }
       form.reset();
-      await vault.unlock(fields.email, password);
+      await vault.unlock(fields.email, password, nativeV2);
       if (run !== generation) return;
       account = fields.email || "Alice";
       document.body.classList.remove("desk");
       await refresh(run);
       if (run === generation) standaloneCreation = false;
+      if (run === generation && nativeV2 && location.hash.startsWith("#v2=") && window.parent !== window) {
+        const origin = decodeURIComponent(location.hash.slice(4));
+        if (origin.startsWith("https://") && new URL(origin).origin === origin)
+          window.parent.postMessage("kp:vault-ready", origin);
+      }
       if (run === generation && setupOrigin) {
         window.parent.postMessage("kp:vault-ready", setupOrigin);
         setupOrigin = null;
@@ -1285,6 +1295,7 @@ document.addEventListener("submit", async (e) => {
         $(".error").textContent =
           error?.message === "Unsupported vault version"
             ? "Unlock failed. This account needs a newer client. Close this view and choose Open V2 vault in Chromium."
+            : nativeV2 ? "Unlock failed. Check your V2 credentials and PBKDF2 settings. For other accounts use Vaultwarden web."
             : "Unlock failed. Check your vault credentials and supported encryption settings.";
       } else
         form.querySelector(".error").textContent =
@@ -1346,6 +1357,7 @@ modal.addEventListener("keydown", (event) => {
 modal.addEventListener("cancel", (event) => {
   event.preventDefault();
   if (busy) return;
+  if ($("#copy-v1")) return modal.close();
   if ($("#review-selection")) $("#review-selection").click();
   else if ($("#discard-choice")) keepEditing();
   else leaveEditor();
@@ -1372,6 +1384,7 @@ document.addEventListener("click", async (e) => {
   if (action === "lock") return lock();
   if (busy) return;
   try {
+    if (action === "copyV1" && nativeV2) return copyWizard(run);
     if (action === "import" || action === "samples") {
       if (view === "health") { view = "vault"; shell(); }
       return openImport(run, action === "samples");
@@ -1883,3 +1896,80 @@ if (!vault.preview && window.parent !== window && location.hash === "#new") {
   createVaultForm();
 }
 if (vault.preview) $("#unlock").requestSubmit();
+
+// V1 credentials, preview and verification stay in the unlocked V2 frame.
+function copyWizard(run) {
+  $("aside")?.classList.remove("open");
+  modal.dataset.id = "";
+  modal.setAttribute("aria-labelledby","copy-heading");
+  modal.innerHTML = `<form id="copy-v1" class="migration" autocomplete="off">
+    <h2 id="copy-heading">Copy from a V1 vault</h2>
+    <p>Destination · <strong>${esc(account)}</strong></p>
+    <p>Use a separate, empty V2 account. Keep a verified backup. Your V1 vault stays intact.</p>
+    <div id="copy-proof">
+      <label for="copy-email">V1 vault email</label>
+      <input id="copy-email" name="email" type="email" required maxlength="160">
+      <label for="copy-master">V1 master password</label>
+      <input id="copy-master" type="password" required maxlength="256" autocomplete="off">
+      <div class="error" role="alert"></div>
+    </div>
+    <p role="status"></p>
+    <div class="row"><button type="button" class="border">Cancel</button>
+    <button class="primary">Review copy</button></div>
+  </form>`;
+  const form = $("#copy-v1"), next = form.querySelector(".primary"),
+    cancel = form.querySelector(".border"), status = form.querySelector("[role=status]");
+  addKeyInput(form);
+  const active = () => generation === run && modal.open && form.isConnected;
+  let plan, finished = false;
+  cancel.onclick = () => { if (!busy) modal.close(); };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (busy || !active() || finished) return;
+    busy = next.disabled = cancel.disabled = true;
+    try {
+      if (!plan) {
+        const email = $("#copy-email").value.trim();
+        const key = $("#vaultKey").closest("details").open ? parseKey($("#vaultKey").value) : "";
+        if (key === null) { status.textContent = "Check your V1 Secret Key."; return; }
+        const password = (key ? key + ":" : "") + $("#copy-master").value;
+        form.reset();
+        $("#copy-proof").hidden = true;
+        $("#copy-proof").querySelectorAll("input").forEach(i=>i.disabled=true);
+        status.textContent = "Checking both vaults and testing encryption…";
+        plan = await vault.planCopy(email, password, active);
+        if (!active()) return;
+        status.textContent = `From ${email} · ${plan.count} ready · ${plan.skipped} skipped. Only personal logins and secure notes outside folders are eligible. Shared, archived, deleted, protected and unsupported items stay in V1. New items receive new dates. Keep this window open while copying.`;
+        next.textContent = "Copy and verify";
+        if (!plan.count) finished = true;
+      } else {
+        let written = 0;
+        try {
+          status.textContent = "Checking for changes…";
+          await plan.copy(count => {
+            written = count;
+            if (active()) status.textContent = `Saved ${count} of ${plan.count}. Verifying against V1…`;
+          });
+          if (active()) status.textContent = `Verified ${written} copies. ${plan.skipped} skipped. Keep the original and your backup.`;
+        } catch {
+          if (active()) status.textContent = `Verification incomplete. ${written} saves acknowledged. Refresh and inspect both vaults before retrying. Your V1 records were not modified.`;
+        }
+        finished = true;
+        if (active()) await refresh(run);
+      }
+    } catch {
+      if (active()) status.textContent = plan
+        ? "Refresh your V2 vault to review the copy. Keep the V1 original."
+        : "Review stopped. Check V1 credentials, supported formats and that the V2 vault is empty. Nothing was copied.";
+      finished = true;
+    } finally {
+      if (active()) {
+        busy = cancel.disabled = next.disabled = false;
+        if (finished) { next.hidden = true; cancel.textContent = "Done"; plan = null; }
+      }
+    }
+  };
+  modal.showModal();
+  $("#copy-email").focus();
+}

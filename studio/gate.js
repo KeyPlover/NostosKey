@@ -9,6 +9,10 @@
   });
   if (!res.ok) throw Error();
   const { workspace } = await res.json();
+  if (route === "native2") {
+    location.replace("/kp/index.html#v2=" + encodeURIComponent(workspace));
+    return;
+  }
   if (route === "v2" || route === "v2new") {
     location.replace("/?client=v2#/" + (route === "v2new" ? "register" : "login"));
     return;

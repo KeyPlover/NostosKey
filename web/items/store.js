@@ -1,6 +1,6 @@
 "use strict";
 // Narrow adapter for the pinned Vaultwarden lab's PBKDF2 accounts and
-// authenticated Bitwarden type-2 fields. All key handles stay in this frame.
+// V1 type-2 fields or SDK-managed V2 items. All key handles stay in this frame.
 const vault = (() => {
   const subtle = crypto.subtle,
     utf8 = new TextEncoder(),
@@ -89,11 +89,11 @@ const vault = (() => {
   }
   let session = null,
     serial = 0;
-  async function api(path, method = "GET", body, token) {
+  async function api(path, method = "GET", body, token, modern = false) {
     const headers = {};
-    // 1.38 requires a version on login. Advertise only V1 capability.
+    // 1.38 requires a version on login. Only the SDK path accepts V2.
     if (path === "/identity/connect/token")
-      headers["Bitwarden-Client-Version"] = "0.5.0";
+      headers["Bitwarden-Client-Version"] = modern ? "2026.11.5" : "0.5.0";
     if (token) headers.Authorization = "Bearer " + token;
     if (body && !(body instanceof URLSearchParams)) {
       headers["Content-Type"] = "application/json";
@@ -125,6 +125,7 @@ const vault = (() => {
   }
   function lock() {
     serial++;
+    session?.sdk?.dispose();
     session = null;
   }
   // Pinned server's no-SMTP registration protocol. Reuse its type-2
@@ -190,8 +191,7 @@ const vault = (() => {
       pkcs8?.fill(0);
     }
   }
-  async function unlock(email, password) {
-    lock();
+  async function authenticate(email, password, modern, source = false) {
     const run = serial;
     email = email.trim().toLowerCase();
     const pre = await api("/identity/accounts/prelogin", "POST", { email });
@@ -220,29 +220,49 @@ const vault = (() => {
           deviceType: "9",
           deviceIdentifier: crypto.randomUUID(),
           deviceName: "NostosKey lab",
-        }),
+        }), undefined, modern,
       );
       require(
-        !result.AccountKeys?.signatureKeyPair &&
-          !result.AccountKeys?.securityState &&
+        (modern || (!result.AccountKeys?.signatureKeyPair && !result.AccountKeys?.securityState)) &&
           result.Kdf === 0 &&
           result.KdfIterations === pre.kdfIterations &&
           result.access_token,
       );
       require(run === serial);
+      if (modern || source) {
+        const { connect } = await import("./v2.js");
+        require(run === serial);
+        const snapshot = await api("/api/sync", "GET", undefined, result.access_token);
+        require(run === serial);
+        const sdk = await connect(result, snapshot.profile, email, password, modern);
+        if (run !== serial) { sdk.dispose(); throw Error("Locked"); }
+        return {sdk, token:result.access_token, owner:snapshot.profile.id, records:new Map(), snapshot};
+      }
       const key = await keys(await open(await stretch(master), result.Key));
       require(run === serial);
-      session = { key, token: result.access_token, records: new Map() };
+      return { key, token: result.access_token, records: new Map() };
     } finally {
       master.fill(0);
     }
   }
+  async function unlock(email, password, modern = false) {
+    lock();
+    const run = serial;
+    const next = await authenticate(email, password, modern);
+    if (run !== serial) { next.sdk?.dispose(); throw Error("Locked"); }
+    session = next;
+  }
   async function read() {
     const s = session,
-      result = await api("/api/sync", "GET", undefined, s.token);
+      result = s.snapshot ?? await api("/api/sync", "GET", undefined, s.token);
+    delete s.snapshot;
+    require(s === session && (!s.sdk || s.owner === result.profile.id));
     const records = new Map(),
       items = [];
-    for (const c of result.ciphers) {
+    for (const raw of result.ciphers) {
+      if (raw.archivedDate || raw.organizationId || raw.reprompt ||
+          raw.viewPassword === false || ![1,2].includes(raw.type)) continue;
+      const c = s.sdk ? await s.sdk.decrypt(raw) : raw;
       if (
         c.archivedDate ||
         c.organizationId ||
@@ -255,11 +275,13 @@ const vault = (() => {
       )
         continue;
       require(/^[0-9a-f-]{36}$/i.test(c.id));
-      const key = c.key ? await keys(await open(s.key, c.key)) : s.key;
+      const key = s.sdk ? null : c.key ? await keys(await open(s.key, c.key)) : s.key;
       const field = async (value) =>
-        value == null ? "" : text.decode(await open(key, value));
+        value == null ? "" : s.sdk ? value : text.decode(await open(key, value));
+      if (s.sdk && (c.attachments?.length || c.login?.fido2Credentials?.length ||
+          c.login?.httpAuthenticationEnabled || c.fields?.some(f => ![0,1].includes(f.type) || f.linkedId != null))) continue;
       if (c.deletedDate) {
-        // Only decrypt the title for Trash. Restore by ID without resaving fields.
+        // Only display the title for Trash. Restore by ID without resaving fields.
         if (c.edit === true) {
           const item = { id: c.id, title: await field(c.name), deleted: true, updated: c.deletedDate };
           records.set(c.id, { c });
@@ -326,12 +348,12 @@ const vault = (() => {
     require(!item.id || (existing?.c.edit === true && !existing.c.deletedDate));
     let key = existing?.key,
       wrapped = existing?.c.key;
-    if (!existing) {
+    if (!existing && !s.sdk) {
       const raw = random(64);
       wrapped = await seal(s.key, raw);
       key = await keys(raw);
     }
-    const field = (value) => (value ? seal(key, bytes(value)) : null);
+    const field = (value) => s.sdk ? (value || undefined) : (value ? seal(key, bytes(value)) : null);
     const c = existing?.c;
     const fields = [];
     const originals = new Map((existing?.original.custom || []).map(f => [f.index, f]));
@@ -390,7 +412,7 @@ const vault = (() => {
         });
       }
     }
-    const payload = {
+    let payload = {
       encryptedFor: s.owner,
       type: item.kind === "note" ? 2 : 1,
       key: wrapped,
@@ -416,6 +438,18 @@ const vault = (() => {
           }),
     };
     require(s === session);
+    if (s.sdk) {
+      const now = new Date().toISOString();
+      const view = { collectionIds: [], organizationUseTotp: false, edit: true, viewPassword: true,
+        creationDate: now, revisionDate: now, ...c, ...payload };
+      if (view.login && c?.login?.password && view.login.password !== c.login.password) {
+        view.passwordHistory = [{password:c.login.password,lastUsedDate:now},
+          ...(c.passwordHistory || [])].slice(0,5);
+        view.login.passwordRevisionDate = now;
+      }
+      payload = await s.sdk.seal(view);
+      require(s === session);
+    }
     const result = await api(
       "/api/ciphers" + (c ? "/" + c.id : ""),
       c ? "PUT" : "POST",
@@ -440,5 +474,94 @@ const vault = (() => {
     require(record?.c.edit === true && record.c.deletedDate);
     await api("/api/ciphers/" + record.c.id + "/restore", "PUT", undefined, s.token);
   }
-  return { register, unlock, read, save, remove, restore, lock };
+  // Copy supported records into a separate empty account. Never call write
+  // endpoints with the source token, even when resuming after a failed copy.
+  async function planCopy(email, password, active) {
+    const dest = session;
+    const valid = () => require(dest === session && active());
+    require(dest?.sdk);
+    const source = await authenticate(email, password, false, true);
+    try {
+      valid();
+      require(source.owner !== dest.owner);
+      const sync = async account => {
+        valid();
+        const snapshot = await api("/api/sync", "GET", undefined, account.token);
+        valid();
+        require(snapshot.profile.id === account.owner);
+        return snapshot.ciphers;
+      };
+      require(!(await sync(dest)).length);
+      const records = source.snapshot.ciphers, ready = [];
+      const stamp = row => [row.id, row.revisionDate, row.deletedDate, row.archivedDate,
+        row.organizationId, row.folderId, row.reprompt, row.viewPassword, row.favorite];
+      const fingerprint = rows => JSON.stringify(rows.map(stamp).sort((a,b) => a[0].localeCompare(b[0])));
+      const original = fingerprint(records);
+      // URI checksums are generated by the SDK. Compare each actual URL
+      // and matching rule in order, normalizing absent optional defaults.
+      const content = v => JSON.stringify([
+        v.type, v.name, v.notes ?? "", v.favorite,
+        v.login ? {
+          ...v.login,
+          uris: (v.login.uris ?? []).map(({uri,match}) => ({uri,match:match ?? null})),
+          httpAuthenticationEnabled: v.login.httpAuthenticationEnabled ?? false,
+        } : null,
+        v.secureNote ?? null, v.fields ?? [], v.passwordHistory ?? [],
+      ]);
+      for (const raw of records) {
+        if (raw.organizationId || raw.folderId || raw.deletedDate || raw.archivedDate ||
+            raw.collectionIds?.length || raw.attachments?.length || raw.reprompt ||
+            raw.viewPassword === false || ![1,2].includes(raw.type)) continue;
+        valid();
+        const view = await source.sdk.decrypt(raw);
+        require((raw.login?.uris?.length ?? 0) === (view.login?.uris?.length ?? 0) &&
+          (raw.fields?.length ?? 0) === (view.fields?.length ?? 0) &&
+          (raw.passwordHistory?.length ?? 0) === (view.passwordHistory?.length ?? 0) &&
+          Boolean(raw.login?.totp) === Boolean(view.login?.totp));
+        if (view.login?.fido2Credentials?.length || view.attachments?.length ||
+            view.login?.httpAuthenticationEnabled || view.fields?.some(f => ![0,1].includes(f.type) || f.linkedId != null)) continue;
+        const now = new Date().toISOString();
+        // No V1 item ID or key crosses accounts. The SDK generates a fresh key.
+        const payload = await dest.sdk.seal({
+          name:view.name, type:view.type, login:view.login, secureNote:view.secureNote,
+          notes:view.notes, fields:view.fields, passwordHistory:view.passwordHistory,
+          favorite:view.favorite, collectionIds:[], edit:true, viewPassword:true,
+          reprompt:0, organizationUseTotp:false, creationDate:now, revisionDate:now,
+        });
+        const trial = await dest.sdk.decrypt({...payload,id:raw.id,collectionIds:[],
+          edit:true,viewPassword:true,organizationUseTotp:false,creationDate:now,revisionDate:now});
+        require(content(trial) === content(view));
+        ready.push({ payload, expected:content(view) });
+      }
+      valid();
+      let used = false;
+      return {
+        count: ready.length, skipped: records.length - ready.length,
+        async copy(progress) {
+          valid();
+          require(!used && ready.length);
+          used = true;
+          require(fingerprint(await sync(source)) === original);
+          require(!(await sync(dest)).length);
+          const created = new Map();
+          for (const {payload,expected} of ready) {
+            valid();
+            const saved = await api("/api/ciphers", "POST", payload, dest.token);
+            require(saved.id && !created.has(saved.id));
+            created.set(saved.id, expected);
+            progress(created.size);
+          }
+          const after = await sync(dest);
+          require(after.length === ready.length);
+          for (const row of after) {
+            valid();
+            require(created.has(row.id) && content(await dest.sdk.decrypt(row)) === created.get(row.id));
+            created.delete(row.id);
+          }
+          require(!created.size && fingerprint(await sync(source)) === original);
+        },
+      };
+    } finally { source.sdk.dispose(); }
+  }
+  return { register, unlock, read, save, remove, restore, lock, planCopy };
 })();

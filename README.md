@@ -53,7 +53,7 @@ See the [recovery walkthrough](RECOVERY.md), [trust boundaries](SECURITY.md) and
 
 ## V2 personal vaults
 
-In Chromium choose **Create V2 vault** or **Open V2 vault**. These options use the [bundled Vaultwarden client](studio/README.md#v2-vaults) in an isolated frame. Existing V1 accounts retain the NostosKey editor. There is no automatic conversion.
+In alpha.8, **Open V2 vault** opens the NostosKey editor and local Vault Health for supported personal logins and secure notes. Chromium with credentialless frames is required. Registration still uses the bundled client. See [V2 setup and copy limits](studio/README.md#v2-vaults) before testing. Alpha.7 uses the bundled client for all V2 access.
 
 ## Contribute
 

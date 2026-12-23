@@ -110,14 +110,14 @@ const nav = (key, label, count = "") =>
 async function openVault(route) {
   const isolated = "credentialless" in HTMLIFrameElement.prototype;
   const v2 = route === "v2" || route === "v2new";
-  if (!isolated && (v2 || !window.studio))
+  if (!isolated && (v2 || route === "native2" || !window.studio))
     throw Error("Use Chromium with isolated frame support.");
   const target = window.studio
     ? "https://127.0.0.1:8443/gate#" + (await api("pass")).ticket + "." + route
     : v2
       ? "https://127.0.0.1:8443/#/" + (route === "v2new" ? "register" : "login")
       : "https://127.0.0.1:8443/kp/index.html" +
-      (route === "login" ? "" : "#new");
+      (route === "native2" ? "#v2" : route === "login" ? "" : "#new");
   if (new URL(target).origin === location.origin)
     throw Error("The vault needs a separate origin.");
   const creating = window.studio && route === "register";
@@ -130,11 +130,11 @@ async function openVault(route) {
         <button class="border" data-a="closeVault">Close vault</button></header>`
       : creating
       ? ""
-      : route === "login"
+      : route === "login" || route === "native2"
         ? vaultReturn()
         : `<header><div class="row">${btn("menu", "menu", "Menu", "icon")}${brand}<span class="vaultLabel">Personal vault</span></div><button class="border" data-a="closeVault">${icon("lock")} Close setup</button></header>`) +
     `<iframe id="personal" ${isolated ? "credentialless" : ""} referrerpolicy="no-referrer" title="NostosKey personal vault" allow="clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms" src="${target}"></iframe>`;
-  if (creating) {
+  if (creating || (route === "native2" && data.setup === "vault")) {
     const frame = $("#personal");
     const origin = new URL(target).origin;
     if (!data.setup) {
@@ -458,9 +458,9 @@ function sessionMethod(session) {
 }
 function v2Options() {
   return `<section class="v2-choice"><h2>${icon("shield")} V2 encryption</h2>
-    <p class="muted">Use the bundled Vaultwarden web app in an isolated frame. V2 uses a separate master password. NostosKey Secret Keys and Vault Health are available only in the V1 editor.</p>
+    <p class="muted">Edit V2 logins and secure notes in NostosKey with Vault Health. Use Vaultwarden for registration and other item types.</p>
     ${"credentialless" in HTMLIFrameElement.prototype
-      ? '<div class="row wrap"><button class="border" data-a="v2">Open V2 vault</button><button class="border" data-a="v2new">Create V2 vault</button></div>'
+      ? '<div class="row wrap"><button class="border" data-a="native2">Open V2 vault</button><button class="border" data-a="v2">Vaultwarden web</button><button class="border" data-a="v2new">Create V2 vault</button></div>'
       : '<p>For V2, use Chromium with isolated frame support.</p>'}
     </section>`;
 }
@@ -957,7 +957,7 @@ document.addEventListener("click", async (e) => {
       button.remove();
       return showKit($("#personal"));
     }
-    if (["openVault", "registerVault", "v2", "v2new"].includes(a)) {
+    if (["openVault", "registerVault", "v2", "v2new", "native2"].includes(a)) {
       const current = await api("state");
       if (
         !data ||

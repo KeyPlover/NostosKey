@@ -272,6 +272,8 @@ def verify_custody(label, base):
 
 
 def run(vw, python, browser, test=False):
+    from lab.prepare_sdk import verify
+    verify()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     if not test and not (sys.stdin.isatty() and sys.stdout.isatty()):
         sys.exit("Run ./kplo ui in a private interactive terminal")
