@@ -194,6 +194,7 @@ def verify_storage(label, base):
         marker in raw
         for marker in (
             b"Fieldwork",
+            b"V2 fixture",
             b"Changed in KeyPlover",
             b"Studio desk",
             b"alice@keyplover.test",
@@ -211,8 +212,24 @@ def verify_storage(label, base):
     db = sqlite3.connect(path)
     try:
         row = db.execute(
-            "SELECT name,notes,data FROM ciphers WHERE deleted_at IS NULL"
+            "SELECT name,notes,data FROM ciphers WHERE deleted_at IS NULL "
+            "AND user_uuid != (SELECT uuid FROM users WHERE email='v2@example.com')"
         ).fetchall()
+        modern = db.execute(
+            "SELECT u.security_version,u.akey,u.signed_public_key,u.security_state,"
+            "c.name,c.data,c.key FROM users u JOIN ciphers c ON u.uuid=c.user_uuid "
+            "WHERE u.email='v2@example.com' AND c.deleted_at IS NULL"
+        ).fetchall()
+        if len(modern) != 1:
+            raise RuntimeError("Missing V2 fixture")
+        version, wrapped, signed, state, title, payload, item_key = modern[0]
+        if version != 2 or not signed or not state or not wrapped:
+            raise RuntimeError("Expected signed V2 account")
+        blob = json.loads(payload)
+        if (title or not item_key or not item_key.startswith("7.")
+                or not all(blob.get(k) for k in ("format_version", "wrapped_cek", "envelope"))):
+            raise RuntimeError("Expected a sealed V2 item")
+        print("PASS  V2 account has signed state and a sealed item", flush=True)
         if len(row) != 11:
             raise RuntimeError("Unexpected active item count")
         for name, notes, data in row:

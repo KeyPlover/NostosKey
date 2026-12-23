@@ -18,7 +18,17 @@ Provision the installation computer with the loopback verifier during deployment
 
 On that computer open the HTTPS workspace in Firefox or Chromium, choose the owner username and a unique test password, and allow the brief verification window. Scan and verify the authenticator within ten minutes. Before confirming, expand the manual setup key and record it offline if you need to restore the authenticator. The print button uses the browser print dialog. Select Save as PDF for a one-page sheet with the workspace URL, account name and blank lines for private details. The default sheet contains no passwords, seeds or recovery codes. During enrollment only, select **Include my private authenticator key and QR** to print a restorable backup before verification. Store it separately from passwords. Sessions offers a blank recovery worksheet after sign-in. It cannot retrieve the active seed. There is no email reset for an account with only TOTP. Hardware key enrollment changes the sign-in method and supplies an offline recovery code. A new code invalidates any earlier one.
 
-After verification the native NostosKey form opens automatically. Choose a synthetic email and a distinct vault master password of at least 16 characters, or unlock an existing personal vault. The browser generates the account keys and verifies the new login before opening the Emergency Kit. Choose Print or save as PDF, then Enter my vault. The sheet leaves the vault email blank so it never needs to cross into the workspace. A reload resumes the unfinished step after sign-in. If the account was already created, choose I already have a vault. Existing workspace members can start from Personal vault → Create personal vault. The custom client supports PBKDF2 logins without an additional Vaultwarden second factor. Configure workspace MFA in NostosKey. Use Team to invite a separate reviewer and Projects to create the single development project. No production secret service is connected.
+After verification choose your vault format. Existing members can find both options in **Personal vault**.
+
+### V2 vaults
+
+Use Chromium with credentialless frames. Choose **Create V2 vault** with a new synthetic email and a unique vault master password. For an existing V2 account choose **Open V2 vault**. The bundled Vaultwarden web app handles the V2 account and item lifecycle inside the isolated frame. Complete sign-in before selecting **Continue to kit**. This button advances workspace onboarding only. It cannot verify vault contents. Save the vault email and master password separately. The workspace kit only covers the workspace. Use **Close vault** to return and revoke access. Closing the workspace view does not revoke unrelated Vaultwarden sessions.
+
+The V2 editor has its own controls and lock policy. NostosKey's V1 Secret Key, import preview, Vault Health and OTP draft tools do not apply to this editor. No automatic migration or fallback occurs. Do not select an account upgrade in another client if you need to continue using the V1 editor.
+
+### V1 vaults
+
+Choose **Use NostosKey · V1** during enrollment or **Open vault** for an existing V1 account. Choose a synthetic email and a distinct vault master password of at least 16 characters, or unlock an existing personal vault. The browser generates the account keys and verifies the new login before opening the Emergency Kit. Choose Print or save as PDF, then Enter my vault. The sheet leaves the vault email blank so it never needs to cross into the workspace. A reload resumes the unfinished step after sign-in. If the account was already created, choose I already have a vault. Existing workspace members can start from Personal vault → Create personal vault. The custom client supports PBKDF2 logins without an additional Vaultwarden second factor. Configure workspace MFA in NostosKey. Use Team to invite a separate reviewer and Projects to create the single development project. No production secret service is connected.
 
 ## Lost phone rehearsal
 
@@ -27,7 +37,7 @@ After verification the native NostosKey form opens automatically. Choose a synth
 3. On a disposable second device, restore the entry in a trusted authenticator using the second QR or manual setup key. Do not send it to an online decoder. Check that the codes agree. Replacement ends all sessions. Wait for a fresh code before signing in again.
 4. Scan the address QR on a device with access to the private workspace. Check the hostname, then sign in with your account, workspace password and a current six-digit code. If you lost every factor without a backup there is no bypass. This procedure cannot retrieve a previously enrolled seed.
 
-## Optional Secret Key for new personal vaults
+## Optional Secret Key for new V1 personal vaults
 
 Enable the Secret Key **before** creating a vault. Save the separate vault card, check the print preview and re-enter the key to confirm. Store it separately from both the authenticator sheet and the master password. On the next device, open the vault and expand **Secret Key / device setup**. Use an offline reader that can copy plain text. Paste the complete result into Secret Key to populate the email and key. Never open a web search or upload the code. Entering both fields manually works too.
 

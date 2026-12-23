@@ -1876,3 +1876,21 @@ textarea {
   body.printing-card .shell > :not(.workspace),
   body.printing-card .workspace > :not(#personal) { display: none !important }
 }
+
+.v2-choice {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 20px;
+}
+.v2-choice h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.v2-choice h2 svg { color: var(--accent); width: 18px; }
+.v2-choice p { margin: 8px 0 16px; }
+.desk .workspace > header.v2-bar {
+  display: flex; gap: 10px; padding: 8px 16px; flex-wrap: wrap;
+  min-height: fit-content; height: auto; font-size: 13px;
+}
+.v2-bar .row { margin-right: auto; }
+@media (max-width: 580px) {
+  .v2-bar .row { width: 100%; }
+  .v2-bar button { flex: 1; }
+}

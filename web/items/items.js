@@ -1284,7 +1284,7 @@ document.addEventListener("submit", async (e) => {
         lock();
         $(".error").textContent =
           error?.message === "Unsupported vault version"
-            ? "Unlock failed. This account needs a newer client. V2 vaults are not supported here."
+            ? "Unlock failed. This account needs a newer client. Close this view and choose Open V2 vault in Chromium."
             : "Unlock failed. Check your vault credentials and supported encryption settings.";
       } else
         form.querySelector(".error").textContent =

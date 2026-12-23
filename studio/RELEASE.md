@@ -1,19 +1,13 @@
-# NostosKey Studio 0.5.0-alpha.6
+# NostosKey Studio 0.5.0-alpha.7
 
-For isolated testing with invented credentials only.
+## V2 personal vaults
 
-## Vaultwarden security update
+Choose **Personal vault → Create V2 vault** or **Open V2 vault** in Chromium. The pinned Vaultwarden 1.38.0 web client runs in a separate, credentialless frame. It handles V2 registration, keys, signed account state, unlocking, item encryption and sync. During first setup, finish registration or sign in before choosing **Continue to kit**. Use **Close vault** to end the view.
 
-The lab and Studio now pin [Vaultwarden 1.38.0](https://github.com/dani-garcia/vaultwarden/releases/tag/1.38.0) by digest. This includes upstream fixes for admin role changes and account recovery enrollment. The native client sends the required version header on login.
+## Compatibility
 
-## Account compatibility
+This release adds a second editor. It does not convert V1 accounts or implement V2 in the custom editor. Keep using **Open vault** for NostosKey V1 accounts, including accounts with a Secret Key. The custom Vault Health, offline list and OTP draft tools remain V1 features. Workspace recovery cannot decrypt either vault. V2 requires a browser with credentialless frame support. The workspace kit cannot replace the master password.
 
-NostosKey still creates and opens V1 PBKDF2 vaults. It rejects V2 key metadata. Stock Vaultwarden registration can create V2 accounts that this editor cannot open. No automatic account conversion is performed. Keep using the NostosKey registration flow for this lab.
+## Upgrade
 
-The importer now recognizes the stock web client’s disabled HTTP authentication flag. Entries requiring HTTP authentication remain unsupported. A daily GitHub Actions check compares the latest stable Vaultwarden image with both application pins.
-
-## Upgrade from alpha.5
-
-Verify an encrypted backup and isolated restore before switching images. Update the server and client together. Keep the existing origins and state directories. Check account and item integrity after startup. For rollback use the matching pre-upgrade database and images. Do not run an older server on an upgraded database.
-
-Alpha.5 offline breach checks and draft OTP copying remain available. See the [Studio guide](https://github.com/KeyPlover/NostosKey/blob/v0.5.0-alpha.6/studio/README.md).
+Use synthetic data only. Verify a complete encrypted backup and isolated restore. Update the application, static assets and Studio edge configuration together. Recreate the edge to load its new authenticated route. Keep the existing origins, state and pinned Vaultwarden server. No database or key migration is requested. See the [Studio guide](https://github.com/KeyPlover/NostosKey/blob/v0.5.0-alpha.7/studio/README.md).

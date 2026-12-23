@@ -9,6 +9,11 @@
   });
   if (!res.ok) throw Error();
   const { workspace } = await res.json();
+  if (route === "v2" || route === "v2new") {
+    location.replace("/?client=v2#/" + (route === "v2new" ? "register" : "login"));
+    return;
+  }
+  if (route !== "login" && route !== "register") throw Error();
   location.replace(
     "/kp/index.html" +
       (route === "login" ? "" : "#create=" + encodeURIComponent(workspace)),

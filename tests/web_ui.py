@@ -39,6 +39,7 @@ def stock(browser, alice, click_action):
                     secret,
                     previous,
                     "Fieldwork",
+                    "V2 fixture",
                     "Studio desk",
                     "alternate.test",
                     "Secondary trial tag",
@@ -137,17 +138,56 @@ def stock(browser, alice, click_action):
             click_action(alice, "closeVault")
             alice.locator('[data-a="openVault"]').wait_for()
             # Stock registration creates a V2 account. Never treat it as V1.
-            page.goto("https://127.0.0.1:8443/#/register")
-            page.locator("input[type=email]:visible").fill("v2@example.com")
-            page.get_by_text("Continue", exact=True).first.click()
-            page.locator("input[type=password]:visible").first.wait_for()
-            for field in page.locator("input[type=password]:visible").all():
+            def ready_v2():
+                later = frame.get_by_text("Add it later", exact=True)
+                badge = frame.get_by_text("V2", exact=True).filter(visible=True).first
+                later.or_(badge).first.wait_for(timeout=15000)
+                if later.is_visible():
+                    later.click()
+                    frame.get_by_text("Skip to web app", exact=True).click()
+                badge.wait_for(timeout=10000)
+                try:
+                    frame.get_by_text("Skip", exact=True).click(timeout=1500)
+                except PlaywrightTimeout:
+                    pass
+
+            def close_v2():
+                click_action(alice, "closeVault")
+                alice.locator('[data-a="openVault"]').wait_for()
+
+            click_action(alice, "v2new")
+            assert alice.locator("#personal").evaluate("f => f.credentialless && f.contentDocument === null")
+            frame.locator("input[type=email]:visible").fill("v2@example.com", timeout=12000)
+            frame.get_by_text("Continue", exact=True).first.click()
+            frame.locator("input[type=password]:visible").first.wait_for()
+            for field in frame.locator("input[type=password]:visible").all():
                 field.fill(master)
-            page.locator("input[type=checkbox]").uncheck()
-            page.get_by_role("button", name="Create account").click()
-            page.get_by_text("Add it later", exact=True).or_(
-                page.get_by_text("V2", exact=True).filter(visible=True)
-            ).first.wait_for()
+            frame.locator("input[type=checkbox]").uncheck()
+            frame.get_by_role("button", name="Create account").click()
+            ready_v2()
+            frame.get_by_text("Add item", exact=True).first.click()
+            frame.get_by_label("Item name").first.fill("V2 fixture")
+            frame.get_by_label("Username").first.fill("alice@keyplover.test")
+            frame.locator("input[type=password]:visible").first.fill(previous)
+            frame.get_by_text("Save", exact=True).first.click()
+            frame.get_by_text("View login", exact=True).first.wait_for()
+            frame.get_by_text("Edit", exact=True).first.click()
+            frame.locator("input[type=password]:visible").first.fill(secret)
+            frame.get_by_text("Save", exact=True).first.click()
+            frame.get_by_text("View login", exact=True).first.wait_for()
+            close_v2()
+            click_action(alice, "v2")
+            frame.locator("input[type=email]:visible").fill("v2@example.com", timeout=12000)
+            frame.get_by_text("Continue", exact=True).first.click()
+            frame.locator("input[type=password]:visible").first.fill(master)
+            frame.get_by_role("button", name="Log in", exact=True).click()
+            ready_v2()
+            frame.get_by_text("V2 fixture", exact=True).first.click()
+            frame.get_by_text("Edit", exact=True).first.click()
+            assert frame.locator("input[type=password]:visible").first.input_value() == secret
+            assert not leaks
+            close_v2()
+            print("PASS  isolated V2 create, edit, close and fresh unlock")
             click_action(alice, "openVault")
             frame.locator("#email").fill("v2@example.com")
             frame.locator("#master").fill(master)

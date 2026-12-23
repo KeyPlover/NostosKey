@@ -51,6 +51,10 @@ In **Audit log**, select **Date (UTC)** to see events for a single day. Times in
 
 See the [recovery walkthrough](RECOVERY.md), [trust boundaries](SECURITY.md) and [roadmap](ROADMAP.md). This is a disposable single-writer exercise. Use invented text only. Credentials are generated internally. The launcher offers no external service target or arbitrary command execution.
 
+## V2 personal vaults
+
+In Chromium choose **Create V2 vault** or **Open V2 vault**. These options use the [bundled Vaultwarden client](studio/README.md#v2-vaults) in an isolated frame. Existing V1 accounts retain the NostosKey editor. There is no automatic conversion.
+
 ## Contribute
 
 Read [contributing](CONTRIBUTING.md) and the [research](https://github.com/KeyPlover/research). Original KeyPlover code is licensed under [AGPL-3.0-only](LICENSE). Upstream images are fetched independently and retain their own licenses. KeyPlover is unaffiliated with Bitwarden, Vaultwarden and OpenBao.

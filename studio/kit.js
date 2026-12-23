@@ -92,10 +92,10 @@ async function showKit(frame) {
   panel.className = "login kit-stage";
   panel.innerHTML = `<div class="loginbox onboarding">${setupHeader(4)}
     <h1>Save your Emergency Kit</h1>
-    <p class="setup-intro">Your vault is ready. Save this workspace reference separately from your passwords.</p>
+    <p class="setup-intro">Save this workspace reference separately from your passwords.</p>
     <div class="kit-summary"><strong>NostosKey Emergency Kit</strong><br>
     Workspace address, account name and verification method<br>
-    <span class="muted">This copy has no private keys. Keep the authenticator backup and vault card you saved earlier. Do not overwrite them.</span></div>
+    <span class="muted">This copy has no private keys. Keep your authenticator backup and any V1 vault card separately. Do not overwrite them.</span></div>
     <button class="primary" id="printKit">Print or save as PDF</button>
     <button class="border" id="continueSetup">${frame ? "Enter my vault" : "Go to workspace"}</button>
     <p class="error" role="alert"></p>
@@ -126,7 +126,7 @@ async function showKit(frame) {
       $(".shell").inert = false;
       if (frame) {
         $(".workspace").classList.remove("setup-flow");
-        if (!$(".vault-return"))
+        if (!$(".vault-return") && !$(".v2-bar"))
           frame.insertAdjacentHTML("beforebegin", vaultReturn());
         frame.focus();
       }

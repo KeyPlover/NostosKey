@@ -109,19 +109,26 @@ const nav = (key, label, count = "") =>
   `<button data-a="nav:${key}" class="${view === key ? "active" : ""}" ${view === key ? 'aria-current="page"' : ""}>${icon(key)}${label}<span class="count">${count}</span></button>`;
 async function openVault(route) {
   const isolated = "credentialless" in HTMLIFrameElement.prototype;
-  if (!isolated && !window.studio)
+  const v2 = route === "v2" || route === "v2new";
+  if (!isolated && (v2 || !window.studio))
     throw Error("Use Chromium with isolated frame support.");
   const target = window.studio
     ? "https://127.0.0.1:8443/gate#" + (await api("pass")).ticket + "." + route
-    : "https://127.0.0.1:8443/kp/index.html" +
+    : v2
+      ? "https://127.0.0.1:8443/#/" + (route === "v2new" ? "register" : "login")
+      : "https://127.0.0.1:8443/kp/index.html" +
       (route === "login" ? "" : "#new");
   if (new URL(target).origin === location.origin)
     throw Error("The vault needs a separate origin.");
-  const creating = window.studio && route !== "login";
+  const creating = window.studio && route === "register";
   $(".shell").classList.add("focused");
   $(".workspace").classList.toggle("setup-flow", !!creating);
   $(".workspace").innerHTML =
-    (creating
+    (v2
+      ? `<header class="v2-bar"><div class="row">${brand}<span>Vaultwarden · V2</span></div>
+        ${data.setup === "vault" ? '<button class="border" data-a="v2Done">Continue to kit</button>' : ""}
+        <button class="border" data-a="closeVault">Close vault</button></header>`
+      : creating
       ? ""
       : route === "login"
         ? vaultReturn()
@@ -449,9 +456,17 @@ function sessionMethod(session) {
   }
   return "Password and security key · " + slot.slice(-6);
 }
+function v2Options() {
+  return `<section class="v2-choice"><h2>${icon("shield")} V2 encryption</h2>
+    <p class="muted">Use the bundled Vaultwarden web app in an isolated frame. V2 uses a separate master password. NostosKey Secret Keys and Vault Health are available only in the V1 editor.</p>
+    ${"credentialless" in HTMLIFrameElement.prototype
+      ? '<div class="row wrap"><button class="border" data-a="v2">Open V2 vault</button><button class="border" data-a="v2new">Create V2 vault</button></div>'
+      : '<p>For V2, use Chromium with isolated frame support.</p>'}
+    </section>`;
+}
 function page() {
   if (view === "vault")
-    return `<div class="card unlock"><span class="mark big key">${icon("key")}</span><p class="eyebrow">Personal · Encrypted</p><h1>Your personal vault</h1><p class="muted">Open your encrypted logins with your vault email and master password. If this is your first visit, create a personal vault.</p><div class="row wrap"><button class="primary" data-a="openVault">Open vault ${icon("key", 16)}</button><button class="border" data-a="registerVault">Create personal vault</button></div><p class="foot">Closing the vault ends this view. Vault activity won’t extend the five-minute workspace timer.</p></div>`;
+    return `<div class="card unlock"><span class="mark big key">${icon("key")}</span><p class="eyebrow">Personal · Encrypted</p><h1>Your personal vault</h1><p class="muted">Use the NostosKey editor for your existing V1 vault, including accounts with a Secret Key.</p><div class="row wrap"><button class="primary" data-a="openVault">Open vault ${icon("key", 16)}</button><button class="border" data-a="registerVault">Create personal vault</button></div>${v2Options()}<p class="foot">Closing the vault ends this view. Vault activity won’t extend the five-minute workspace timer.</p></div>`;
   const p = data.project,
     can = (a) => data.permissions.includes(a);
   const heading = (h, t) => `<h1>${h}</h1><p class="muted">${t}</p>`;
@@ -729,7 +744,15 @@ async function change(action, body = {}, keepFilters = false) {
     data?.sid === result.sid && data?.name === result.name && data?.team === result.team;
   data = result;
   shell(sameView ? previous : null);
-  if (window.studio && data.setup === "vault") await openVault("register");
+  if (window.studio && data.setup === "vault") {
+    $(".workspace").innerHTML = `<div class="login"><div class="loginbox onboarding">${setupHeader(3)}
+      <h1>Choose your personal vault</h1>
+      <p class="muted">Use invented credentials. Keep your workspace password separate. If you already have a vault, choose its original format.</p>
+      <button class="primary" data-a="registerVault">Use NostosKey · V1</button>
+      ${v2Options()}
+      <p class="foot">For V2, finish registration or sign in before continuing to the workspace kit. Keep your vault password separately.</p>
+      </div></div>`;
+  }
   if (window.studio && data.setup === "kit") showKit(null);
   if (window.studio && !data.setup && action === "state") window.studio.guide();
 }
@@ -930,7 +953,11 @@ document.addEventListener("click", async (e) => {
       $("#method").onchange();
       return;
     }
-    if (a === "openVault" || a === "registerVault") {
+    if (a === "v2Done" && data?.setup === "vault" && $("#personal") && button.closest(".v2-bar")) {
+      button.remove();
+      return showKit($("#personal"));
+    }
+    if (["openVault", "registerVault", "v2", "v2new"].includes(a)) {
       const current = await api("state");
       if (
         !data ||
@@ -939,7 +966,7 @@ document.addEventListener("click", async (e) => {
         $("#personal")
       )
         return;
-      return await openVault(a === "openVault" ? "login" : "register");
+      return await openVault(a === "openVault" ? "login" : a === "registerVault" ? "register" : a);
     }
     if (a === "closeVault") return closeVault();
     if (a === "nav" && $("#personal")) return closeVault(v);
