@@ -1905,10 +1905,11 @@ function copyWizard(run) {
   modal.innerHTML = `<form id="copy-v1" class="migration" autocomplete="off">
     <h2 id="copy-heading">Copy from a V1 vault</h2>
     <p>Destination · <strong>${esc(account)}</strong></p>
-    <p>Use a separate, empty V2 account. Keep a verified backup. Your V1 vault stays intact.</p>
+    <p>Start with an empty V2 account. Resume only your own interrupted copy. Keep a verified backup.</p>
     <div id="copy-proof">
       <label for="copy-server">Source server</label>
       <select id="copy-server"><option value="">This server</option></select>
+      <label class="resume-copy"><input type="checkbox" id="copy-resume"> Resume interrupted copy</label>
       <label for="copy-email">V1 vault email</label>
       <input id="copy-email" name="email" type="email" required maxlength="160">
       <label for="copy-master">V1 master password</label>
@@ -1945,17 +1946,17 @@ function copyWizard(run) {
         const key = $("#vaultKey").closest("details").open ? parseKey($("#vaultKey").value) : "";
         if (key === null) { status.textContent = "Check your V1 Secret Key."; return; }
         const password = (key ? key + ":" : "") + $("#copy-master").value;
-        const server = servers.value, otp = $("#copy-otp").value;
+        const server = servers.value, otp = $("#copy-otp").value, resume = $("#copy-resume").checked;
         form.reset();
         $("#copy-proof").hidden = true;
         $("#copy-proof").querySelectorAll("input").forEach(i=>i.disabled=true);
         status.textContent = "Checking both vaults and testing encryption…";
-        plan = await vault.planCopy(email, password, active, Boolean(server), otp);
+        plan = await vault.planCopy(email, password, active, Boolean(server), otp, resume);
         if (!active()) return;
         status.textContent = `From ${email} on ${server || location.origin} · ${plan.count} ready · ${plan.folderCount} folders · ${plan.skipped} unsupported. ` +
           (plan.skipped ? "Copy blocked to prevent omissions. Nothing was copied." :
-          "New items receive new dates. Keep both vaults idle and this window open.");
-        next.textContent = "Copy and verify";
+          `${plan.matched} already matched · ${plan.count-plan.matched} to create. Keep both vaults idle and this window open.`);
+        next.textContent = resume ? "Resume and verify" : "Copy and verify";
         if (!plan.count || plan.skipped) finished = true;
       } else {
         let written = 0;
@@ -1963,11 +1964,11 @@ function copyWizard(run) {
           status.textContent = "Checking for changes…";
           await plan.copy(count => {
             written = count;
-            if (active()) status.textContent = `Saved ${count} of ${plan.count}. Verifying against V1…`;
+            if (active()) status.textContent = `Saved ${count} of ${plan.count-plan.matched}. Verifying against V1…`;
           });
-          if (active()) status.textContent = `Verified ${written} copies and ${plan.folderCount} folders. Keep the original and your backup.`;
+          if (active()) status.textContent = `Verified ${plan.count} copies and ${plan.folderCount} folders. Keep the original and your backup.`;
         } catch {
-          if (active()) status.textContent = `Verification incomplete. ${written} item saves acknowledged. Folders may have been created. Refresh and inspect both vaults before retrying. Your V1 records were not modified.`;
+          if (active()) status.textContent = `Verification incomplete. ${written} item saves acknowledged. Folders may have been created. Inspect both vaults, then choose Resume interrupted copy. Your V1 records were not modified.`;
         }
         finished = true;
         if (active()) await refresh(run);
@@ -1975,7 +1976,7 @@ function copyWizard(run) {
     } catch {
       if (active()) status.textContent = plan
         ? "Refresh your V2 vault to review the copy. Keep the V1 original."
-        : "Review stopped. Check V1 credentials, supported formats and that the V2 vault is empty. Nothing was copied.";
+        : "Review stopped. Check credentials and formats. Start empty or resume an exact partial copy. Nothing was copied.";
       finished = true;
     } finally {
       if (active()) {

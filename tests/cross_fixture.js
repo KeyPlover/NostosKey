@@ -8,7 +8,7 @@ async ([email, password, marker, mode]) => {
   }));
   const check = (v, label) => { if (!v) throw Error(label); };
   if (mode === "seed") await vault.register(email, password);
-  await vault.unlock(email, password, mode === "verify");
+  if (mode !== "source") await vault.unlock(email, password, mode === "verify");
   const s = vault.current();
   const api = (path, body) => vault.api("/api/"+path, body ? "POST":"GET", body, s.token);
   if (mode === "seed") {

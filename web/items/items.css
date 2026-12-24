@@ -1106,3 +1106,5 @@ aside [data-a="sync:menu"] {
 #copy-v1 .row { justify-content: flex-end; gap: 8px; flex-wrap: wrap }
 #copy-v1 p { margin: 12px 0 18px }
 #copy-server { display: block; width: 100%; margin: 6px 0 14px }
+.resume-copy { display:flex; gap:9px; align-items:center; margin-bottom:16px }
+.migration .resume-copy input { width:16px; height:16px; margin:0; accent-color:#83e4d4 }

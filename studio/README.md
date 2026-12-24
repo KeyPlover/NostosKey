@@ -10,7 +10,7 @@ The isolated authenticator stores seeds and consumed time steps separately. Only
 
 ## Installation contract
 
-For alpha.9, run `python3 lab/prepare_sdk.py` from the repository root before building. For offline staging, supply the path to the pinned npm tarball as the argument. Run `python3 lab/prepare_sdk.py --verify` again on the staged tree. Include the generated `web/items/sdk/` directory in the read-only mount. Git archives omit it. Use a disposable project and separate state for development.
+For alpha.10, run `python3 lab/prepare_sdk.py` from the repository root before building. For offline staging, supply the path to the pinned npm tarball as the argument. Run `python3 lab/prepare_sdk.py --verify` again on the staged tree. Include the generated `web/items/sdk/` directory in the read-only mount. Git archives omit it. Use a disposable project and separate state for development.
 
 Build from the repository root with the Studio Dockerfile and VAULT_HOST build argument. Tag the image as specified in compose.yaml. Supply WORKSPACE_HOST and VAULT_HOST as bare DNS names at runtime. Use the Compose project name `nostoskey` and select the repository root as its project directory. The enrollment verifier targets `nostoskey-workspace-1`. Set `PROXY_NETWORK` to the external Docker network shared with your reverse proxy. Set `PRIVATE_SUBNET` to a non-overlapping private subnet in CIDR notation. Verify the ARM64 image digests before deployment. Create private state directories named workspace, factor, channel and vault under state. Set mode 0700 and give the first three to UID and GID 10001. Keep the parent private. Keep runtime data out of Git and the build context.
 
@@ -24,7 +24,7 @@ After verification choose your vault format. Existing members can find both opti
 
 ### V2 vaults
 
-Use Chromium with credentialless frames and invented credentials. In alpha.7 both V2 actions open Vaultwarden. The following instructions cover alpha.9.
+Use Chromium with credentialless frames and invented credentials. In alpha.7 both V2 actions open Vaultwarden. The following instructions cover alpha.10.
 
 1. Choose **Create V2 vault** to register in the bundled client. Save the vault email and separate master password. During onboarding **Continue to kit** advances the workspace only. The kit cannot recover vault credentials.
 2. Choose **Open V2 vault** to edit personal logins and secure notes with PBKDF2 and review them in **Vault Health**. Check other formats, shared, protected or archived records, attached files, passkeys, HTTP authentication and linked fields in **Vaultwarden web**. The report only counts supported visible items. Close the frame when finished.
@@ -82,3 +82,13 @@ A passkey signs you into the workspace only. The personal vault still requires i
 ## Operations
 
 Application restart invalidates sessions. Preserve all state directories together, including the independent authenticator and vault data. Stop writers before a cold backup. A restart check does not verify disaster recovery. Before retiring a proxy route, preserve the current configuration and remove only the two trial hosts. Never reuse rehearsal data for the first owner.
+
+### Interrupted copies
+
+Keep the source and destination idle. After a lost connection, open the same destination, select **Copy from V1**, choose the same source and check **Resume interrupted copy**. Enter a fresh source code if enrolled. The code signs in to the source only. The destination needs its own independent MFA enrollment. The transfer does not move MFA or recovery factors.
+
+Review matched and remaining counts before confirming. The browser verifies that the current destination is an exact subset of the current source, including duplicate item counts. It cannot prove which earlier run created that subset. No journal or cleartext export is saved. Reject unexpected totals. Resume stops on duplicate source folder names, changed content, unrelated items and unsupported records. Never clear a destination to force a retry. The two-server test simulates a lost acknowledgement and verifies the final sync.
+
+### Extension compatibility
+
+Prepare the SDK and browser test image as above. Download the OSS Chrome ZIP from the [upstream release](https://github.com/bitwarden/clients/releases/tag/browser-v2026.11.2) outside the checkout. Run `./tests/extension.sh /absolute/path/to/oss-dist-chrome-2026.11.2.zip`. The script verifies the digest before unpacking it. Only a disposable, networkless Chromium profile accepts the ephemeral test certificate. The test covers direct V1 and V2 Vaultwarden login and sync of a NostosKey-created item. Studio requires a workspace cookie unavailable to this extension. Do not expose the vault port or disable the workspace gate.

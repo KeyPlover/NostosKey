@@ -479,7 +479,7 @@ const vault = (() => {
   }
   // Copy supported records into a separate empty account. Never call write
   // endpoints with the source token, even when resuming after a failed copy.
-  async function planCopy(email, password, active, remote = false, otp = "") {
+  async function planCopy(email, password, active, remote = false, otp = "", resume = false) {
     const dest = session;
     const valid = () => require(dest === session && active());
     require(dest?.sdk);
@@ -495,7 +495,8 @@ const vault = (() => {
         return snapshot;
       };
       const empty = snapshot => !snapshot.ciphers.length && !snapshot.folders.length;
-      require(empty(await sync(dest)));
+      const baseline = await sync(dest);
+      require(resume ? !empty(baseline) : empty(baseline));
       const records = source.snapshot.ciphers, ready = [], folders = new Map();
       const ordered = rows => [...rows].sort((a,b) => a.id.localeCompare(b.id));
       const fingerprint = snapshot => JSON.stringify([ordered(snapshot.folders), ordered(snapshot.ciphers)]);
@@ -544,33 +545,71 @@ const vault = (() => {
         require(!raw.folderId || folders.has(raw.folderId));
         ready.push({ payload, folder:raw.folderId, expected:content(view) });
       }
+      // No persistent journal or cleartext export. Reconcile only exact
+      // multisets, including repeated identical items and folder membership.
+      const byId = new Map(), created = new Map();
+      if (resume) {
+        require(ready.length === records.length);
+        const names = new Map();
+        for (const [sourceId, folder] of folders) {
+          require(!names.has(folder.name));
+          names.set(folder.name, sourceId);
+        }
+        for (const f of baseline.folders) {
+          const name = dest.sdk.openFolder(f), src = names.get(name);
+          require(src && !folders.get(src).id && !byId.has(f.id));
+          folders.get(src).id = f.id;
+          byId.set(f.id, name);
+        }
+        const groups = new Map();
+        for (const entry of ready) {
+          const key = JSON.stringify([entry.folder ?? null, entry.expected]);
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(entry);
+        }
+        for (const row of baseline.ciphers) {
+          valid();
+          require(!row.organizationId && !row.archivedDate && !row.deletedDate &&
+            !row.attachments?.length && !row.collectionIds?.length && row.id && !created.has(row.id));
+          const view = await dest.sdk.decrypt(row);
+          require(!view.attachments?.length && !view.login?.fido2Credentials?.length);
+          const expected = content(view), folderId = row.folderId ?? null;
+          const sourceFolder = folderId === null ? null : names.get(byId.get(folderId));
+          require(sourceFolder !== undefined);
+          const entry = groups.get(JSON.stringify([sourceFolder, expected]))?.pop();
+          require(entry);
+          entry.matched = true;
+          created.set(row.id, {expected, folderId});
+        }
+      }
       valid();
+      const matched = created.size;
       let used = false;
       return {
-        count: ready.length, folderCount:folders.size, skipped: records.length - ready.length,
+        count: ready.length, matched, folderCount:folders.size, skipped: records.length - ready.length,
         async copy(progress) {
           valid();
           require(!used && ready.length && ready.length === records.length);
           used = true;
           require(fingerprint(await sync(source)) === original);
-          require(empty(await sync(dest)));
-          const byId = new Map();
+          require(fingerprint(await sync(dest)) === fingerprint(baseline));
           for (const folder of folders.values()) {
             valid();
+            if (folder.id) continue;
             const saved = await api("/api/folders", "POST", folder.payload, dest.token);
             valid();
             require(saved.id && !byId.has(saved.id) && dest.sdk.openFolder(saved) === folder.name);
             folder.id = saved.id;
             byId.set(saved.id, folder.name);
           }
-          const created = new Map();
-          for (const {payload,expected,folder} of ready) {
+          for (const {payload,expected,folder,matched:done} of ready) {
+            if (done) continue;
             valid();
             const folderId = folder ? folders.get(folder).id : null;
             const saved = await api("/api/ciphers", "POST", {...payload, folderId}, dest.token);
             require(saved.id && !created.has(saved.id));
             created.set(saved.id, {expected, folderId});
-            progress(created.size);
+            progress(created.size - matched);
           }
           const after = await sync(dest);
           require(after.ciphers.length === ready.length && after.folders.length === byId.size);

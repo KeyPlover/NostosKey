@@ -64,3 +64,7 @@ V2 registration and advanced features still use the bundled client. The Studio g
 ### Optional cross-server route
 
 The disabled-by-default Caddy include lives behind the authenticated vault gate. When enabled in a disposable deployment, an operator pins a trusted HTTPS source. The gateway only forwards prelogin, token and sync requests on fixed paths. It removes cookies and blocks redirects in the browser client. No plaintext export is produced. The browser receives a normal source bearer token, not a server-enforced read-only capability. A compromised gateway, client, source or destination is outside this rehearsal's security boundary. Do not collect request bodies or tokens in logs. Source MFA and third-party authentication configurations need separate testing before any live use.
+
+### Alpha.10 boundaries
+
+Explicit resume compares the entire current destination with supported source content before appending. It cannot establish source provenance or provide atomicity across servers. No MFA seed is transferred between accounts. Direct browser extension compatibility does not grant access through Studio. Agent Bridge is separate from the vault. Its optional one-use local probe creates synthetic material only. Review the [operator limits](agents/README.md#limits) before enabling it.

@@ -53,7 +53,11 @@ See the [recovery walkthrough](RECOVERY.md), [trust boundaries](SECURITY.md) and
 
 ## V2 personal vaults
 
-In alpha.8, **Open V2 vault** opens the NostosKey editor and local Vault Health for supported personal logins and secure notes. Chromium with credentialless frames is required. Registration still uses the bundled client. See [V2 setup and copy limits](studio/README.md#v2-vaults) before testing. Alpha.7 uses the bundled client for all V2 access.
+In alpha.10, **Open V2 vault** opens the NostosKey editor and local Vault Health for supported personal logins and secure notes. Chromium with credentialless frames is required. Registration still uses the bundled client. See [V2 setup and copy limits](studio/README.md#v2-vaults) before testing. Alpha.7 uses the bundled client for all V2 access.
+
+## AI assistants
+
+Use the optional [local MCP tools](agents/README.md) with Codex, Claude Code or Gemini CLI to review migration counts, check rehearsal results and compare synthetic project plans and run a separately authorized one-shot development probe. Vault access is excluded.
 
 ## Contribute
 

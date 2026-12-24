@@ -97,15 +97,19 @@ def trial(browser):
     p.locator(".vh-intro").wait_for()
     p.click('[data-view="review:weak"]')
     assert p.locator(".item").count() == 1 and title in p.locator(".item").inner_text()
-    p.click("[data-a=copyV1]")
-    p.fill("#copy-email", source)
-    p.fill("#copy-master", old)
-    p.click("#copy-proof summary")
-    p.fill("#vaultKey", key)
-    p.click("#copy-v1 .primary")
-    status.filter(has_text="Nothing was copied").wait_for()
-    assert p.evaluate("async()=> (await vault.read()).length") == 2
-    p.click("#copy-v1 .border")
+    # A changed destination must also fail the explicit resume path.
+    for resume in (False, True):
+        p.click("[data-a=copyV1]")
+        if resume:
+            p.check("#copy-resume")
+        p.fill("#copy-email", source)
+        p.fill("#copy-master", old)
+        p.click("#copy-proof summary")
+        p.fill("#vaultKey", key)
+        p.click("#copy-v1 .primary")
+        status.filter(has_text="Nothing was copied").wait_for()
+        assert p.evaluate("async()=> (await vault.read()).length") == 2
+        p.click("#copy-v1 .border")
     p.click('[data-a="lock"]')
     assert p.evaluate("!items.length && !document.body.innerText.includes('Synthetic private entry')")
     p.close()
